@@ -1909,7 +1909,7 @@ fun HostProjectsScreen(
                                 } else {
                                     ProjectIconMark(
                                         icon = project.icon,
-                                        size = 19.dp,
+                                        size = if (project.icon is ProjectIcon.Image) 26.dp else 19.dp,
                                         defaultTint = colors.folder,
                                         iconDefaultTint = colors.iconInk,
                                         isRepository = project.isRepository,
@@ -2298,7 +2298,7 @@ fun ProjectDetailScreen(
                         ) {
                             ProjectIconMark(
                                 icon = project.icon,
-                                size = 22.dp,
+                                size = if (project.icon is ProjectIcon.Image) 30.dp else 22.dp,
                                 defaultTint = colors.folder,
                                 iconDefaultTint = colors.iconInk,
                                 isRepository = project.isRepository,
