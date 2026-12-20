@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import sh.kettu.android.BuildConfig
 import sh.kettu.android.system.AppLockController
 import sh.kettu.android.system.AppShortcutsController
@@ -99,13 +100,18 @@ class MainActivity : AppCompatActivity() {
                 themeStore = appModel.themeStore,
             ) {
                 SystemBarsFollowTheme(this@MainActivity)
-                // The benches find views by their test tags.
-                AppLockGate(
-                    lock = appModel.lock,
-                    activity = this@MainActivity,
-                    modifier = Modifier.semantics { testTagsAsResourceId = true },
-                ) {
-                    KettuRootEntry(app = appModel, activity = this@MainActivity)
+                // Provide a root window backdrop for COUI-Kit Menu, Dialog, and BottomSheet surfaces.
+                ProvideCouiMenuBackdrop { windowBackdrop ->
+                    Box(modifier = Modifier.fillMaxSize().then(windowBackdrop)) {
+                        // The benches find views by their test tags.
+                        AppLockGate(
+                            lock = appModel.lock,
+                            activity = this@MainActivity,
+                            modifier = Modifier.semantics { testTagsAsResourceId = true },
+                        ) {
+                            KettuRootEntry(app = appModel, activity = this@MainActivity)
+                        }
+                    }
                 }
             }
         }

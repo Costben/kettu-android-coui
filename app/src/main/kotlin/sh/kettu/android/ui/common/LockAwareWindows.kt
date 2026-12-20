@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
+import com.itos.coui.dialog.CouiDialogDefaults
+import com.itos.coui.shape.CouiShape
 import sh.kettu.android.theme.Palette
 
 // Sheets, dialogs and menus are windows of their own, above the lock cover drawn in the content,
@@ -46,9 +48,9 @@ import sh.kettu.android.theme.Palette
 /** Whether Kettu is locked. */
 val LocalAppLocked = compositionLocalOf { false }
 
-private val SheetTopShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-private val DialogCardShape = RoundedCornerShape(20.dp)
-private val MenuPopoverShape = RoundedCornerShape(18.dp)
+private val SheetTopShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val DialogCardShape: Shape = CouiDialogDefaults.shape
+private val MenuPopoverShape: Shape = CouiShape(20.dp, 2.2f)
 
 @Composable
 private fun DismissWhenLocked(onDismissRequest: () -> Unit) {

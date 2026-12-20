@@ -154,6 +154,7 @@ import sh.kettu.android.ui.common.KettuStepSlider
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LinkConfirmationDialog
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
@@ -161,6 +162,11 @@ import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.rememberKettuHazeState
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.layout.Divider as CouiDivider
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.hosts.HostBanner
 import sh.kettu.android.ui.main.LocalTabletDetailHasBack
 import sh.kettu.android.ui.main.LocalTabletSidebarDocked
@@ -555,21 +561,30 @@ internal fun SettingsLazyPage(
 ) {
     val colors = Palette.colors
     val hazeState = rememberKettuHazeState()
+    val couiBackdrop = rememberCouiBackdrop()
     val listState = rememberLazyListState()
     val scrolled by rememberLazyListScrolledState(listState)
     val statusTop = rememberTopSafeInsetDp()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val veilAlpha by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "settingsCouiTopBarVeil",
+    )
 
     CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.desk),
+                .background(colors.app),
         ) {
             LazyColumn(
                 state = listState,
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier
                     .fillMaxSize()
+                    .couiBackdrop(couiBackdrop)
+                    .background(colors.app)
                     .kettuHazeSource(hazeState),
                 contentPadding = PaddingValues(
                     start = horizontalPadding,
@@ -581,16 +596,27 @@ internal fun SettingsLazyPage(
                 content = content,
             )
 
-            SettingsTopBar(
-                title = title,
-                subtitle = subtitle,
-                onBack = onBack,
-                trailing = trailing,
-                scrolled = scrolled,
-                overlaid = true,
-                surfaceColor = colors.desk,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            CompositionLocalProvider(LocalCouiContentBackdrop provides couiBackdrop) {
+                TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(),
+                    backdrop = couiBackdrop,
+                    gradientColor = colors.app,
+                    backgroundAlpha = veilAlpha,
+                    dark = colors.isDark,
+                ) {
+                    SettingsTopBar(
+                        title = title,
+                        subtitle = subtitle,
+                        onBack = onBack,
+                        trailing = trailing,
+                        scrolled = false,
+                        overlaid = true,
+                        surfaceColor = colors.app,
+                    )
+                }
+            }
         }
     }
 }
@@ -631,7 +657,7 @@ internal fun SettingsGroupSection(
         }
         KettuCard(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 15.dp,
+            cornerRadius = 20.dp,
             padding = contentPadding,
             content = content,
         )
@@ -640,18 +666,18 @@ internal fun SettingsGroupSection(
                 text = footer,
                 style = KettuType.facts,
                 color = footerColor,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 7.dp),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 7.dp),
             )
         }
     }
 }
 
-/** 设置分组内部缩进发丝分割线。 */
+/** COUI-Kit backed inset hairline divider inside settings groups. */
 @Composable
 internal fun SettingsRowDivider(startIndent: Dp = 48.dp) {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = startIndent),
-        thickness = 0.5.dp,
+    CouiDivider(
+        startIndent = startIndent,
+        endIndent = 16.dp,
         color = Palette.colors.lineSubtle,
     )
 }

@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import com.itos.coui.effect.LocalCouiContourGlowEnabled
+import com.itos.coui.theme.LocalCouiDarkTheme
 import sh.kettu.android.R
 import sh.kettu.android.system.KettuAppIcon
 import sh.kettu.android.ui.common.KettuPressIndication
@@ -263,6 +265,7 @@ private fun buildMaterialColorScheme(colors: KettuColors) = if (colors.isDark) {
         background = colors.app,
         onBackground = colors.ink,
         surface = colors.card,
+        surfaceBright = colors.card,
         onSurface = colors.ink,
         surfaceVariant = colors.subtle,
         onSurfaceVariant = colors.ink2,
@@ -278,6 +281,7 @@ private fun buildMaterialColorScheme(colors: KettuColors) = if (colors.isDark) {
         background = colors.app,
         onBackground = colors.ink,
         surface = colors.card,
+        surfaceBright = colors.card,
         onSurface = colors.ink,
         surfaceVariant = colors.subtle,
         onSurfaceVariant = colors.ink2,
@@ -365,8 +369,11 @@ fun KettuTheme(
             colorScheme = m3Scheme,
             typography = typography,
         ) {
-            // Provided inside MaterialTheme so M3's default ripple does not override KettuPressIndication.
+            // Provided inside MaterialTheme so M3's default ripple does not override KettuPressIndication,
+            // and COUI-Kit tracks Kettu's in-app light/dark mode independently from the system setting.
             CompositionLocalProvider(
+                LocalCouiDarkTheme provides isDark,
+                LocalCouiContourGlowEnabled provides true,
                 LocalIndication provides pressIndication,
                 LocalRippleConfiguration provides rippleConfig,
                 content = content,
@@ -404,6 +411,8 @@ fun KettuProtectedSurface(
             typography = KettuMaterialTypography,
         ) {
             CompositionLocalProvider(
+                LocalCouiDarkTheme provides isDark,
+                LocalCouiContourGlowEnabled provides true,
                 LocalIndication provides pressIndication,
                 LocalRippleConfiguration provides rippleConfig,
                 content = content,

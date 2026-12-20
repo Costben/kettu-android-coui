@@ -68,6 +68,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import android.os.Build
+import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.shape.CouiShape
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -91,6 +96,13 @@ import sh.kettu.kit.model.SessionNavigationHelpers
  * absent or on Android versions below API 31.
  */
 val LocalKettuHazeState = compositionLocalOf<HazeState?> { null }
+
+/**
+ * Shared COUI-Kit [CouiBackdrop] provided by a screen container so floating chrome
+ * (`TopAppBarSurface`, `TopAppBarButton`, `NavigationBar`, `couiGlassPanel`) samples
+ * real-time ColorOS 17 backdrop glass on API 34+ without self-sampling.
+ */
+val LocalCouiContentBackdrop = compositionLocalOf<CouiBackdrop?> { null }
 
 /** Standard height of Kettu's floating phone top bar (excluding status bar inset). */
 const val PHONE_TOP_BAR_HEIGHT_DP = 54
@@ -169,6 +181,7 @@ fun KettuGlassIconButton(
     activityDotColor: Color = Color.Unspecified,
     shadowElevation: Dp = 4.dp,
     hazeState: HazeState? = LocalKettuHazeState.current,
+    couiBackdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
 ) {
     val colors = Palette.colors
     val resolvedTint = if (tint.isSpecified) tint else colors.ink
@@ -178,6 +191,11 @@ fun KettuGlassIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val indication = LocalIndication.current
     val interactive = enabled && !loading
+    val couiRenderer = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null) {
+        remember(couiBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
 
     Box(
         modifier = modifier
@@ -205,8 +223,18 @@ fun KettuGlassIconButton(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
+            val circleSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null && couiRenderer != null) {
+                Modifier
+                    .size(visualSize)
+                    .couiGlassPanel(
+                        backdrop = couiBackdrop,
+                        renderer = couiRenderer,
+                        dark = colors.isDark,
+                        shape = CouiShape(visualSize / 2, 2f),
+                    )
+                    .indication(interactionSource = interactionSource, indication = indication)
+            } else {
+                Modifier
                     .size(visualSize)
                     .kettuGlass(
                         shape = CircleShape,
@@ -214,7 +242,10 @@ fun KettuGlassIconButton(
                         hazeState = hazeState,
                         shadowElevation = shadowElevation,
                     )
-                    .indication(interactionSource = interactionSource, indication = indication),
+                    .indication(interactionSource = interactionSource, indication = indication)
+            }
+            Box(
+                modifier = circleSurfaceModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading) {
@@ -565,37 +596,45 @@ fun Modifier.kettuRaised(
         else -> colors.card
     }
     val elevation = when (raise) {
-        KettuRaise.Card -> 1.5.dp
-        KettuRaise.Control -> 2.dp
+        KettuRaise.Card -> 0.dp
+        KettuRaise.Control -> 1.5.dp
         KettuRaise.Popover -> 12.dp
     }
     val ambientAlpha = when (raise) {
-        KettuRaise.Card -> if (isDark) 0.26f else 0.04f
+        KettuRaise.Card -> 0f
         KettuRaise.Control -> if (isDark) 0.28f else 0.05f
         KettuRaise.Popover -> if (isDark) 0.32f else 0.06f
     }
     val spotAlpha = when (raise) {
-        KettuRaise.Card -> if (isDark) 0.36f else 0.06f
+        KettuRaise.Card -> 0f
         KettuRaise.Control -> if (isDark) 0.40f else 0.08f
         KettuRaise.Popover -> if (isDark) 0.55f else 0.14f
     }
     val ring = when {
         borderColor.isSpecified -> borderColor
-        raise == KettuRaise.Card -> if (isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.08f)
-        raise == KettuRaise.Control -> if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
-        else -> if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+        raise == KettuRaise.Card -> Color.Transparent
+        raise == KettuRaise.Control -> if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+        else -> if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
     }
     return this
-        .shadow(
-            elevation = elevation,
-            shape = shape,
-            clip = false,
-            ambientColor = Color.Black.copy(alpha = ambientAlpha),
-            spotColor = Color.Black.copy(alpha = spotAlpha),
+        .then(
+            if (elevation > 0.dp) {
+                Modifier.shadow(
+                    elevation = elevation,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = ambientAlpha),
+                    spotColor = Color.Black.copy(alpha = spotAlpha),
+                )
+            } else {
+                Modifier
+            },
         )
         .clip(shape)
         .background(resolvedFill, shape)
-        .border(0.5.dp, ring, shape)
+        .then(
+            if (ring.alpha > 0f) Modifier.border(0.5.dp, ring, shape) else Modifier,
+        )
 }
 
 /**

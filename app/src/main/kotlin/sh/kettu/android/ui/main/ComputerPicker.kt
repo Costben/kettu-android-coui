@@ -63,6 +63,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import android.os.Build
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.shape.CouiShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -87,6 +91,7 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuPressScale
@@ -279,16 +284,32 @@ fun ComputerScopeCapsule(
     var sheetOpen by remember { mutableStateOf(false) }
     var quickMenuOpen by remember { mutableStateOf(false) }
     var quickMenuEverOpened by remember { mutableStateOf(false) }
+    val couiBackdrop = LocalCouiContentBackdrop.current
+    val couiRenderer = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null) {
+        remember(couiBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
 
     Box(modifier = modifier) {
+        val capsuleSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null && couiRenderer != null) {
+            Modifier.couiGlassPanel(
+                backdrop = couiBackdrop,
+                renderer = couiRenderer,
+                dark = colors.isDark,
+                shape = CouiShape(19.dp, 2f),
+            )
+        } else {
+            Modifier.kettuGlass(
+                shape = CircleShape,
+                style = KettuGlassStyle.Surface,
+                shadowElevation = 4.dp,
+            )
+        }
         Box(
             modifier = Modifier
                 .kettuPressScale(pressedScale = 0.95f)
-                .kettuGlass(
-                    shape = CircleShape,
-                    style = KettuGlassStyle.Surface,
-                    shadowElevation = 4.dp,
-                )
+                .then(capsuleSurfaceModifier)
                 .combinedClickable(
                     onClick = { sheetOpen = true },
                     onLongClick = {

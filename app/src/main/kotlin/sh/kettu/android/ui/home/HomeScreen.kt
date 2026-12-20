@@ -84,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
@@ -722,6 +723,7 @@ fun HomeScreen(
         }
         LazyColumn(
             state = listState,
+            overscrollEffect = rememberCouiOverscrollEffect(),
             userScrollEnabled = reorderState.draggingItemKey == null,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = topBarOverlayPad + 6.dp, bottom = bottomPad),

@@ -2,6 +2,8 @@ package sh.kettu.android.ui.main
 import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -28,9 +30,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +40,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -81,14 +82,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -96,6 +116,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.CouiFloatingShadow
+import com.itos.coui.effect.CouiFloatingSurface
+import com.itos.coui.effect.LocalCouiContourGlowEnabled
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.couiFabFeedback
+import com.itos.coui.effect.couiFloatingPair
+import com.itos.coui.effect.couiNavigationFeedback
+import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.icon.Icon as CouiIcon
+import com.itos.coui.motion.CouiPressMotion
+import com.itos.coui.motion.CouiTouchMotion
+import com.itos.coui.motion.couiPressMotion
+import com.itos.coui.motion.couiTouchMotion
+import com.itos.coui.motion.rememberCouiPressMotion
+import com.itos.coui.motion.rememberCouiTouchMotion
+import com.itos.coui.navigation.CouiNavigationBarDefaults
+import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.topappbar.TopAppBarSurface
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -121,6 +164,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
+import sh.kettu.android.theme.toImageVector
 import sh.kettu.kit.model.KettuThemeBackgroundRegion
 import sh.kettu.android.ui.board.BoardPanelScreen
 import sh.kettu.android.ui.board.ModelRequestsPanelScreen
@@ -136,6 +180,7 @@ import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuToastBar
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalDustCoordinator
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
@@ -153,7 +198,6 @@ import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.rememberDustCoordinator
 import sh.kettu.android.ui.common.rememberKettuHazeState
-import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.files.FilesPanelScreen
 import sh.kettu.android.ui.home.HomeScreen
 import sh.kettu.android.ui.hosts.PairingRequestSheetHost
@@ -906,14 +950,6 @@ private val PhoneTransitionEdgeShadowBrush = Brush.horizontalGradient(
     1f to Color.Black,
 )
 
-private val TabDockPillSpring = spring<Float>(
-    dampingRatio = 0.78f,
-    stiffness = 430f,
-)
-
-private val TabDockSelectedLabelStyle = KettuType.tag.copy(fontWeight = FontWeight.SemiBold)
-private val TabDockUnselectedLabelStyle = KettuType.tag.copy(fontWeight = FontWeight.Medium)
-
 private fun AppSection.tabOrder(): Int = when (this) {
     AppSection.Sessions -> 0
     AppSection.Artifacts -> 1
@@ -960,6 +996,7 @@ private fun PhoneTabRootContent(
 ) {
     val colors = Palette.colors
     val hazeState = rememberKettuHazeState()
+    val couiBackdrop = rememberCouiBackdrop()
     val usageTopBarRefresh = remember { TopBarRefreshActionState() }
     val topBarScrolledBySection = remember { mutableStateMapOf<AppSection, Boolean>() }
     // 为每个 Tab 记忆化独立的滚动上报回调，避免每次重组新建 lambda 导致子页面 LaunchedEffect 反复取消重启
@@ -994,10 +1031,12 @@ private fun PhoneTabRootContent(
                 .fillMaxSize()
                 .background(colors.app),
         ) {
-            // Scrollable primary tab body: sibling to top bar and bottom dock so Haze samples live blur.
+            // Scrollable primary tab body: sibling to top bar and bottom dock so both COUI-Kit and Haze sample live blur.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .couiBackdrop(couiBackdrop)
+                    .background(colors.app)
                     .kettuHazeSource(hazeState),
             ) {
                 AnimatedContent(
@@ -1035,48 +1074,56 @@ private fun PhoneTabRootContent(
                 }
             }
 
-            // Overlaid floating top bar with scroll-activated progressive Liquid Glass veil.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth(),
-            ) {
-                PhoneTopBarGlassVeil(
-                    scrolled = { topBarScrolledBySection[section] == true },
-                    modifier = Modifier.matchParentSize(),
+            // Provide the content backdrop only to sibling floating chrome outside the recorded body node.
+            CompositionLocalProvider(LocalCouiContentBackdrop provides couiBackdrop) {
+                // Overlaid floating top bar backed by COUI-Kit progressive blur TopAppBarSurface.
+                val topBarVeilAlpha by animateFloatAsState(
+                    targetValue = if (topBarScrolledBySection[section] == true) 1f else 0f,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "phoneTopBarCouiVeil",
                 )
-                PhoneUnifiedTopBar(
-                    app = app,
-                    section = section,
-                    hosts = hosts,
-                    profile = profile,
-                    onOpenYou = onOpenYou,
-                    onOpenOverview = onOpenOverview,
-                    onOpenSearch = onOpenSearch,
-                    onNavigate = onNavigate,
-                )
-            }
+                TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(),
+                    backdrop = couiBackdrop,
+                    gradientColor = colors.app,
+                    backgroundAlpha = topBarVeilAlpha,
+                    dark = colors.isDark,
+                ) {
+                    PhoneUnifiedTopBar(
+                        app = app,
+                        section = section,
+                        hosts = hosts,
+                        profile = profile,
+                        onOpenYou = onOpenYou,
+                        onOpenOverview = onOpenOverview,
+                        onOpenSearch = onOpenSearch,
+                        onNavigate = onNavigate,
+                    )
+                }
 
-            // Bottom overlay stack: floating RequestBar directly above the 4-Tab capsule + Compose button.
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FloatingRequestBar(
-                    app = app,
-                    visible = true,
-                )
-                PhoneFloatingBottomBar(
-                    section = section,
-                    showLabels = showTabBarLabels,
-                    onSelectSection = onSelectSection,
-                    onNewSession = onNewSession,
-                    // 外层已通过 bottomSafeInsetPadding 处理导航栏与屏幕圆角避让，底部仅保留 2.dp 呼吸间距与输入托盘对齐
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
-                )
+                // Bottom overlay stack: floating RequestBar above the full-width 4+1 COUI-Kit dock.
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FloatingRequestBar(
+                        app = app,
+                        visible = true,
+                    )
+                    PhoneFloatingBottomBar(
+                        section = section,
+                        showLabels = showTabBarLabels,
+                        onSelectSection = onSelectSection,
+                        onNewSession = onNewSession,
+                        couiBackdrop = couiBackdrop,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
+                    )
+                }
             }
         }
     }
@@ -1242,7 +1289,14 @@ private fun UserAvatarButton(
     }
 }
 
-/** Floating Liquid Glass 4-tab dock with spring-sliding active lens, finger scrubbing, and detached circular `+` compose button. */
+/**
+ * Full-width 4+1 COUI-Kit floating bottom bar:
+ * - Left: full-remaining-width 4-tab frosted COUI capsule (`CouiCapsuleShape`, `index = 1`)
+ * - Right: equal-height 56dp circular accent `+` FAB (`index = 2`)
+ * Uses `couiFloatingPair` on API 34+ for authentic COUI glass material, contour glow, and metaball
+ * optical pairing, plus COUI press/touch motion, spotlight glow, drag-to-preselect with release
+ * commit, `CLOCK_TICK` cross-item haptics, and COUI selected/unselected opacity hierarchy.
+ */
 @Composable
 private fun PhoneFloatingBottomBar(
     section: AppSection,
@@ -1250,11 +1304,15 @@ private fun PhoneFloatingBottomBar(
     onSelectSection: (AppSection) -> Unit,
     onNewSession: () -> Unit,
     modifier: Modifier = Modifier,
+    couiBackdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
 ) {
     val colors = Palette.colors
+    val dark = colors.isDark
     val langVersion = LocalLanguageVersion.current
-    val haptics = rememberKettuHaptics()
-    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val contour = LocalCouiContourGlowEnabled.current
+
     val tabs = remember(langVersion) {
         listOf(
             Triple(AppSection.Sessions, KettuStrings.t("Sessions"), KettuIcon.Sessions),
@@ -1263,248 +1321,467 @@ private fun PhoneFloatingBottomBar(
             Triple(AppSection.Usage, KettuStrings.t("Usage"), KettuIcon.Usage),
         )
     }
-    val dockHeight = if (showLabels) 58.dp else 54.dp
     val selectedIndex = tabs.indexOfFirst { it.first == section }.coerceAtLeast(0)
-    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentSelection by rememberUpdatedState(selectedIndex)
     val currentOnSelectSection by rememberUpdatedState(onSelectSection)
 
-    val pillPos = remember { Animatable(selectedIndex.toFloat()) }
-    var isDragging by remember { mutableStateOf(false) }
+    val baseMaterial = CouiNavigationBarDefaults.material(dark)
+    val rightStyle = CouiNavigationBarDefaults.coloredActionStyle(dark = dark)
+    val extension = with(density) { 4.dp.roundToPx() }
+    val materials = remember(baseMaterial, rightStyle.material, extension) {
+        listOf(
+            baseMaterial.copy(index = 1, extension = extension),
+            rightStyle.material.copy(index = 2, extension = extension),
+        )
+    }
+    val capsuleShadow = remember(density, baseMaterial.lightColor, dark, contour) {
+        couiNavigationCapsuleShadow(dark, density.density, contour, baseMaterial.lightColor)
+    }
+    val shadows = remember(capsuleShadow, rightStyle.shadow) {
+        listOf(capsuleShadow, rightStyle.shadow)
+    }
+    val shapes = remember(rightStyle.shape) {
+        listOf(CouiCapsuleShape, rightStyle.shape)
+    }
+    val menuLayer = rememberGraphicsLayer()
+    val fabLayer = rememberGraphicsLayer()
+    val contentLayers = remember(menuLayer, fabLayer) { listOf(menuLayer, fabLayer) }
 
-    LaunchedEffect(selectedIndex, isDragging) {
-        if (!isDragging) {
-            pillPos.animateTo(
-                targetValue = selectedIndex.toFloat(),
-                animationSpec = TabDockPillSpring,
-            )
-        }
+    val backdrop = couiBackdrop
+    val pairRenderer = if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
+        remember(backdrop) { runCatching { CouiFloatingRenderer.pair() }.getOrNull() }
+    } else {
+        null
+    }
+    val useCouiPair = Build.VERSION.SDK_INT >= 34 && backdrop != null && pairRenderer != null
+
+    val menuMotion = rememberCouiTouchMotion(true)
+    val fabMotion = rememberCouiTouchMotion(true)
+    val menuPress = rememberCouiPressMotion()
+    val fabPress = rememberCouiPressMotion()
+
+    var rowCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var menuNodeCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var fabNodeCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var menuBounds by remember { mutableStateOf(Rect.Zero) }
+    var fabBounds by remember { mutableStateOf(Rect.Zero) }
+
+    fun syncBounds() {
+        val row = rowCoordinates?.takeIf { it.isAttached } ?: return
+        menuNodeCoordinates?.takeIf { it.isAttached }?.let { menuBounds = row.localBoundingBoxOf(it, false) }
+        fabNodeCoordinates?.takeIf { it.isAttached }?.let { fabBounds = row.localBoundingBoxOf(it, false) }
     }
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Floating frosted-glass 4-tab dock capsule with spring-sliding indicator pill + live finger scrub
-        Box(
+    fun menuSurface(): CouiFloatingSurface = CouiFloatingSurface(
+        bounds = menuBounds.translate(Offset(menuMotion.translationX.value, menuMotion.translationY.value)),
+        scaleX = menuMotion.scaleX.value + menuPress.scale.value - 1f,
+        scaleY = menuMotion.scaleY.value + menuPress.scale.value - 1f,
+        cornerWeight = 1f,
+    )
+
+    val fabCornerRadiusPx = with(density) { rightStyle.shape.radius.toPx() }
+    fun fabSurface(): CouiFloatingSurface = CouiFloatingSurface(
+        bounds = fabBounds.translate(Offset(fabMotion.translationX.value, fabMotion.translationY.value)),
+        scaleX = fabMotion.scaleX.value + fabPress.scale.value - 1f,
+        scaleY = fabMotion.scaleY.value + fabPress.scale.value - 1f,
+        cornerWeight = rightStyle.shape.cornerWeight,
+        cornerRadius = fabCornerRadiusPx,
+    )
+
+    // COUI monochrome alpha hierarchy tuned for stroke icons without a permanent selection pill.
+    val selectedColor = (if (dark) Color.White else Color.Black).copy(alpha = 230f / 255f)
+    val unselectedColor = (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 138f / 255f else 128f / 255f)
+
+    val rowSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && backdrop != null && pairRenderer != null) {
+        Modifier.couiFloatingPair(
+            backdrop = backdrop,
+            renderer = pairRenderer,
+            materials = materials,
+            shadows = shadows,
+            shapes = shapes,
+            contentLayers = contentLayers,
+            contourGlowEnabled = contour,
+            foregroundComposition = true,
+        ) {
+            listOf(menuSurface(), fabSurface())
+        }
+    } else {
+        Modifier
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .height(dockHeight)
-                .kettuGlass(
+                .fillMaxWidth()
+                .height(56.dp)
+                .onGloballyPositioned {
+                    rowCoordinates = it
+                    syncBounds()
+                }
+                .then(rowSurfaceModifier),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Left: full-remaining-width 4-tab COUI glass capsule
+            CouiFloatingDockNode(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
+                motion = menuMotion,
+                press = menuPress,
+                dark = dark,
+                shape = if (useCouiPair) CouiCapsuleShape else CircleShape,
+                lightColor = baseMaterial.lightColor,
+                spotlight = SpotlightPreset.OpaqueSmall2,
+                contentLayer = if (useCouiPair) menuLayer else null,
+                fallbackSurfaceModifier = Modifier.kettuGlass(
                     shape = CircleShape,
                     style = KettuGlassStyle.Surface,
                     shadowElevation = 10.dp,
                 ),
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = if (showLabels) 6.dp else 5.dp, vertical = 5.dp)
-                    .pointerInput(tabs.size) {
-                        var dragX = 0f
-                        var lastIndex = -1
-                        detectHorizontalDragGestures(
-                            onDragStart = { startOffset ->
-                                isDragging = true
-                                dragX = startOffset.x
-                                lastIndex = currentSelectedIndex
-                                val slotW = size.width.toFloat() / tabs.size
-                                val pos = tabSlotPositionFromOffset(dragX, slotW, tabs.size)
-                                scope.launch { pillPos.snapTo(pos) }
-                                val idx = nearestTabIndex(pos, tabs.size)
-                                if (idx != lastIndex) {
-                                    lastIndex = idx
-                                    haptics.segmentFrequentTick()
-                                    currentOnSelectSection(tabs[idx].first)
-                                }
-                            },
-                            onDragEnd = {
-                                isDragging = false
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                dragX += dragAmount
-                                val slotW = size.width.toFloat() / tabs.size
-                                val pos = tabSlotPositionFromOffset(dragX, slotW, tabs.size)
-                                scope.launch { pillPos.snapTo(pos) }
-                                val idx = nearestTabIndex(pos, tabs.size)
-                                if (idx != lastIndex) {
-                                    lastIndex = idx
-                                    haptics.segmentFrequentTick()
-                                    currentOnSelectSection(tabs[idx].first)
-                                }
-                            },
-                        )
-                    },
+                onPositioned = { node ->
+                    menuNodeCoordinates = node
+                    syncBounds()
+                },
             ) {
-                val tabWidth = maxWidth / tabs.size
-                val slotWidthPx = constraints.maxWidth.toFloat() / tabs.size
-                val pillFill = if (colors.isDark) {
-                    colors.raised.copy(alpha = if (isDragging) 0.94f else 0.88f)
-                } else {
-                    colors.subtle.copy(alpha = if (isDragging) 0.96f else 0.92f)
-                }
-                val pillSpecularBorder = remember(colors.isDark, isDragging) {
-                    if (colors.isDark) {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDragging) 0.28f else 0.18f),
-                                Color.White.copy(alpha = 0.04f),
-                            ),
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDragging) 0.95f else 0.75f),
-                                Color.Black.copy(alpha = 0.07f),
-                            ),
-                        )
+                val itemBounds = remember(tabs.size) { mutableStateMapOf<Int, Rect>() }
+                val itemCoordinates = remember(tabs.size) { arrayOfNulls<LayoutCoordinates>(tabs.size) }
+                var pending by remember(tabs.size) { mutableStateOf<Int?>(null) }
+                val previewSelection = pending ?: selectedIndex
+                var menuCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+                fun syncItemBounds() {
+                    val menu = menuCoordinates?.takeIf { it.isAttached } ?: return
+                    for (i in itemCoordinates.indices) {
+                        itemCoordinates[i]?.takeIf { it.isAttached }?.let { node ->
+                            itemBounds[i] = menu.localBoundingBoxOf(node, false)
+                        }
                     }
                 }
 
-                // Sliding Liquid Glass lens positioned & stretched entirely in graphicsLayer for 120Hz fluidity.
-                Box(
-                    modifier = Modifier
-                        .width(tabWidth)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            val pos = pillPos.value
-                            translationX = pos * slotWidthPx
-                            val (sx, sy) = computeTabPillLiquidScale(
-                                currentPosition = pos,
-                                targetIndex = selectedIndex,
-                                isDragging = isDragging,
-                            )
-                            scaleX = sx
-                            scaleY = sy
-                        }
-                        .clip(CircleShape)
-                        .background(pillFill)
-                        .border(0.75.dp, pillSpecularBorder, CircleShape),
-                )
-
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .selectableGroup()
+                        .onGloballyPositioned {
+                            menuCoordinates = it
+                            syncItemBounds()
+                        }
+                        .pointerInput(tabs.size, view) {
+                            var active: PointerId? = null
+                            var downItem: Int? = null
+                            var hasLeftDownItem = false
+                            fun hit(position: Offset): Int? =
+                                itemBounds.entries.firstOrNull { it.value.contains(position) }?.key
+
+                            fun finish(position: Offset?) {
+                                val target = position?.let {
+                                    couiNavigationReleaseTarget(currentSelection, pending, downItem, hit(it))
+                                }
+                                active = null
+                                pending = null
+                                downItem = null
+                                hasLeftDownItem = false
+                                if (target != null) {
+                                    currentOnSelectSection(tabs[target].first)
+                                }
+                            }
+                            try {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        if (event.isCouiTouchCancelledLocal()) {
+                                            finish(null)
+                                            continue
+                                        }
+                                        val tracked = event.changes.firstOrNull { it.id == active }
+                                        val pointer = tracked?.takeIf { it.pressed }
+                                            ?: event.changes.firstOrNull { it.pressed }
+                                            ?: tracked ?: continue
+                                        if (active == null) {
+                                            downItem = hit(pointer.position)
+                                        } else if (pointer.pressed && pointer.position != pointer.previousPosition) {
+                                            hit(pointer.position)?.let { index ->
+                                                // Also trigger haptic when sliding back to the starting item after leaving it.
+                                                if (index != downItem) hasLeftDownItem = true
+                                                if (index != (pending ?: currentSelection)) {
+                                                    pending = index
+                                                    if (hasLeftDownItem) {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        active = pointer.id
+                                        if (!pointer.pressed) finish(pointer.position)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            } finally {
+                                pending = null
+                            }
+                        }
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    tabs.forEach { (tabSection, label, icon) ->
-                        PhoneDockTabItem(
-                            tabSection = tabSection,
-                            label = label,
-                            icon = icon,
-                            selected = section == tabSection,
-                            showLabels = showLabels,
-                            onSelect = {
-                                if (section != tabSection) {
-                                    haptics.segmentTick()
-                                }
-                                onSelectSection(tabSection)
-                            },
+                    tabs.forEachIndexed { index, (tabSection, label, icon) ->
+                        val isSelected = previewSelection == index
+                        val interactionSource = remember(tabSection) { MutableInteractionSource() }
+                        val itemContentColor by animateColorAsState(
+                            targetValue = if (isSelected) selectedColor else unselectedColor,
+                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                            label = "couiDockTabTint",
                         )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .onGloballyPositioned { node ->
+                                    itemCoordinates[index] = node
+                                    syncItemBounds()
+                                }
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                    onClick {
+                                        if (index != currentSelection) currentOnSelectSection(tabSection)
+                                        true
+                                    }
+                                }
+                                .onKeyEvent {
+                                    if (it.type == KeyEventType.KeyUp &&
+                                        (it.key == Key.Enter || it.key == Key.Spacebar)
+                                    ) {
+                                        if (index != currentSelection) currentOnSelectSection(tabSection)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                .focusable(interactionSource = interactionSource),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .couiNavigationFeedback(dark, interactionSource),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                CouiIcon(
+                                    modifier = Modifier.size(if (showLabels) 22.dp else 25.dp),
+                                    imageVector = remember(icon) { icon.toImageVector() },
+                                    contentDescription = if (showLabels) null else label,
+                                    tint = itemContentColor,
+                                )
+                                if (showLabels) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = label,
+                                        color = itemContentColor,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // Detached frosted-glass circular "+" compose button
-        val newSessionLabel = KettuStrings.t("New session")
-        val composeInteraction = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .size(dockHeight)
-                .semantics {
-                    contentDescription = newSessionLabel
-                    role = Role.Button
-                }
-                .kettuPressScale(pressedScale = 0.91f, interactionSource = composeInteraction)
-                .kettuGlass(
-                    shape = CircleShape,
-                    style = KettuGlassStyle.Surface,
-                    shadowElevation = 10.dp,
+            // Right: equal-height 56dp circular accent "+" compose button paired via couiFloatingPair
+            val newSessionLabel = KettuStrings.t("New session")
+            val fabInteractionSource = remember { MutableInteractionSource() }
+            CouiFloatingDockNode(
+                modifier = Modifier.size(56.dp),
+                motion = fabMotion,
+                press = fabPress,
+                dark = dark,
+                shape = if (useCouiPair) rightStyle.shape else CircleShape,
+                lightColor = rightStyle.material.lightColor,
+                spotlight = rightStyle.spotlight,
+                contentLayer = if (useCouiPair) fabLayer else null,
+                fallbackSurfaceModifier = Modifier
+                    .kettuShadow(elevation = 8.dp, shape = CircleShape)
+                    .background(colors.control, CircleShape),
+                onPositioned = { node ->
+                    fabNodeCoordinates = node
+                    syncBounds()
+                },
+            ) {
+                CouiIcon(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .couiFabFeedback(dark, fabInteractionSource)
+                        .clickable(
+                            interactionSource = fabInteractionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onNewSession,
+                        )
+                        .padding(16.dp),
+                    imageVector = remember { KettuIcon.Plus.toImageVector() },
+                    contentDescription = newSessionLabel,
+                    tint = rightStyle.contentColor,
                 )
-                .clickable(
-                    interactionSource = composeInteraction,
-                    indication = null,
-                    onClick = onNewSession,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            KettuIconView(
-                icon = KettuIcon.Plus,
-                size = if (showLabels) 23.dp else 22.dp,
-                tint = colors.ink,
-            )
+            }
         }
     }
 }
 
-/** 独立的底部 Dock 单个 Tab 项：将颜色与缩放动画的每帧重组严格隔离在单个图标内。 */
+/**
+ * Floating dock node matching COUI-Kit's `NavigationBar.FloatingNode`:
+ * applies rubber-band touch deformation, press scale, drag-slop consumption, AGSL spotlight glow,
+ * and records transparent foreground content into [contentLayer] when backed by `couiFloatingPair`.
+ */
 @Composable
-private fun RowScope.PhoneDockTabItem(
-    tabSection: AppSection,
-    label: String,
-    icon: KettuIcon,
-    selected: Boolean,
-    showLabels: Boolean,
-    onSelect: () -> Unit,
+private fun CouiFloatingDockNode(
+    modifier: Modifier,
+    motion: CouiTouchMotion,
+    press: CouiPressMotion,
+    dark: Boolean,
+    shape: Shape,
+    lightColor: Color,
+    spotlight: SpotlightPreset,
+    contentLayer: GraphicsLayer?,
+    fallbackSurfaceModifier: Modifier,
+    onPositioned: (LayoutCoordinates) -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    val colors = Palette.colors
-    val tabInteraction = remember(tabSection) { MutableInteractionSource() }
-    val contentTint by animateColorAsState(
-        targetValue = if (selected) colors.ink else colors.ink3,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "tabItemTint",
+    val (lightInput, drawLight) = rememberCouiSpotlight(
+        interactive = true,
+        preset = spotlight,
+        dark = dark,
+        color = lightColor,
     )
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.06f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
-        label = "tabIconScale",
-    )
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .semantics {
-                contentDescription = label
-                role = Role.Tab
-                this.selected = selected
-            }
-            .kettuPressScale(pressedScale = 0.90f, interactionSource = tabInteraction)
-            .clickable(
-                interactionSource = tabInteraction,
-                indication = null,
-                onClick = onSelect,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            KettuIconView(
-                icon = icon,
-                size = if (showLabels) 19.dp else 21.dp,
-                tint = contentTint,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
-            )
-            if (showLabels) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = label,
-                    style = if (selected) TabDockSelectedLabelStyle else TabDockUnselectedLabelStyle,
-                    color = contentTint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    Box(modifier = modifier.onGloballyPositioned(onPositioned)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = motion.translationX.value
+                    translationY = motion.translationY.value
+                    scaleX = motion.scaleX.value + press.scale.value - 1f
+                    scaleY = motion.scaleY.value + press.scale.value - 1f
+                }
+                .couiTouchMotion(motion, true)
+                .couiConsumeDragPastSlop()
+                .couiPressMotion(press, true)
+                .then(lightInput)
+                .then(
+                    if (contentLayer != null) {
+                        Modifier.drawWithContent {
+                            contentLayer.record { this@drawWithContent.drawContent() }
+                        }
+                    } else {
+                        fallbackSurfaceModifier
+                    },
                 )
+                .clip(shape)
+                .drawBehind { drawLight?.invoke(this) },
+        ) {
+            content()
+        }
+    }
+}
+
+/** Faithful replica of COUI-Kit's internal `CouiNavigationBarDefaults.transparentShadow(..., capsule = true)`. */
+private fun couiNavigationCapsuleShadow(
+    dark: Boolean,
+    density: Float,
+    contour: Boolean,
+    lightColor: Color,
+): CouiFloatingShadow {
+    fun pixelOffset(dp: Float) = (dp * density).toInt().toFloat()
+    fun pixelSize(dp: Float): Float {
+        val px = dp * density
+        return (if (px >= 0f) px + 0.5f else px - 0.5f).toInt().toFloat()
+    }
+    val projectionColor = when {
+        contour -> Color(0x2D000000)
+        dark -> Color(0x78000000)
+        else -> Color(0x28000000)
+    }
+    return CouiFloatingShadow(
+        elevation = pixelSize(if (contour) 24f else 350f),
+        color = projectionColor,
+        lightY = pixelSize(if (contour) -320f else -160f),
+        lightZ = if (contour) 0f else pixelSize(10000f),
+        lightRadius = pixelSize(if (contour) 1600f else 2000f),
+        causticColor = lightColor.copy(alpha = 0x42 / 255f),
+        layout = Rect(0f, 0f, 0f, pixelOffset(4.9f)),
+        sdf = pixelOffset(10.4f),
+        smoothCorner = true,
+    )
+}
+
+/** Faithful replica of COUI-Kit's internal `couiTouchMotion(..., consumeDrag = true)` drag-slop ownership. */
+@Composable
+private fun Modifier.couiConsumeDragPastSlop(): Modifier {
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    return onGloballyPositioned { coords = it }.pointerInput(Unit) {
+        awaitPointerEventScope {
+            var active: PointerId? = null
+            var dragOrigin = Offset.Zero
+            var ownsDrag = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.isCouiTouchCancelledLocal()) {
+                    active = null
+                    ownsDrag = false
+                    continue
+                }
+                val attached = coords?.takeIf { it.isAttached } ?: continue
+                val newPointer = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                val oldPointer = event.changes.firstOrNull { it.id == active }
+                val pointer = newPointer ?: if (oldPointer?.pressed == false) {
+                    event.changes.firstOrNull { it.pressed } ?: oldPointer
+                } else {
+                    oldPointer
+                } ?: continue
+                val windowPos = attached.localToWindow(pointer.position)
+                if (active == null) {
+                    dragOrigin = windowPos
+                    ownsDrag = false
+                } else if (pointer.id != active && oldPointer != null) {
+                    dragOrigin += windowPos - attached.localToWindow(oldPointer.position)
+                }
+                if (pointer.pressed &&
+                    (ownsDrag || (windowPos - dragOrigin).getDistance() > viewConfiguration.touchSlop)
+                ) {
+                    ownsDrag = true
+                    event.changes.forEach { change ->
+                        if (change.pressed && change.position != change.previousPosition) change.consume()
+                    }
+                }
+                active = if (pointer.pressed) pointer.id else null
+                if (!pointer.pressed) ownsDrag = false
             }
         }
     }
+}
+
+/** Faithful replica of COUI-Kit's internal `PointerEvent.isCouiTouchCancelled()`. */
+private fun PointerEvent.isCouiTouchCancelledLocal(): Boolean =
+    motionEvent == null && changes.any { it.previousPressed } && changes.all {
+        !it.pressed && (!it.previousPressed ||
+            (it.isConsumed && it.uptimeMillis == it.previousUptimeMillis &&
+                it.position == it.previousPosition))
+    }
+
+/** Faithful replica of COUI-Kit's internal `couiNavigationReleaseTarget(...)`. */
+private fun couiNavigationReleaseTarget(
+    selected: Int,
+    pending: Int?,
+    down: Int?,
+    up: Int?,
+): Int? {
+    if (pending == null) return up?.takeIf { it != selected }
+    return if (up != null && up != down) up else pending
 }
 
 // ============================================================================
