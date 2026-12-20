@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.marketplace
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -581,95 +586,105 @@ fun MarketItemScreen(
                 onBack = onBack,
                 showDivider = false,
                 trailing = {
+                    val moreAnchor = rememberCouiMenuAnchor()
                     Box {
                         MarketIconButton(
                             icon = KettuIcon.More,
+                            modifier = Modifier.couiMenuAnchor(moreAnchor),
                             onClick = { showMoreMenu = true },
                         )
-                        DropdownMenu(
-                            expanded = showMoreMenu,
-                            onDismissRequest = { showMoreMenu = false },
-                            containerColor = colors.raised,
-                        ) {
+                        val moreItems = buildList {
                             if (resolvedKindFilter == DiscoverKindFilter.Themes &&
                                 itemKind == "community" &&
                                 installedTheme == null
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Install without switching"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Download, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        installThemeAction(update = false, use = false)
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "install_no_switch",
+                                        label = KettuStrings.t("Install without switching"),
+                                        icon = KettuIcon.Download,
+                                        onClick = { installThemeAction(update = false, use = false) },
+                                    ),
                                 )
                             }
                             if (resolvedKindFilter == DiscoverKindFilter.Workflows &&
                                 itemKind == "community" &&
                                 installedWorkflow == null
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Add without approving"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Plus, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        scope.launch {
-                                            busy = true
-                                            error = null
-                                            runCatching {
-                                                activeHost.client.addCommunityWorkflow(itemId, approve = false)
-                                                activeHost.marketplaceState.markInstalledDirty()
-                                                reload()
-                                                app.showToast(KettuStrings.t("Workflow added"))
-                                            }.onFailure { error = it.message }
-                                            busy = false
-                                        }
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "add_no_approve",
+                                        label = KettuStrings.t("Add without approving"),
+                                        icon = KettuIcon.Plus,
+                                        onClick = {
+                                            scope.launch {
+                                                busy = true
+                                                error = null
+                                                runCatching {
+                                                    activeHost.client.addCommunityWorkflow(itemId, approve = false)
+                                                    activeHost.marketplaceState.markInstalledDirty()
+                                                    reload()
+                                                    app.showToast(KettuStrings.t("Workflow added"))
+                                                }.onFailure { error = it.message }
+                                                busy = false
+                                            }
+                                        },
+                                    ),
                                 )
                             }
                             if (websiteUrl != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Open website"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Globe, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        confirmUrl = websiteUrl
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "open_website",
+                                        label = KettuStrings.t("Open website"),
+                                        icon = KettuIcon.Globe,
+                                        onClick = { confirmUrl = websiteUrl },
+                                    ),
                                 )
                             }
                             if (sourceRepoUrl != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Source code"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.SourceCode, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        confirmUrl = sourceRepoUrl
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "source_code",
+                                        label = KettuStrings.t("Source code"),
+                                        icon = KettuIcon.SourceCode,
+                                        onClick = { confirmUrl = sourceRepoUrl },
+                                    ),
                                 )
                             }
                             if (itemKind == "community" && !publisherHandle.isNullOrBlank()) {
                                 val slug = listed?.listing?.slug ?: communityItem?.slug ?: itemId
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Copy link"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Link, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@$publisherHandle/$slug"))
-                                        app.showToast(KettuStrings.t("Link copied"))
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "copy_link",
+                                        label = KettuStrings.t("Copy link"),
+                                        icon = KettuIcon.Link,
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@$publisherHandle/$slug"))
+                                            app.showToast(KettuStrings.t("Link copied"))
+                                        },
+                                    ),
                                 )
                             }
                             if (itemKind == "community" && listed?.listing?.mine != true) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Report a problem"), color = colors.dangerStrong) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Flag, size = 18.dp, tint = colors.dangerStrong) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        showReportDialog = true
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "report",
+                                        label = KettuStrings.t("Report a problem"),
+                                        icon = KettuIcon.Flag,
+                                        iconTint = colors.dangerStrong,
+                                        dividerBefore = isNotEmpty(),
+                                        onClick = { showReportDialog = true },
+                                    ),
                                 )
                             }
                         }
+                        KettuCouiMoreMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false },
+                            items = moreItems,
+                            anchor = moreAnchor,
+                        )
                     }
                 },
             )

@@ -989,25 +989,15 @@ fun TabletSidebarToggleButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val label = KettuStrings.t("Toggle sidebar")
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(if (isOpen) colors.selected else Color.Transparent)
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-            }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(
-            icon = KettuIcon.Sidebar,
-            size = 20.dp,
-            tint = if (isOpen) colors.ink else colors.ink2,
-        )
-    }
+    sh.kettu.android.ui.common.KettuTopBarIconButton(
+        icon = KettuIcon.Sidebar,
+        contentDescription = KettuStrings.t("Toggle sidebar"),
+        onClick = onClick,
+        modifier = modifier,
+        touchSize = 40.dp,
+        iconSize = 19.dp,
+        tint = if (isOpen) colors.control else colors.ink2,
+    )
 }
 
 /**
@@ -1023,34 +1013,16 @@ fun TabletWorkbenchToggleButton(
 ) {
     val colors = Palette.colors
     val label = if (isOpen) KettuStrings.t("Close Workbench") else KettuStrings.t("Open Workbench")
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(if (isOpen) colors.controlTint else Color.Transparent)
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-            }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(
-            icon = KettuIcon.Panel,
-            size = 18.dp,
-            tint = if (isOpen) colors.control else colors.ink,
-        )
-        if (hasAttention && !isOpen) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-3).dp, y = 3.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(colors.attDot),
-            )
-        }
-    }
+    sh.kettu.android.ui.common.KettuTopBarIconButton(
+        icon = KettuIcon.Panel,
+        contentDescription = label,
+        onClick = onClick,
+        modifier = modifier,
+        touchSize = 40.dp,
+        iconSize = 18.dp,
+        tint = if (isOpen) colors.control else colors.ink,
+        showActivityDot = hasAttention && !isOpen,
+    )
 }
 
 /** Compact icon button opening the in-app hardware keyboard shortcuts reference sheet (`Ctrl+/`). */

@@ -395,7 +395,7 @@ fun FileEditorScreen(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.Start,
             ) {
                 Text(
                     text = FilePath.name(filePath),

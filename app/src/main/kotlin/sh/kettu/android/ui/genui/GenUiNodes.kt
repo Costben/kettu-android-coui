@@ -996,25 +996,11 @@ private fun GenUiFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) colors.primaryBg else colors.card)
-            .border(0.5.dp, if (selected) colors.control.copy(alpha = 0.35f) else colors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = label,
-            style = KettuType.tag.copy(
-                fontSize = 11.5.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = if (selected) colors.primaryInk else colors.ink2,
-        )
-    }
+    sh.kettu.android.ui.common.KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+    )
 }
 
 @Composable

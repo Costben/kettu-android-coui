@@ -54,6 +54,7 @@ import sh.kettu.android.ui.bots.BotsListScreen
 import sh.kettu.android.ui.bots.NewBotScreen
 import sh.kettu.android.ui.changes.ChangesPanelScreen
 import sh.kettu.android.ui.changes.DiffViewerScreen
+import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuGlassIconButton
@@ -1061,7 +1062,7 @@ fun SecondaryRouteHost(
     }
 }
 
-/** Shared secondary navigation top bar with symmetric 48dp leading/trailing slots for exact title centering. */
+/** Shared secondary navigation top bar backed by COUI-Kit progressive blur with left-aligned title. */
 @Composable
 internal fun SecondaryTopBar(
     title: String,
@@ -1072,18 +1073,19 @@ internal fun SecondaryTopBar(
     val colors = Palette.colors
     val tabletSidebarToggle = LocalTabletSidebarToggle.current
     val tabletSidebarOpen = LocalTabletSidebarOpen.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+    KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .topSafeInsetPadding()
                 .height(54.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1105,8 +1107,8 @@ internal fun SecondaryTopBar(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(end = 4.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
                 Text(
                     text = title,
@@ -1127,16 +1129,13 @@ internal fun SecondaryTopBar(
             }
             if (trailing != null) {
                 Box(
-                    modifier = Modifier.widthIn(min = 48.dp),
-                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.widthIn(min = 40.dp),
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
                     trailing()
                 }
-            } else {
-                Spacer(Modifier.size(48.dp))
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
     }
 }
 

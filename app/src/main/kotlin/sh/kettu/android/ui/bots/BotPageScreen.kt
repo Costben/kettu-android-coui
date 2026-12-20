@@ -83,7 +83,11 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuDialogTextField
-import sh.kettu.android.ui.common.KettuGlassIconButton
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.LocalDustCoordinator
@@ -901,16 +905,16 @@ private fun BotPageTopBar(
     onTogglePause: () -> Unit,
 ) {
     val colors = Palette.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+    sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .topSafeInsetPadding()
+                .height(54.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -920,88 +924,55 @@ private fun BotPageTopBar(
             Spacer(Modifier.weight(1f))
 
             Box {
-                KettuGlassIconButton(
+                val moreAnchor = rememberCouiMenuAnchor()
+                KettuTopBarIconButton(
                     icon = KettuIcon.More,
                     contentDescription = KettuStrings.t("More"),
                     onClick = { onMoreMenuChange(true) },
                     tint = colors.ink2,
-                    hazeState = null,
+                    modifier = Modifier.couiMenuAnchor(moreAnchor),
                 )
-                DropdownMenu(
+                KettuCouiMoreMenu(
                     expanded = moreMenuOpen,
                     onDismissRequest = { onMoreMenuChange(false) },
-                    containerColor = colors.raised,
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("New chat"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.NewSession, size = 16.dp, tint = colors.ink) },
-                        enabled = isOnline,
-                        onClick = {
-                            onMoreMenuChange(false)
-                            onNewChat()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("Quick dispatch…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.Bolt, size = 16.dp, tint = colors.ink) },
-                        enabled = isOnline,
-                        onClick = {
-                            onMoreMenuChange(false)
-                            onQuickDispatch()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("Work record"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.History, size = 16.dp, tint = colors.ink) },
-                        onClick = {
-                            onMoreMenuChange(false)
-                            onOpenWorkRecord()
-                        },
-                    )
-                    HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = if (bot.paused) KettuStrings.tf("Resume %@", bot.name) else KettuStrings.tf("Pause %@", bot.name),
-                                style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                color = colors.ink,
-                            )
-                        },
-                        leadingIcon = {
-                            KettuIconView(
-                                icon = if (bot.paused) KettuIcon.Play else KettuIcon.Pause,
-                                size = 16.dp,
-                                tint = colors.ink,
-                            )
-                        },
-                        enabled = isOnline,
-                        onClick = {
-                            onMoreMenuChange(false)
-                            onTogglePause()
-                        },
-                    )
-                }
+                    anchor = moreAnchor,
+                    items = listOf(
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "new_chat",
+                            label = KettuStrings.t("New chat"),
+                            icon = KettuIcon.NewSession,
+                            enabled = isOnline,
+                        ) { onNewChat() },
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "quick_dispatch",
+                            label = KettuStrings.t("Quick dispatch…"),
+                            icon = KettuIcon.Bolt,
+                            enabled = isOnline,
+                        ) { onQuickDispatch() },
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "work_record",
+                            label = KettuStrings.t("Work record"),
+                            icon = KettuIcon.History,
+                        ) { onOpenWorkRecord() },
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "toggle_pause",
+                            label = if (bot.paused) KettuStrings.tf("Resume %@", bot.name) else KettuStrings.tf("Pause %@", bot.name),
+                            icon = if (bot.paused) KettuIcon.Play else KettuIcon.Pause,
+                            enabled = isOnline,
+                            dividerBefore = true,
+                        ) { onTogglePause() },
+                    ),
+                )
             }
 
-            Box {
-                KettuGlassIconButton(
-                    icon = KettuIcon.Settings,
-                    contentDescription = KettuStrings.t("Settings"),
-                    onClick = onOpenSettings,
-                    tint = colors.ink2,
-                    hazeState = null,
-                )
-                if (hasMemoryProposals) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 6.dp, end = 6.dp)
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(colors.attDot),
-                    )
-                }
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Settings,
+                contentDescription = KettuStrings.t("Settings"),
+                onClick = onOpenSettings,
+                tint = colors.ink2,
+                showActivityDot = hasMemoryProposals,
+                hazeState = null,
+            )
         }
     }
 }

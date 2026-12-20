@@ -28,6 +28,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,10 +41,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import com.itos.coui.topappbar.TopAppBarSurface
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -69,8 +77,13 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.HostLinkVisual
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuSegmentedControl
+import sh.kettu.android.ui.common.KettuTopBarIconButton
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.topSafeInsetPadding
 import sh.kettu.android.ui.main.LocalTabletSidebarOpen
 import sh.kettu.android.ui.main.LocalTabletSidebarToggle
@@ -433,124 +446,24 @@ fun OverviewScreen(
                 onShowToast = { msg, undoLabel, onUndo -> showOverviewSnackbar(msg, undoLabel, onUndo) },
             )
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // 1. Left-aligned native App Bar + subtitle summary + ⋮ More menu
-                OverviewWorkbenchAppBar(
-                    subtitle = subtitleText,
-                    selecting = selecting,
-                    hasSafePermissions = visibleSafeEntryIds.isNotEmpty(),
-                    unreadInboxCount = unreadInboxCount,
-                    archivableReportsCount = archivableReportsCount,
-                    allHosts = ui.hosts.mapNotNull { h -> allHostStates[h.id]?.let { h.id to it } },
-                    effectiveHostFilter = effectiveHostFilter,
-                    menuExpanded = menuExpanded,
-                    onMenuExpandedChange = { menuExpanded = it },
-                    onBack = {
-                        if (selecting) {
-                            selecting = false
-                            selectedBatchIds = emptySet()
-                        } else {
-                            onBack()
-                        }
-                    },
-                    onExitSelect = {
-                        selecting = false
-                        selectedBatchIds = emptySet()
-                    },
-                    onStartSelectSafe = {
-                        tab = OverviewTab.REVIEW
-                        tabLocked = true
-                        selecting = true
-                        selectedBatchIds = visibleSafeEntryIds
-                    },
-                    onMarkAllRead = {
-                        scope.launch {
-                            app.agentInbox.markAllRead(scopedHosts, hostFilter = effectiveHostFilter)
-                        }
-                    },
-                    onArchiveReports = {
-                        scope.launch {
-                            val count = app.agentInbox.archiveReports(scopedHosts, hostFilter = effectiveHostFilter)
-                            if (count > 0) {
-                                showOverviewSnackbar(KettuStrings.tf("Archived %lld notices", count.toLong()))
-                            }
-                        }
-                    },
-                    onRefresh = {
-                        refreshNonce++
-                        scopedHosts.forEach { it.scheduleRefresh() }
-                        showOverviewSnackbar(KettuStrings.t("Overview refreshed"))
-                    },
-                    onSelectHostFilter = { hostId ->
-                        app.setHostFilter(hostId)
-                    },
-                )
+            val couiBackdrop = rememberCouiBackdrop()
+            val density = LocalDensity.current
+            var topChromeHeightPx by remember { mutableIntStateOf(0) }
+            val topChromeHeightDp = with(density) { topChromeHeightPx.toDp() }
+            val reviewTabLabel = if (allReviewGroups.counts.total > 0) {
+                "${KettuStrings.t("Needs review (overview)")} (${allReviewGroups.counts.total})"
+            } else {
+                KettuStrings.t("Needs review (overview)")
+            }
 
-                // 2. Native 3-segment control (`Needs review / Panorama / Resolved`)
-                val reviewTabLabel = if (allReviewGroups.counts.total > 0) {
-                    "${KettuStrings.t("Needs review (overview)")} (${allReviewGroups.counts.total})"
-                } else {
-                    KettuStrings.t("Needs review (overview)")
-                }
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Sibling 1: live content viewport recorded for COUI-Kit TopAppBarSurface progressive blur
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.app)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .fillMaxSize()
+                        .couiBackdrop(couiBackdrop)
+                        .background(colors.desk),
                 ) {
-                    KettuSegmentedControl(
-                        options = listOf(
-                            OverviewTab.REVIEW to reviewTabLabel,
-                            OverviewTab.PANORAMA to KettuStrings.t("Panorama"),
-                            OverviewTab.DONE to KettuStrings.t("Resolved"),
-                        ),
-                        selected = tab,
-                        onSelect = { next ->
-                            tab = next
-                            tabLocked = true
-                            if (next != OverviewTab.REVIEW) {
-                                selecting = false
-                                selectedBatchIds = emptySet()
-                                phoneStageOpen = false
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-
-                // 3. On-demand System Alert Strip (0dp when healthy)
-                OverviewAlertStrip(
-                    scopedHosts = scopedHostPairs,
-                    routinesByHost = requestSnapshot.routinesByHost,
-                    dismissedAlertIds = dismissedAlerts,
-                    nowMs = nowMs,
-                    appUpdateReadyVersion = appUpdateReadyVersion,
-                    onAction = { action ->
-                        when (action) {
-                            is OverviewAlertAction.OpenAgents -> {
-                                if (action.agentId != null) {
-                                    onNavigate(AppRoute.AgentDetail(action.hostId, action.agentId))
-                                } else {
-                                    onNavigate(AppRoute.HostManage(action.hostId, HostManagePage.Agents))
-                                }
-                            }
-                            is OverviewAlertAction.ReconnectHosts -> {
-                                action.hostIds.forEach { hid -> app.hostById(hid)?.remote?.retry() }
-                                showOverviewSnackbar(KettuStrings.t("Reconnect"))
-                            }
-                            OverviewAlertAction.OpenUsage -> onNavigate(AppRoute.Usage(effectiveHostFilter))
-                            is OverviewAlertAction.OpenHostUpdate ->
-                                onNavigate(AppRoute.HostManage(action.hostId, HostManagePage.Updates))
-                            OverviewAlertAction.OpenAppUpdate -> app.updater.openDialog()
-                        }
-                    },
-                    onDismiss = { ids ->
-                        ids.forEach { app.agentInbox.dismissAlert(it) }
-                    },
-                )
-
-                // 4. Active View Content
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
                         OverviewTab.REVIEW -> {
                             if (isWide) {
@@ -590,12 +503,14 @@ fun OverviewScreen(
                                         modifier = Modifier
                                             .width(356.dp)
                                             .fillMaxHeight(),
+                                        topPadding = topChromeHeightDp,
                                     )
                                     VerticalDivider(thickness = 0.5.dp, color = colors.line)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .fillMaxHeight(),
+                                            .fillMaxHeight()
+                                            .padding(top = topChromeHeightDp),
                                     ) {
                                         if (selectedItem != null) {
                                             OverviewDecisionStage(
@@ -666,6 +581,7 @@ fun OverviewScreen(
                                         tab = OverviewTab.PANORAMA
                                         tabLocked = true
                                     },
+                                    topPadding = topChromeHeightDp,
                                 )
                             }
                         }
@@ -689,6 +605,7 @@ fun OverviewScreen(
                                 onBack()
                             },
                             onShowToast = { msg -> showOverviewSnackbar(msg) },
+                            topPadding = topChromeHeightDp,
                         )
 
                         OverviewTab.DONE -> OverviewResolvedView(
@@ -731,7 +648,132 @@ fun OverviewScreen(
                                     }
                                 }
                             },
+                            topPadding = topChromeHeightDp,
                         )
+                    }
+                }
+
+                // Sibling 2: overlaid COUI-Kit progressive-blur top bar + segmented control + alert strip
+                CompositionLocalProvider(
+                    LocalCouiContentBackdrop provides couiBackdrop,
+                    LocalInsideCouiTopAppBarSurface provides true,
+                ) {
+                    TopAppBarSurface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .onSizeChanged { topChromeHeightPx = it.height },
+                        backdrop = couiBackdrop,
+                        gradientColor = colors.desk,
+                        backgroundAlpha = 0.96f,
+                        dark = colors.isDark,
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            OverviewWorkbenchAppBar(
+                                subtitle = subtitleText,
+                                selecting = selecting,
+                                hasSafePermissions = visibleSafeEntryIds.isNotEmpty(),
+                                unreadInboxCount = unreadInboxCount,
+                                archivableReportsCount = archivableReportsCount,
+                                allHosts = ui.hosts.mapNotNull { h -> allHostStates[h.id]?.let { h.id to it } },
+                                effectiveHostFilter = effectiveHostFilter,
+                                menuExpanded = menuExpanded,
+                                onMenuExpandedChange = { menuExpanded = it },
+                                onBack = {
+                                    if (selecting) {
+                                        selecting = false
+                                        selectedBatchIds = emptySet()
+                                    } else {
+                                        onBack()
+                                    }
+                                },
+                                onExitSelect = {
+                                    selecting = false
+                                    selectedBatchIds = emptySet()
+                                },
+                                onStartSelectSafe = {
+                                    tab = OverviewTab.REVIEW
+                                    tabLocked = true
+                                    selecting = true
+                                    selectedBatchIds = visibleSafeEntryIds
+                                },
+                                onMarkAllRead = {
+                                    scope.launch {
+                                        app.agentInbox.markAllRead(scopedHosts, hostFilter = effectiveHostFilter)
+                                    }
+                                },
+                                onArchiveReports = {
+                                    scope.launch {
+                                        val count = app.agentInbox.archiveReports(scopedHosts, hostFilter = effectiveHostFilter)
+                                        if (count > 0) {
+                                            showOverviewSnackbar(KettuStrings.tf("Archived %lld notices", count.toLong()))
+                                        }
+                                    }
+                                },
+                                onRefresh = {
+                                    refreshNonce++
+                                    scopedHosts.forEach { it.scheduleRefresh() }
+                                    showOverviewSnackbar(KettuStrings.t("Overview refreshed"))
+                                },
+                                onSelectHostFilter = { hostId ->
+                                    app.setHostFilter(hostId)
+                                },
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                KettuSegmentedControl(
+                                    options = listOf(
+                                        OverviewTab.REVIEW to reviewTabLabel,
+                                        OverviewTab.PANORAMA to KettuStrings.t("Panorama"),
+                                        OverviewTab.DONE to KettuStrings.t("Resolved"),
+                                    ),
+                                    selected = tab,
+                                    onSelect = { next ->
+                                        tab = next
+                                        tabLocked = true
+                                        if (next != OverviewTab.REVIEW) {
+                                            selecting = false
+                                            selectedBatchIds = emptySet()
+                                            phoneStageOpen = false
+                                        }
+                                    },
+                                )
+                            }
+
+                            OverviewAlertStrip(
+                                scopedHosts = scopedHostPairs,
+                                routinesByHost = requestSnapshot.routinesByHost,
+                                dismissedAlertIds = dismissedAlerts,
+                                nowMs = nowMs,
+                                appUpdateReadyVersion = appUpdateReadyVersion,
+                                onAction = { action ->
+                                    when (action) {
+                                        is OverviewAlertAction.OpenAgents -> {
+                                            if (action.agentId != null) {
+                                                onNavigate(AppRoute.AgentDetail(action.hostId, action.agentId))
+                                            } else {
+                                                onNavigate(AppRoute.HostManage(action.hostId, HostManagePage.Agents))
+                                            }
+                                        }
+                                        is OverviewAlertAction.ReconnectHosts -> {
+                                            action.hostIds.forEach { hid -> app.hostById(hid)?.remote?.retry() }
+                                            showOverviewSnackbar(KettuStrings.t("Reconnect"))
+                                        }
+                                        OverviewAlertAction.OpenUsage -> onNavigate(AppRoute.Usage(effectiveHostFilter))
+                                        is OverviewAlertAction.OpenHostUpdate ->
+                                            onNavigate(AppRoute.HostManage(action.hostId, HostManagePage.Updates))
+                                        OverviewAlertAction.OpenAppUpdate -> app.updater.openDialog()
+                                    }
+                                },
+                                onDismiss = { ids ->
+                                    ids.forEach { app.agentInbox.dismissAlert(it) }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -782,10 +824,10 @@ private fun OverviewWorkbenchAppBar(
     val tabletSidebarToggle = LocalTabletSidebarToggle.current
     val tabletSidebarOpen = LocalTabletSidebarOpen.current
 
+    val menuAnchor = rememberCouiMenuAnchor()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.app)
             .topSafeInsetPadding(),
     ) {
         Row(
@@ -802,11 +844,10 @@ private fun OverviewWorkbenchAppBar(
                     onClick = tabletSidebarToggle,
                 )
             }
-            KettuGlassIconButton(
+            KettuTopBarIconButton(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = onBack,
-                hazeState = null,
             )
 
             // Left-aligned title + subtitle status summary
@@ -836,133 +877,78 @@ private fun OverviewWorkbenchAppBar(
                 Text(
                     text = KettuStrings.t("Done"),
                     style = KettuType.buttonSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.primaryInk,
+                    color = colors.control,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable(onClick = onExitSelect)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             } else {
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, CircleShape)
-                            .clickable { onMenuExpandedChange(true) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.More, size = 18.dp, tint = colors.ink)
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { onMenuExpandedChange(false) },
-                        modifier = Modifier.background(colors.card),
-                    ) {
-                        if (hasSafePermissions) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(KettuStrings.t("Select safe"), style = KettuType.buttonSmall, color = colors.ink)
-                                },
-                                leadingIcon = {
-                                    KettuIconView(icon = KettuIcon.CheckDouble, size = 16.dp, tint = colors.ink2)
-                                },
-                                onClick = {
-                                    onMenuExpandedChange(false)
-                                    onStartSelectSafe()
-                                },
-                            )
-                        }
-                        if (unreadInboxCount > 0) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(KettuStrings.t("Mark all read (overview)"), style = KettuType.buttonSmall, color = colors.ink)
-                                },
-                                leadingIcon = {
-                                    KettuIconView(icon = KettuIcon.MailOpen, size = 16.dp, tint = colors.ink2)
-                                },
-                                onClick = {
-                                    onMenuExpandedChange(false)
-                                    onMarkAllRead()
-                                },
-                            )
-                        }
-                        if (archivableReportsCount > 0) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = "${KettuStrings.t("Archive notices")} ($archivableReportsCount)",
-                                        style = KettuType.buttonSmall,
-                                        color = colors.ink,
-                                    )
-                                },
-                                leadingIcon = {
-                                    KettuIconView(icon = KettuIcon.Archive, size = 16.dp, tint = colors.ink2)
-                                },
-                                onClick = {
-                                    onMenuExpandedChange(false)
-                                    onArchiveReports()
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = {
-                                Text(KettuStrings.t("Refresh overview"), style = KettuType.buttonSmall, color = colors.ink)
-                            },
-                            leadingIcon = {
-                                KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink2)
-                            },
-                            onClick = {
-                                onMenuExpandedChange(false)
-                                onRefresh()
+                val menuItems = buildList {
+                    if (hasSafePermissions) {
+                        add(
+                            KettuCouiMenuItem("select_safe", KettuStrings.t("Select safe"), KettuIcon.CheckDouble) {
+                                onStartSelectSafe()
                             },
                         )
-
-                        if (allHosts.size > 1) {
-                            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                            DropdownMenuItem(
-                                text = {
-                                    Text(KettuStrings.t("All computers"), style = KettuType.buttonSmall, color = colors.ink)
-                                },
-                                leadingIcon = {
-                                    if (effectiveHostFilter == null) {
-                                        KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control)
-                                    } else {
-                                        KettuIconView(icon = KettuIcon.Computer, size = 15.dp, tint = colors.ink3)
-                                    }
-                                },
-                                onClick = {
-                                    onMenuExpandedChange(false)
-                                    onSelectHostFilter(null)
-                                },
+                    }
+                    if (unreadInboxCount > 0) {
+                        add(
+                            KettuCouiMenuItem("mark_read", KettuStrings.t("Mark all read (overview)"), KettuIcon.MailOpen) {
+                                onMarkAllRead()
+                            },
+                        )
+                    }
+                    if (archivableReportsCount > 0) {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "archive_reports",
+                                label = "${KettuStrings.t("Archive notices")} ($archivableReportsCount)",
+                                icon = KettuIcon.Archive,
+                            ) { onArchiveReports() },
+                        )
+                    }
+                    add(
+                        KettuCouiMenuItem("refresh", KettuStrings.t("Refresh overview"), KettuIcon.Refresh) {
+                            onRefresh()
+                        },
+                    )
+                    if (allHosts.size > 1) {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "host_all",
+                                label = KettuStrings.t("All computers"),
+                                icon = KettuIcon.Computer,
+                                selected = effectiveHostFilter == null,
+                                dividerBefore = true,
+                            ) { onSelectHostFilter(null) },
+                        )
+                        allHosts.forEach { (hostId, hState) ->
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "host_$hostId",
+                                    label = hState.name,
+                                    icon = KettuIcon.Computer,
+                                    selected = effectiveHostFilter == hostId,
+                                ) { onSelectHostFilter(hostId) },
                             )
-                            allHosts.forEach { (hostId, hState) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = hState.name,
-                                            style = KettuType.buttonSmall,
-                                            color = colors.ink,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        if (effectiveHostFilter == hostId) {
-                                            KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control)
-                                        } else {
-                                            HostSystemIcon(system = hState.platform, size = 15.dp, tint = colors.ink3)
-                                        }
-                                    },
-                                    onClick = {
-                                        onMenuExpandedChange(false)
-                                        onSelectHostFilter(hostId)
-                                    },
-                                )
-                            }
                         }
                     }
+                }
+                Box {
+                    KettuTopBarIconButton(
+                        icon = KettuIcon.More,
+                        contentDescription = KettuStrings.t("More"),
+                        onClick = { onMenuExpandedChange(true) },
+                        modifier = Modifier.couiMenuAnchor(menuAnchor),
+                    )
+                    KettuCouiMoreMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { onMenuExpandedChange(false) },
+                        items = menuItems,
+                        anchor = menuAnchor,
+                        showSelectionCheckmark = allHosts.size > 1,
+                    )
                 }
             }
         }

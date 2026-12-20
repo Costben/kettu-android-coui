@@ -72,7 +72,10 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AccountAvatar
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
+import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuChipTab
+import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.SiteIconBadge
@@ -122,7 +125,7 @@ internal object MarketDataUrlImageCache {
     }
 }
 
-/** Marketplace navigation bar: circular back button, title, optional computer capsule, and trailing actions. */
+/** Marketplace navigation bar backed by COUI-Kit progressive blur with left-aligned title. */
 @Composable
 internal fun MarketTopBar(
     title: String,
@@ -134,41 +137,37 @@ internal fun MarketTopBar(
     showDivider: Boolean = true,
 ) {
     val colors = Palette.colors
-    val startAligned = alignTitleStart || hostSwitcher != null
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+    KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .topSafeInsetPadding()
                 .height(54.dp)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-            }
+            KettuTopBarIconButton(
+                icon = KettuIcon.Back,
+                contentDescription = KettuStrings.t("Back"),
+                onClick = onBack,
+                touchSize = 40.dp,
+                iconSize = 18.dp,
+                tint = colors.ink,
+            )
             Column(
                 modifier = Modifier.weight(1f),
-                horizontalAlignment = if (startAligned) Alignment.Start else Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.Start,
             ) {
                 if (title.isNotEmpty()) {
                     Text(
                         text = title,
                         style = KettuType.navTitle.copy(
-                            fontSize = if (startAligned) 18.sp else 17.sp,
+                            fontSize = 17.5.sp,
                             fontWeight = FontWeight.Medium,
                         ),
                         color = colors.ink,
@@ -191,12 +190,7 @@ internal fun MarketTopBar(
             }
             if (trailing != null) {
                 trailing()
-            } else if (!startAligned) {
-                Spacer(Modifier.size(38.dp))
             }
-        }
-        if (showDivider) {
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
         }
     }
 }
@@ -378,23 +372,22 @@ internal fun MarketHostSwitchSheet(
 internal fun MarketIconButton(
     icon: KettuIcon,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color = Palette.colors.ink,
     size: Dp = 38.dp,
 ) {
-    val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(colors.card)
-            .border(0.5.dp, colors.line, CircleShape)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(icon = icon, size = 18.dp, tint = tint)
-    }
+    KettuTopBarIconButton(
+        icon = icon,
+        contentDescription = "",
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        visualSize = size,
+        touchSize = size.coerceAtLeast(40.dp),
+        iconSize = 18.dp,
+        tint = tint,
+    )
 }
 
 @Composable
@@ -487,7 +480,7 @@ internal fun MarketTextField(
     }
 }
 
-/** Material 3 FilterChip styling: 8dp corners, leading check mark when selected, optional count. */
+/** COUI-Kit [KettuChipTab]-backed Marketplace filter chip with optional item count. */
 @Composable
 internal fun MarketFilterChip(
     label: String,
@@ -497,39 +490,17 @@ internal fun MarketFilterChip(
     showZeroCount: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(8.dp)
-    val startPad = if (selected) 8.dp else 14.dp
-    Row(
-        modifier = Modifier
-            .height(32.dp)
-            .alpha(if (enabled) 1f else 0.42f)
-            .clip(shape)
-            .background(if (selected) colors.primaryBg else colors.card)
-            .then(
-                if (selected) Modifier else Modifier.border(1.dp, colors.line, shape),
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(start = startPad, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        if (selected) {
-            KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.primaryInk)
-        }
-        Text(
-            text = label,
-            style = KettuType.buttonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-            color = if (selected) colors.primaryInk else colors.ink2,
-        )
-        if (count != null && (count > 0 || showZeroCount)) {
-            Text(
-                text = count.toString(),
-                style = KettuType.tag.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal),
-                color = if (selected) colors.primaryInk else colors.faint,
-            )
-        }
+    val displayLabel = if (count != null && (count > 0 || showZeroCount)) {
+        "$label $count"
+    } else {
+        label
     }
+    KettuChipTab(
+        label = displayLabel,
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+    )
 }
 
 /**
@@ -1065,7 +1036,7 @@ internal fun MarketGroupHeader(
     }
 }
 
-/** Small 34dp pill tonal button used on Discover and Needs attention rows. */
+/** Small 34dp pill accent button used on Discover and Needs attention rows. */
 @Composable
 internal fun MarketTonalSmallButton(
     text: String,
@@ -1079,10 +1050,11 @@ internal fun MarketTonalSmallButton(
         modifier = Modifier
             .kettuPressScale(pressedScale = 0.96f, enabled = enabled && !loading)
             .height(34.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
             .clickable(enabled = enabled && !loading, onClick = onClick),
         shape = shape,
-        color = colors.primaryBg,
+        color = colors.control,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -1090,12 +1062,12 @@ internal fun MarketTonalSmallButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (loading) {
-                DotMatrix(size = 13.dp, color = colors.primaryInk, animated = true)
+                DotMatrix(size = 13.dp, color = Color.White, animated = true)
             } else {
                 Text(
                     text = text,
                     style = KettuType.buttonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                    color = colors.primaryInk,
+                    color = Color.White,
                     maxLines = 1,
                 )
             }
@@ -1124,7 +1096,7 @@ internal fun MarketPillButton(
         MarketPillButtonVariant.Plain -> Color.Transparent
     }
     val fg = when (variant) {
-        MarketPillButtonVariant.Primary -> if (colors.isDark) Color(0xFF0A1424) else Color.White
+        MarketPillButtonVariant.Primary -> Color.White
         MarketPillButtonVariant.Tonal -> colors.primaryInk
         MarketPillButtonVariant.Plain -> colors.control
     }

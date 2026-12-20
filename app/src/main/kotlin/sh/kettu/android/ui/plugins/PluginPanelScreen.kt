@@ -26,12 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +67,7 @@ import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.LazyListKeyUtils
@@ -270,54 +272,53 @@ fun PluginPanelScreen(
                 onBack = ::navigateBack,
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.card)
-                                .border(0.5.dp, colors.line, CircleShape)
-                                .clickable { scope.launch { loadCurrent(silent = false) } },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink)
-                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Refresh,
+                            contentDescription = KettuStrings.t("Refresh"),
+                            onClick = { scope.launch { loadCurrent(silent = false) } },
+                            touchSize = 40.dp,
+                            iconSize = 16.dp,
+                            tint = colors.ink,
+                        )
                         Box {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.card)
-                                    .border(0.5.dp, colors.line, CircleShape)
-                                    .clickable { moreMenuOpen = true },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                KettuIconView(icon = KettuIcon.More, size = 17.dp, tint = colors.ink)
-                            }
-                            DropdownMenu(
-                                expanded = moreMenuOpen,
-                                onDismissRequest = { moreMenuOpen = false },
-                                modifier = Modifier.background(colors.card),
-                            ) {
+                            val moreAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                icon = KettuIcon.More,
+                                contentDescription = KettuStrings.t("More"),
+                                onClick = { moreMenuOpen = true },
+                                touchSize = 40.dp,
+                                iconSize = 17.dp,
+                                tint = colors.ink,
+                                modifier = Modifier.couiMenuAnchor(moreAnchor),
+                            )
+                            val menuItems = buildList {
                                 if (onOpenPluginSettings != null) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Plugin settings"), style = KettuType.body, color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.Settings, size = 16.dp, tint = colors.iconInk) },
-                                        onClick = {
-                                            moreMenuOpen = false
-                                            onOpenPluginSettings(panelId.pluginId)
-                                        },
+                                    add(
+                                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                            id = "settings",
+                                            label = KettuStrings.t("Plugin settings"),
+                                            icon = KettuIcon.Settings,
+                                        ) { onOpenPluginSettings(panelId.pluginId) },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Remove from Workbench"), style = KettuType.body, color = colors.dangerStrong) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Close, size = 16.dp, tint = colors.dangerStrong) },
-                                    onClick = {
-                                        moreMenuOpen = false
+                                add(
+                                    sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                        id = "remove",
+                                        label = KettuStrings.t("Remove from Workbench"),
+                                        icon = KettuIcon.Close,
+                                        iconTint = colors.dangerStrong,
+                                    ) {
                                         OpenedPluginPanels.remove(context, host.id, panelId)
                                         onRemovedFromWorkbench?.invoke() ?: onBack()
                                     },
                                 )
                             }
+                            sh.kettu.android.ui.common.KettuCouiMoreMenu(
+                                expanded = moreMenuOpen,
+                                onDismissRequest = { moreMenuOpen = false },
+                                items = menuItems,
+                                anchor = moreAnchor,
+                            )
                         }
                     }
                 },
@@ -829,15 +830,15 @@ private fun PluginFormViewBody(
                 }
                 else -> {
                     val textVal = (current as? PluginFormValue.TextVal)?.value.orEmpty()
-                    OutlinedTextField(
+                    KettuFormTextField(
                         value = textVal,
                         onValueChange = { next ->
                             val capped = field.maxLength?.let { next.take(it) } ?: next
                             values[field.key] = PluginFormValue.TextVal(capped)
                         },
-                        label = { Text(field.label) },
-                        placeholder = field.placeholder?.let { ph -> { Text(ph) } },
-                        supportingText = field.description?.let { d -> { Text(d) } },
+                        label = field.label,
+                        placeholder = field.placeholder.orEmpty(),
+                        supportingText = field.description,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

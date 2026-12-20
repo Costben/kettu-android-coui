@@ -38,7 +38,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DashedFolderMark
 import sh.kettu.android.ui.common.HostLinkVisual
-import sh.kettu.android.ui.common.KettuGlassIconButton
+import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.main.LocalTabletDetailHasBack
@@ -238,6 +238,9 @@ internal fun SessionTopBar(
     onBack: () -> Unit,
     onTitleClick: () -> Unit,
     onPanelsClick: () -> Unit,
+    overlaid: Boolean = false,
+    titleModifier: Modifier = Modifier,
+    titleMenu: (@Composable () -> Unit)? = null,
     swarmChip: (@Composable () -> Unit)? = null,
 ) {
     SessionTopBarFrame(
@@ -254,6 +257,9 @@ internal fun SessionTopBar(
         },
         onTitleClick = onTitleClick,
         onPanelsClick = onPanelsClick,
+        overlaid = overlaid,
+        titleModifier = titleModifier,
+        titleMenu = titleMenu,
         swarmChip = swarmChip,
     )
 }
@@ -267,6 +273,9 @@ internal fun SessionTopBar(
     onBack: () -> Unit,
     onTitleClick: () -> Unit,
     onPanelsClick: () -> Unit,
+    overlaid: Boolean = false,
+    titleModifier: Modifier = Modifier,
+    titleMenu: (@Composable () -> Unit)? = null,
     swarmChip: (@Composable () -> Unit)? = null,
 ) {
     SessionTopBarFrame(
@@ -281,6 +290,9 @@ internal fun SessionTopBar(
         },
         onTitleClick = onTitleClick,
         onPanelsClick = onPanelsClick,
+        overlaid = overlaid,
+        titleModifier = titleModifier,
+        titleMenu = titleMenu,
         swarmChip = swarmChip,
     )
 }
@@ -293,6 +305,9 @@ private fun SessionTopBarFrame(
     backButton: @Composable () -> Unit,
     onTitleClick: () -> Unit,
     onPanelsClick: () -> Unit,
+    overlaid: Boolean = false,
+    titleModifier: Modifier = Modifier,
+    titleMenu: (@Composable () -> Unit)? = null,
     swarmChip: (@Composable () -> Unit)? = null,
 ) {
     val colors = Palette.colors
@@ -305,7 +320,7 @@ private fun SessionTopBarFrame(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.app)
+            .then(if (overlaid) Modifier else Modifier.background(colors.app))
             .topSafeInsetPadding(),
     ) {
         val inlineSwarmChip = swarmChip != null && maxWidth >= 600.dp
@@ -337,27 +352,29 @@ private fun SessionTopBarFrame(
                     backButton()
                 }
 
-                // Centered stable dual-line title label
-                SessionTitleLabel(
-                    title = title,
-                    subtitle = subtitle,
-                    showChevron = !isSubSession,
-                    onClick = onTitleClick,
-                    modifier = Modifier.weight(1f),
-                )
+                // Left-aligned stable dual-line title label with anchored menu container
+                Box(modifier = Modifier.weight(1f)) {
+                    SessionTitleLabel(
+                        title = title,
+                        subtitle = subtitle,
+                        showChevron = !isSubSession,
+                        onClick = onTitleClick,
+                        modifier = Modifier.fillMaxWidth().then(titleModifier),
+                    )
+                    titleMenu?.invoke()
+                }
 
                 if (inlineSwarmChip) {
                     swarmChip?.invoke()
                 }
 
                 // Symmetric trailing slot: Workbench panel button (highlighted when tablet Column 3 is open)
-                KettuGlassIconButton(
+                KettuTopBarIconButton(
                     icon = KettuIcon.Panel,
                     contentDescription = if (workbenchOpen) KettuStrings.t("Close Workbench") else KettuStrings.t("Workbench"),
                     onClick = onPanelsClick,
-                    visualSize = 42.dp,
+                    visualSize = 40.dp,
                     tint = if (workbenchOpen) colors.control else colors.ink,
-                    hazeState = null,
                 )
             }
             if (swarmChip != null && !inlineSwarmChip) {
@@ -370,7 +387,9 @@ private fun SessionTopBarFrame(
                     swarmChip()
                 }
             }
-            HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
+            if (!overlaid) {
+                HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
+            }
         }
     }
 }
@@ -417,14 +436,13 @@ internal fun SessionBackButton(
     } else {
         KettuStrings.t("Back")
     }
-    KettuGlassIconButton(
+    KettuTopBarIconButton(
         icon = KettuIcon.Back,
         contentDescription = a11yLabel,
         onClick = onClick,
-        visualSize = 42.dp,
+        visualSize = 40.dp,
         badgeCount = otherWaitingCount,
         badgeCutoutColor = badgeCutoutColor,
-        hazeState = null,
     )
 }
 
@@ -442,13 +460,13 @@ private fun SessionTitleLabel(
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         // Line 1: title + circular chevron-down pill
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
         ) {
             Text(
                 text = title,
@@ -474,7 +492,7 @@ private fun SessionTitleLabel(
         // Line 2: stable 4-tier fallback subtitle
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
         ) {
             when (subtitle) {
                 is SessionTitleSubtitle.LinkNotice -> {

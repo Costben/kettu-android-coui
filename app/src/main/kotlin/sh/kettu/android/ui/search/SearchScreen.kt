@@ -2,6 +2,7 @@ package sh.kettu.android.ui.search
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +56,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.chip.ChipTab
+import com.itos.coui.chip.ChipTabRow
+import com.itos.coui.chip.CouiChipTabItem
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -228,27 +239,158 @@ private object SearchHistoryStore {
 }
 
 /**
- * 全站搜索屏幕（1:1 复刻 iOS SearchView.swift）。
- * - 顶部自动聚焦圆角搜索栏、清空与取消返回
- * - 最近搜索历史芯片 + 快捷入口 + 最近打开会话
- * - 输入防抖 250ms 后并发查询所有在线主机的会话全文检索，并实时匹配 Sessions / Tasks / Artifacts / Routines / Projects / Settings
- * - 暖琥珀色命中高亮与横滑分类筛选胶囊
+ * Standalone full-screen search route (fallback for API < 34, deep links, and tablet).
+ * Phone API 34+ tabs expand search in place via COUI-Kit `TopAppBarSearch` + [SearchOverlayContent].
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     app: AppModel,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
 ) {
+    val colors = Palette.colors
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+    var query by remember { mutableStateOf("") }
+    var searchingRemote by remember { mutableStateOf(false) }
+    var searchSubmittedCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        delay(80L)
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.app)
+            .topSafeInsetPadding()
+            .navigationBarsPadding(),
+    ) {
+        // 顶部圆角搜索输入栏 + 取消返回
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.subtle)
+                    .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KettuIconView(icon = KettuIcon.Search, size = 18.dp, tint = colors.ink3)
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = KettuStrings.t("Search sessions, messages, projects, settings…"),
+                            style = KettuType.body,
+                            color = colors.faint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = KettuType.body.copy(color = colors.ink),
+                        cursorBrush = SolidColor(colors.control),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                if (query.trim().isNotEmpty()) {
+                                    searchSubmittedCount += 1
+                                }
+                                keyboard?.hide()
+                            },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                    )
+                }
+                if (searchingRemote) {
+                    DotMatrix(
+                        size = 15.dp,
+                        color = colors.control,
+                    )
+                } else if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(colors.lineSubtle)
+                            .clickable { query = "" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        KettuIconView(icon = KettuIcon.Close, size = 13.dp, tint = colors.ink2)
+                    }
+                }
+            }
+            Text(
+                text = KettuStrings.t("Cancel"),
+                style = KettuType.button,
+                color = colors.control,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        keyboard?.hide()
+                        onBack()
+                    }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+            )
+        }
+
+        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
+
+        SearchOverlayContent(
+            app = app,
+            query = query,
+            onQueryChange = { query = it },
+            onNavigate = onNavigate,
+            searchSubmittedCount = searchSubmittedCount,
+            onSearchingRemoteChange = { searchingRemote = it },
+            topContentPadding = 8.dp,
+            bottomContentPadding = 32.dp,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * Shared search results & empty/history surface used by both the in-place COUI-Kit
+ * `TopAppBarSearch` overlay and standalone [SearchScreen].
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SearchOverlayContent(
+    app: AppModel,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onNavigate: (AppRoute) -> Unit,
+    modifier: Modifier = Modifier,
+    searchSubmittedCount: Int = 0,
+    onSearchingRemoteChange: ((Boolean) -> Unit)? = null,
+    topContentPadding: Dp = 8.dp,
+    bottomContentPadding: Dp = 32.dp,
+) {
     val langVersion = LocalLanguageVersion.current
     val context = LocalContext.current
     val ui by app.state.collectAsState()
     val colors = Palette.colors
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusRequester = remember { FocusRequester() }
+    val chipBackdrop = rememberCouiBackdrop()
 
-    var query by remember { mutableStateOf("") }
     var scopeFilter by remember { mutableStateOf(SearchScope.All) }
     var recentQueries by remember { mutableStateOf(SearchHistoryStore.load(context)) }
 
@@ -290,9 +432,14 @@ fun SearchScreen(
 
     val trimmedQuery = query.trim()
 
-    LaunchedEffect(Unit) {
-        delay(80L)
-        runCatching { focusRequester.requestFocus() }
+    LaunchedEffect(searchSubmittedCount) {
+        if (searchSubmittedCount > 0 && trimmedQuery.isNotEmpty()) {
+            recentQueries = SearchHistoryStore.record(context, trimmedQuery)
+        }
+    }
+
+    LaunchedEffect(searchingRemote) {
+        onSearchingRemoteChange?.invoke(searchingRemote)
     }
 
     LaunchedEffect(trimmedQuery, onlineHosts.map { it.id }) {
@@ -460,147 +607,93 @@ fun SearchScreen(
     val totalCount = matchedWork.size + remoteHits.size + matchedArtifacts.size +
         matchedRoutines.size + matchedProjects.size + matchedSettings.size
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .topSafeInsetPadding()
-            .navigationBarsPadding(),
-    ) {
-        // 顶部圆角搜索输入栏 + 取消返回
-        Row(
+    Box(modifier = modifier.background(colors.app)) {
+        // Dedicated opaque sibling backdrop so COUI-Kit ChipTab / ChipTabRow never self-sample.
+        Spacer(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.subtle)
-                    .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KettuIconView(icon = KettuIcon.Search, size = 18.dp, tint = colors.ink3)
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = KettuStrings.t("Search sessions, messages, projects, settings…"),
-                            style = KettuType.body,
-                            color = colors.faint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = KettuType.body.copy(color = colors.ink),
-                        cursorBrush = SolidColor(colors.control),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                if (trimmedQuery.isNotEmpty()) {
-                                    recentQueries = SearchHistoryStore.record(context, trimmedQuery)
-                                }
-                                keyboard?.hide()
-                            },
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
-                    )
-                }
-                if (searchingRemote) {
-                    DotMatrix(
-                        size = 15.dp,
-                        color = colors.control,
-                    )
-                } else if (query.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(colors.lineSubtle)
-                            .clickable { query = "" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.Close, size = 13.dp, tint = colors.ink2)
-                    }
-                }
-            }
-            Text(
-                text = KettuStrings.t("Cancel"),
-                style = KettuType.button,
-                color = colors.control,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        keyboard?.hide()
-                        onBack()
-                    }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-            )
-        }
+                .matchParentSize()
+                .couiBackdrop(chipBackdrop)
+                .background(colors.app),
+        )
 
-        // 有查询词时显示顶部分类横滑筛选胶囊
-        if (trimmedQuery.isNotEmpty()) {
-            val scopes = listOf(
-                Triple(SearchScope.All, KettuStrings.t("All"), totalCount),
-                Triple(SearchScope.Sessions, KettuStrings.t("Sessions"), matchedWork.size),
-                Triple(SearchScope.Conversations, KettuStrings.t("Conversations"), remoteHits.size),
-                Triple(SearchScope.Artifacts, KettuStrings.t("Artifacts"), matchedArtifacts.size),
-                Triple(SearchScope.Routines, KettuStrings.t("Routines"), matchedRoutines.size),
-                Triple(SearchScope.Projects, KettuStrings.t("Projects"), matchedProjects.size),
-                Triple(SearchScope.Settings, KettuStrings.t("Settings"), matchedSettings.size),
-            )
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(scopes, key = { it.first.name }) { (scope, label, count) ->
-                    val selected = scopeFilter == scope
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (selected) colors.inkFill else colors.subtle)
-                            .clickable { scopeFilter = scope }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Text(
-                            text = label,
-                            style = KettuType.pill,
-                            color = if (selected) colors.onFill else colors.ink2,
-                        )
-                        if (count > 0) {
-                            Text(
-                                text = count.toString(),
-                                style = KettuType.tag,
-                                color = if (selected) colors.onFill.copy(alpha = 0.78f) else colors.ink3,
+        // 搜索内容区（全量居左对齐，支持随软键盘滚动）
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            overscrollEffect = rememberCouiOverscrollEffect(),
+            horizontalAlignment = Alignment.Start,
+            contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
+        ) {
+            if (trimmedQuery.isNotEmpty()) {
+                item(key = "scope_filter_row") {
+                    val scopes = listOf(
+                        Triple(SearchScope.All, KettuStrings.t("All"), totalCount),
+                        Triple(SearchScope.Sessions, KettuStrings.t("Sessions"), matchedWork.size),
+                        Triple(SearchScope.Conversations, KettuStrings.t("Conversations"), remoteHits.size),
+                        Triple(SearchScope.Artifacts, KettuStrings.t("Artifacts"), matchedArtifacts.size),
+                        Triple(SearchScope.Routines, KettuStrings.t("Routines"), matchedRoutines.size),
+                        Triple(SearchScope.Projects, KettuStrings.t("Projects"), matchedProjects.size),
+                        Triple(SearchScope.Settings, KettuStrings.t("Settings"), matchedSettings.size),
+                    )
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        val chipItems = scopes.map { (scope, label, count) ->
+                            CouiChipTabItem(
+                                key = scope,
+                                label = if (count > 0) "$label $count" else label,
                             )
                         }
+                        ChipTabRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 6.dp),
+                            items = chipItems,
+                            selectedKey = scopeFilter,
+                            onSelectedKeyChange = { key -> scopeFilter = key as SearchScope },
+                            backdrop = chipBackdrop,
+                            dark = colors.isDark,
+                            contentColor = colors.ink2,
+                            selectedColor = colors.inkFill,
+                            selectedContentColor = colors.onFill,
+                        )
+                    } else {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(scopes, key = { it.first.name }) { (scope, label, count) ->
+                                val selected = scopeFilter == scope
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (selected) colors.inkFill else colors.subtle)
+                                        .clickable { scopeFilter = scope }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = KettuType.pill,
+                                        color = if (selected) colors.onFill else colors.ink2,
+                                    )
+                                    if (count > 0) {
+                                        Text(
+                                            text = count.toString(),
+                                            style = KettuType.tag,
+                                            color = if (selected) colors.onFill.copy(alpha = 0.78f) else colors.ink3,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
+                    Spacer(Modifier.height(6.dp))
                 }
             }
-            Spacer(Modifier.height(4.dp))
-        }
 
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-
-        // 搜索内容区
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
-        ) {
             if (trimmedQuery.isEmpty()) {
                 // 最近搜索历史芯片
                 if (recentQueries.isNotEmpty()) {
@@ -634,7 +727,7 @@ fun SearchScreen(
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(colors.subtle)
                                         .border(0.5.dp, colors.line, RoundedCornerShape(999.dp))
-                                        .clickable { query = term }
+                                        .clickable { onQueryChange(term) }
                                         .padding(start = 11.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -663,12 +756,13 @@ fun SearchScreen(
                     }
                 }
 
-                // 快捷跳转动作
+                // 快捷跳转动作（COUI-Kit ChipTab 标签）
                 item(key = "quick_actions_header") {
                     KettuSectionHeader(title = KettuStrings.t("Quick actions"))
                 }
                 item(key = "quick_actions_row") {
                     LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -683,18 +777,40 @@ fun SearchScreen(
                             Triple(KettuStrings.t("Settings"), KettuIcon.Settings, AppRoute.You),
                         )
                         items(quickActions, key = { it.first }) { (label, icon, route) ->
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(colors.card)
-                                    .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-                                    .clickable { openRoute(route) }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                KettuIconView(icon = icon, size = 15.dp, tint = colors.ink2)
-                                Text(text = label, style = KettuType.buttonSmall, color = colors.ink)
+                            val renderer = if (Build.VERSION.SDK_INT >= 34) {
+                                remember(chipBackdrop, label) {
+                                    runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
+                                }
+                            } else {
+                                null
+                            }
+                            if (Build.VERSION.SDK_INT >= 34 && renderer != null) {
+                                ChipTab(
+                                    selected = false,
+                                    onClick = { openRoute(route) },
+                                    label = label,
+                                    backdrop = chipBackdrop,
+                                    dark = colors.isDark,
+                                    contentColor = colors.ink,
+                                    renderer = renderer,
+                                    icon = {
+                                        KettuIconView(icon = icon, size = 15.dp, tint = colors.ink2)
+                                    },
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(colors.card)
+                                        .border(0.5.dp, colors.line, RoundedCornerShape(999.dp))
+                                        .clickable { openRoute(route) }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    KettuIconView(icon = icon, size = 15.dp, tint = colors.ink2)
+                                    Text(text = label, style = KettuType.buttonSmall, color = colors.ink)
+                                }
                             }
                         }
                     }
@@ -913,11 +1029,11 @@ fun SearchScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 32.dp, vertical = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .padding(horizontal = 20.dp, vertical = 28.dp),
+                            horizontalAlignment = Alignment.Start,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            KettuIconView(icon = KettuIcon.Search, size = 30.dp, tint = colors.faint)
+                            KettuIconView(icon = KettuIcon.Search, size = 28.dp, tint = colors.faint)
                             Text(
                                 text = KettuStrings.tf("No results for \"%@\"", trimmedQuery),
                                 style = KettuType.rowTitle,

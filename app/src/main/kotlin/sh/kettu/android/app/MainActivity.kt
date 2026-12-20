@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
+import com.itos.coui.menu.rememberCouiWindowBackdrop
 import sh.kettu.android.BuildConfig
 import sh.kettu.android.system.AppLockController
 import sh.kettu.android.system.AppShortcutsController
@@ -42,6 +43,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.SystemBarsFollowTheme
 import sh.kettu.android.ui.common.AppOrientationLock
 import sh.kettu.android.ui.common.LocalAppLocked
+import sh.kettu.android.ui.common.LocalKettuWindowBackdrop
 import sh.kettu.android.ui.settings.createSecureScreenObserver
 import sh.kettu.kit.model.ExternalShortcutDestination
 import sh.kettu.kit.push.PushNotice
@@ -100,16 +102,23 @@ class MainActivity : AppCompatActivity() {
                 themeStore = appModel.themeStore,
             ) {
                 SystemBarsFollowTheme(this@MainActivity)
-                // Provide a root window backdrop for COUI-Kit Menu, Dialog, and BottomSheet surfaces.
+                // Provide a single root window backdrop for COUI-Kit Menu, Dialog, and BottomSheet surfaces.
                 ProvideCouiMenuBackdrop { windowBackdrop ->
-                    Box(modifier = Modifier.fillMaxSize().then(windowBackdrop)) {
-                        // The benches find views by their test tags.
-                        AppLockGate(
-                            lock = appModel.lock,
-                            activity = this@MainActivity,
-                            modifier = Modifier.semantics { testTagsAsResourceId = true },
+                    val rootCouiBackdrop = rememberCouiWindowBackdrop()
+                    CompositionLocalProvider(LocalKettuWindowBackdrop provides rootCouiBackdrop) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(windowBackdrop),
                         ) {
-                            KettuRootEntry(app = appModel, activity = this@MainActivity)
+                            // The benches find views by their test tags.
+                            AppLockGate(
+                                lock = appModel.lock,
+                                activity = this@MainActivity,
+                                modifier = Modifier.semantics { testTagsAsResourceId = true },
+                            ) {
+                                KettuRootEntry(app = appModel, activity = this@MainActivity)
+                            }
                         }
                     }
                 }

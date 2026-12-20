@@ -115,6 +115,7 @@ import sh.kettu.android.ui.common.InlineMdNode
 import sh.kettu.android.ui.common.parsePlainTextLinks
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuTag
@@ -2416,18 +2417,20 @@ private fun ReplyAnnotationDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                KettuFormTextField(
                     value = quote,
                     onValueChange = { quote = it },
-                    label = { Text(KettuStrings.t("Quoted excerpt"), style = KettuType.tag) },
+                    label = KettuStrings.t("Quoted excerpt"),
+                    singleLine = false,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                KettuFormTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text(KettuStrings.t("Your note"), style = KettuType.tag) },
-                    placeholder = { Text(KettuStrings.t("Add comment to include in next message…")) },
+                    label = KettuStrings.t("Your note"),
+                    placeholder = KettuStrings.t("Add comment to include in next message…"),
+                    singleLine = false,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth(),
                 )

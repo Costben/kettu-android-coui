@@ -67,6 +67,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +106,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -138,7 +140,13 @@ import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.navigation.CouiNavigationBarDefaults
 import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.topappbar.CouiTopAppBarSearchState
+import com.itos.coui.topappbar.TopAppBarButtonGroup
+import com.itos.coui.topappbar.TopAppBarSearch
+import com.itos.coui.topappbar.TopAppBarSearchAction
+import com.itos.coui.topappbar.TopAppBarSearchButton
 import com.itos.coui.topappbar.TopAppBarSurface
+import com.itos.coui.topappbar.rememberCouiTopAppBarSearchState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -181,6 +189,7 @@ import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalDustCoordinator
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
@@ -198,6 +207,7 @@ import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.rememberDustCoordinator
 import sh.kettu.android.ui.common.rememberKettuHazeState
+import sh.kettu.android.ui.common.rememberKettuTopBarButtonStyle
 import sh.kettu.android.ui.files.FilesPanelScreen
 import sh.kettu.android.ui.home.HomeScreen
 import sh.kettu.android.ui.hosts.PairingRequestSheetHost
@@ -216,6 +226,7 @@ import sh.kettu.android.ui.requests.FloatingRequestBar
 import sh.kettu.android.ui.requests.RequestSheetHost
 import sh.kettu.android.ui.requests.RequestStoreObserver
 import sh.kettu.android.ui.requests.rememberGlobalWaitingEntries
+import sh.kettu.android.ui.search.SearchOverlayContent
 import sh.kettu.android.ui.search.SearchScreen
 import sh.kettu.android.ui.session.LocalSessionActionBridge
 import sh.kettu.android.ui.session.SessionActionBridge
@@ -844,9 +855,13 @@ private fun PhoneMainShell(
                 }
             },
     ) {
+        val overlayIsSearch = layers.any {
+            it.role == PhoneLayerRole.Overlay && (it.entry as? PhoneNavEntry.Route)?.route == AppRoute.Search
+        }
         layers.forEach { layer ->
+            val layerIsSearch = (layer.entry as? PhoneNavEntry.Route)?.route == AppRoute.Search
             // 在滑动覆盖层左侧边缘绘制羽化投影，显式绑定独立 key 与该层专属 visualSource。
-            if (layer.role == PhoneLayerRole.Overlay) {
+            if (layer.role == PhoneLayerRole.Overlay && !layerIsSearch) {
                 key("edge_shadow:${layer.entry.stateKey}") {
                     Box(
                         modifier = Modifier
@@ -876,18 +891,32 @@ private fun PhoneMainShell(
                                 alpha = 1f
                             }
                             PhoneLayerRole.Underlay -> {
-                                val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
-                                translationX = v.underlayOffsetFraction * size.width
-                                scaleX = 1f
-                                scaleY = 1f
-                                alpha = 1f
+                                if (overlayIsSearch) {
+                                    translationX = 0f
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    alpha = 1f
+                                } else {
+                                    val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
+                                    translationX = v.underlayOffsetFraction * size.width
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    alpha = 1f
+                                }
                             }
                             PhoneLayerRole.Overlay -> {
                                 val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
-                                translationX = v.overlayOffsetFraction * size.width + v.overlayOffsetDp.dp.toPx()
-                                scaleX = v.overlayScale
-                                scaleY = v.overlayScale
-                                alpha = v.overlayAlpha
+                                if (layerIsSearch) {
+                                    translationX = 0f
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    alpha = (1f - v.overlayOffsetFraction).coerceIn(0f, 1f)
+                                } else {
+                                    translationX = v.overlayOffsetFraction * size.width + v.overlayOffsetDp.dp.toPx()
+                                    scaleX = v.overlayScale
+                                    scaleY = v.overlayScale
+                                    alpha = v.overlayAlpha
+                                }
                             }
                         }
                     }
@@ -999,6 +1028,26 @@ private fun PhoneTabRootContent(
     val couiBackdrop = rememberCouiBackdrop()
     val usageTopBarRefresh = remember { TopBarRefreshActionState() }
     val topBarScrolledBySection = remember { mutableStateMapOf<AppSection, Boolean>() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchFocusPending by remember { mutableStateOf(false) }
+    var searchSubmittedCount by remember { mutableIntStateOf(0) }
+    val couiSearchState = if (Build.VERSION.SDK_INT >= 34) {
+        rememberCouiTopAppBarSearchState(searchExpanded)
+    } else {
+        null
+    }
+    val closeSearch = remember(keyboard) {
+        {
+            searchExpanded = false
+            searchFocusPending = false
+            searchQuery = ""
+            keyboard?.hide()
+            Unit
+        }
+    }
+    BackHandler(enabled = searchExpanded, onBack = closeSearch)
     // 为每个 Tab 记忆化独立的滚动上报回调，避免每次重组新建 lambda 导致子页面 LaunchedEffect 反复取消重启
     val scrollReportersBySection = remember(topBarScrolledBySection) {
         AppSection.entries.associateWith { targetSection ->
@@ -1012,10 +1061,20 @@ private fun PhoneTabRootContent(
     val currentScrollReporter = scrollReportersBySection.getValue(section)
     val onOpenYou = remember(onNavigate) { { onNavigate(AppRoute.You) } }
     val onOpenOverview = remember(onNavigate) { { onNavigate(AppRoute.Overview) } }
-    val onOpenSearch = remember(onNavigate) { { onNavigate(AppRoute.Search) } }
+    val onOpenSearch = remember(onNavigate, couiSearchState) {
+        {
+            if (couiSearchState != null) {
+                searchExpanded = true
+                searchFocusPending = true
+            } else {
+                onNavigate(AppRoute.Search)
+            }
+        }
+    }
     val onNewSession = remember(onNavigate, hostFilter) {
         { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = hostFilter))) }
     }
+    val searchOverlayVisible = couiSearchState != null && searchExpanded
 
     val statusBarTop = rememberTopSafeInsetDp()
     val topBarOverlayPadding = statusBarTop + PHONE_TOP_BAR_HEIGHT_DP.dp
@@ -1072,13 +1131,37 @@ private fun PhoneTabRootContent(
                         }
                     }
                 }
+
+                // In-place search results layer recorded into couiBackdrop so the expanded COUI search bar blurs results live.
+                AnimatedVisibility(
+                    visible = searchOverlayVisible,
+                    enter = fadeIn(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)),
+                ) {
+                    SearchOverlayContent(
+                        app = app,
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        onNavigate = { route ->
+                            keyboard?.hide()
+                            onNavigate(route)
+                        },
+                        searchSubmittedCount = searchSubmittedCount,
+                        topContentPadding = topBarOverlayPadding + 8.dp,
+                        bottomContentPadding = 32.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             // Provide the content backdrop only to sibling floating chrome outside the recorded body node.
-            CompositionLocalProvider(LocalCouiContentBackdrop provides couiBackdrop) {
+            CompositionLocalProvider(
+                LocalCouiContentBackdrop provides couiBackdrop,
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
                 // Overlaid floating top bar backed by COUI-Kit progressive blur TopAppBarSurface.
                 val topBarVeilAlpha by animateFloatAsState(
-                    targetValue = if (topBarScrolledBySection[section] == true) 1f else 0f,
+                    targetValue = if (topBarScrolledBySection[section] == true || searchExpanded) 1f else 0.92f,
                     animationSpec = tween(durationMillis = 160),
                     label = "phoneTopBarCouiVeil",
                 )
@@ -1100,29 +1183,49 @@ private fun PhoneTabRootContent(
                         onOpenOverview = onOpenOverview,
                         onOpenSearch = onOpenSearch,
                         onNavigate = onNavigate,
+                        searchState = couiSearchState,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        searchFocusPending = searchFocusPending,
+                        onSearchFocused = { searchFocusPending = false },
+                        onSearchSubmit = {
+                            if (searchQuery.trim().isNotEmpty()) {
+                                searchSubmittedCount += 1
+                            }
+                            keyboard?.hide()
+                        },
+                        onCloseSearch = closeSearch,
                     )
                 }
 
                 // Bottom overlay stack: floating RequestBar above the full-width 4+1 COUI-Kit dock.
-                Column(
+                AnimatedVisibility(
+                    visible = !searchExpanded,
+                    enter = fadeIn(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .fillMaxWidth(),
                 ) {
-                    FloatingRequestBar(
-                        app = app,
-                        visible = true,
-                    )
-                    PhoneFloatingBottomBar(
-                        section = section,
-                        showLabels = showTabBarLabels,
-                        onSelectSection = onSelectSection,
-                        onNewSession = onNewSession,
-                        couiBackdrop = couiBackdrop,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FloatingRequestBar(
+                            app = app,
+                            visible = true,
+                        )
+                        PhoneFloatingBottomBar(
+                            section = section,
+                            showLabels = showTabBarLabels,
+                            onSelectSection = onSelectSection,
+                            onNewSession = onNewSession,
+                            couiBackdrop = couiBackdrop,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1139,7 +1242,114 @@ private fun PhoneUnifiedTopBar(
     onOpenOverview: () -> Unit,
     onOpenSearch: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    searchState: CouiTopAppBarSearchState? = null,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    searchFocusPending: Boolean = false,
+    onSearchFocused: () -> Unit = {},
+    onSearchSubmit: () -> Unit = {},
+    onCloseSearch: () -> Unit = {},
 ) {
+    if (Build.VERSION.SDK_INT >= 34 && searchState != null) {
+        val colors = Palette.colors
+        val searchStyle = rememberKettuTopBarButtonStyle(
+            dark = colors.isDark,
+            contentColor = colors.ink,
+            search = true,
+        )
+        val trailingReserve = if (section == AppSection.Artifacts) 52.dp else 102.dp
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .topSafeInsetPadding()
+                .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
+                .padding(horizontal = 11.dp),
+        ) {
+            TopAppBarSearch(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PHONE_TOP_BAR_HEIGHT_DP.dp),
+                state = searchState,
+                style = searchStyle,
+                query = searchQuery,
+                onQueryChange = onSearchQueryChange,
+                onSearch = onSearchSubmit,
+                placeholder = KettuStrings.t("Search sessions, messages, projects, settings…"),
+                focusPending = searchFocusPending,
+                onFocused = onSearchFocused,
+                endPadding = 0.dp,
+                action = { Text(KettuStrings.t("Cancel")) },
+                onActionClick = onCloseSearch,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = trailingReserve),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    UserAvatarButton(profile = profile, onClick = onOpenYou)
+                    ComputerScopeCapsule(
+                        app = app,
+                        onNavigate = onNavigate,
+                    )
+                }
+            }
+
+            TopAppBarButtonGroup(
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                TopAppBarSearchAction(state = searchState) {
+                    AnimatedContent(
+                        targetState = section,
+                        transitionSpec = {
+                            val enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.86f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                            val exit = fadeOut(tween(110, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 0.86f, animationSpec = tween(110, easing = FastOutSlowInEasing))
+                            (enter togetherWith exit).using(androidx.compose.animation.SizeTransform(clip = false))
+                        },
+                        label = "topBarSectionAction",
+                    ) { activeSection ->
+                        when (activeSection) {
+                            AppSection.Sessions -> OverviewGlassActionButton(
+                                app = app,
+                                hosts = hosts,
+                                onClick = onOpenOverview,
+                            )
+                            AppSection.Routines -> KettuGlassIconButton(
+                                icon = KettuIcon.Plus,
+                                contentDescription = KettuStrings.t("New routine"),
+                                onClick = { onNavigate(AppRoute.NewRoutine(app.state.value.hostFilter)) },
+                                iconSize = 18.dp,
+                            )
+                            AppSection.Usage -> {
+                                val usageRefresh = LocalUsageTopBarRefreshState.current
+                                KettuGlassIconButton(
+                                    icon = KettuIcon.Refresh,
+                                    contentDescription = KettuStrings.t("Refresh"),
+                                    onClick = { usageRefresh?.onRefresh?.invoke() },
+                                    enabled = usageRefresh?.enabled == true,
+                                    loading = usageRefresh?.busy == true,
+                                    iconSize = 18.dp,
+                                )
+                            }
+                            AppSection.Artifacts -> Spacer(Modifier.size(0.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.width(2.dp))
+                TopAppBarSearchButton(
+                    state = searchState,
+                    style = searchStyle,
+                    onClick = onOpenSearch,
+                    contentDescription = KettuStrings.t("Search"),
+                )
+            }
+        }
+        return
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1325,7 +1535,31 @@ private fun PhoneFloatingBottomBar(
     val currentSelection by rememberUpdatedState(selectedIndex)
     val currentOnSelectSection by rememberUpdatedState(onSelectSection)
 
-    val baseMaterial = CouiNavigationBarDefaults.material(dark)
+    val rawMaterial = CouiNavigationBarDefaults.material(dark)
+    val navBlurPx = with(density) { 14.dp.toPx() }
+    val baseMaterial = remember(rawMaterial, dark, navBlurPx) {
+        if (dark) {
+            rawMaterial.copy(
+                firstColor = Color(0xCC222226),
+                firstBlendMode = android.graphics.BlendMode.SRC_OVER,
+                secondColor = Color(0x16FFFFFF),
+                secondBlendMode = android.graphics.BlendMode.OVERLAY,
+                blurRadius = navBlurPx,
+                edgeAlpha = 0.36f,
+                innerGlowAlpha = 0.04f,
+            )
+        } else {
+            rawMaterial.copy(
+                firstColor = Color(0xDBFFFFFF),
+                firstBlendMode = android.graphics.BlendMode.SRC_OVER,
+                secondColor = Color(0x0C000000),
+                secondBlendMode = android.graphics.BlendMode.SRC_OVER,
+                blurRadius = navBlurPx,
+                edgeAlpha = 0.24f,
+                innerGlowAlpha = 0.08f,
+            )
+        }
+    }
     val rightStyle = CouiNavigationBarDefaults.coloredActionStyle(dark = dark)
     val extension = with(density) { 4.dp.roundToPx() }
     val materials = remember(baseMaterial, rightStyle.material, extension) {
@@ -2412,24 +2646,24 @@ private fun TabletSidebarTopBar(
                 app = app,
                 hosts = hosts,
                 onClick = onOpenOverview,
-                visualSize = 34.dp,
-                touchSize = 36.dp,
+                visualSize = 36.dp,
+                touchSize = 40.dp,
                 iconSize = 17.dp,
             )
             KettuGlassIconButton(
                 icon = KettuIcon.Search,
                 contentDescription = KettuStrings.t("Search"),
                 onClick = onOpenSearch,
-                visualSize = 34.dp,
-                touchSize = 36.dp,
+                visualSize = 36.dp,
+                touchSize = 40.dp,
                 iconSize = 17.dp,
             )
             KettuGlassIconButton(
                 icon = KettuIcon.Plus,
                 contentDescription = KettuStrings.t("New session"),
                 onClick = onNewSession,
-                visualSize = 34.dp,
-                touchSize = 36.dp,
+                visualSize = 36.dp,
+                touchSize = 40.dp,
                 iconSize = 17.dp,
             )
         }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -34,6 +35,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,11 +70,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import android.graphics.BlendMode
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.CouiFloatingShadow
+import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.shape.CouiShape
+import com.itos.coui.topappbar.CouiToolbarStyle
+import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
+import com.itos.coui.topappbar.TopAppBarButton
+import com.itos.coui.topappbar.TopAppBarSurface
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -103,6 +116,180 @@ val LocalKettuHazeState = compositionLocalOf<HazeState?> { null }
  * real-time ColorOS 17 backdrop glass on API 34+ without self-sampling.
  */
 val LocalCouiContentBackdrop = compositionLocalOf<CouiBackdrop?> { null }
+
+/**
+ * Root window [CouiBackdrop] recorded behind modal bottom sheets and dialogs in [MainActivity],
+ * so public COUI-Kit window overlays (`BottomSheet`) can sample the host window without referencing
+ * library-internal CompositionLocals.
+ */
+val LocalKettuWindowBackdrop = compositionLocalOf<CouiBackdrop?> { null }
+
+/**
+ * True inside a COUI-Kit [TopAppBarSurface], signaling [KettuTopBarIconButton] to bind directly
+ * to the surface's synchronized `LocalCouiToolbarBackdrop` rather than overriding it.
+ */
+val LocalInsideCouiTopAppBarSurface = compositionLocalOf { false }
+
+/**
+ * Wraps any primary or secondary top bar in COUI-Kit's progressive-blur [TopAppBarSurface].
+ * When a sibling content [CouiBackdrop] is provided via [LocalCouiContentBackdrop], live scrolling
+ * content blurs through the bar. On stacked layouts without a live content backdrop, records a
+ * real attached flat-surface [CouiBackdrop] node behind the bar so [TopAppBarButton] never reads
+ * an unrecorded 0×0 layer.
+ */
+@Composable
+fun KettuBlurredTopBarContainer(
+    modifier: Modifier = Modifier,
+    surfaceColor: Color = Palette.colors.app,
+    backgroundAlpha: Float = 0.86f,
+    content: @Composable () -> Unit,
+) {
+    val colors = Palette.colors
+    val liveBackdrop = LocalCouiContentBackdrop.current
+    val fallbackBackdrop = rememberCouiBackdrop()
+
+    if (liveBackdrop != null) {
+        CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
+            TopAppBarSurface(
+                modifier = modifier,
+                backdrop = liveBackdrop,
+                gradientColor = surfaceColor,
+                backgroundAlpha = backgroundAlpha,
+                dark = colors.isDark,
+                content = content,
+            )
+        }
+    } else {
+        // No scrolling sibling behind this stacked bar: keep surface crisp and opaque instead of a muddy semi-veil.
+        Box(
+            modifier = modifier.background(surfaceColor),
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .couiBackdrop(fallbackBackdrop)
+                    .background(surfaceColor),
+            )
+            CompositionLocalProvider(
+                LocalCouiContentBackdrop provides fallbackBackdrop,
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
+                TopAppBarSurface(
+                    backdrop = fallbackBackdrop,
+                    gradientColor = surfaceColor,
+                    backgroundAlpha = 1f,
+                    dark = colors.isDark,
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shared floating top-bar glass material so every circular icon button, search pill, and
+ * scope capsule ("All", "Overview", "Search", back, more) renders with identical brightness,
+ * translucency, and rim glow in both light and dark modes.
+ */
+@RequiresApi(34)
+@Composable
+fun rememberKettuTopBarGlassMaterial(
+    dark: Boolean = Palette.colors.isDark,
+    capsule: Boolean = false,
+    search: Boolean = false,
+): CouiFloatingMaterial {
+    val density = LocalDensity.current
+    val blurPx = with(density) { 12.dp.toPx() }
+    val sys = remember(dark, capsule) {
+        CouiTopAppBarButtonDefaults.systemMaterial(dark = dark, capsule = capsule)
+    }
+    return remember(sys, dark, capsule, blurPx) {
+        if (dark) {
+            // Real frosted charcoal glass with genuine Gaussian backdrop blur and calm uniform rim glow.
+            sys.copy(
+                firstColor = Color(0x8036363C),
+                firstBlendMode = BlendMode.SRC_OVER,
+                secondColor = Color(0x20FFFFFF),
+                secondBlendMode = BlendMode.OVERLAY,
+                blurRadius = blurPx,
+                edgeAlpha = 0.30f,
+                innerGlowAlpha = 0.05f,
+                edgeWidthDp = if (capsule) 1.7f else 1.6f,
+                innerGlowScale = 1.0f,
+            )
+        } else {
+            sys.copy(
+                firstColor = Color(0x78FFFFFF),
+                firstBlendMode = BlendMode.SRC_OVER,
+                secondColor = Color(0x14000000),
+                secondBlendMode = BlendMode.SRC_OVER,
+                blurRadius = blurPx,
+                edgeAlpha = 0.24f,
+                innerGlowAlpha = 0.08f,
+                edgeWidthDp = if (capsule) 1.7f else 1.6f,
+            )
+        }
+    }
+}
+
+/**
+ * Shared floating top-bar glass shadow matching [rememberKettuTopBarGlassMaterial] so
+ * `couiGlassPanel` capsules and `TopAppBarButton` circles match identically.
+ */
+@RequiresApi(34)
+@Composable
+fun rememberKettuTopBarGlassShadow(
+    dark: Boolean = Palette.colors.isDark,
+    capsule: Boolean = false,
+    search: Boolean = false,
+): CouiFloatingShadow {
+    val density = LocalDensity.current.density
+    val contour = LocalCouiContourGlowEnabled.current
+    return remember(dark, capsule, density, contour, search) {
+        CouiTopAppBarButtonDefaults.shadow(
+            dark = dark,
+            capsule = capsule,
+            density = density,
+            contour = contour,
+            search = search,
+            alphaScale = if (dark) 0.50f else 0.70f,
+        )
+    }
+}
+
+/**
+ * Unified [CouiToolbarStyle] for `TopAppBarButton`, `TopAppBarSearchButton`, and `TopAppBarSearch`
+ * so all top-bar buttons share the exact same fill brightness, blur, shadow, and edge glow.
+ */
+@RequiresApi(34)
+@Composable
+fun rememberKettuTopBarButtonStyle(
+    dark: Boolean = Palette.colors.isDark,
+    contentColor: Color = Palette.colors.ink,
+    search: Boolean = false,
+): CouiToolbarStyle {
+    val baseStyle = CouiTopAppBarButtonDefaults.style(dark = dark, search = search)
+    val density = LocalDensity.current.density
+    val contour = LocalCouiContourGlowEnabled.current
+    val circleMat = rememberKettuTopBarGlassMaterial(dark = dark, capsule = false, search = search)
+    val capsuleMat = rememberKettuTopBarGlassMaterial(dark = dark, capsule = true, search = search)
+    return remember(baseStyle, circleMat, capsuleMat, dark, contentColor, density, contour, search) {
+        baseStyle.copy(
+            contentColor = contentColor,
+            material = { capsule -> if (capsule) capsuleMat else circleMat },
+            shadow = { capsule ->
+                CouiTopAppBarButtonDefaults.shadow(
+                    dark = dark,
+                    capsule = capsule,
+                    density = density,
+                    contour = contour,
+                    search = false,
+                    alphaScale = if (dark) 0.50f else 0.70f,
+                )
+            },
+        )
+    }
+}
 
 /** Standard height of Kettu's floating phone top bar (excluding status bar inset). */
 const val PHONE_TOP_BAR_HEIGHT_DP = 54
@@ -155,14 +342,81 @@ fun rememberLazyListScrolledState(
 }
 
 /**
- * Unified circular Liquid Glass icon button used across all primary and secondary top bars:
- * - `38.dp` frosted glass circle (`KettuGlassStyle.Surface`) centered inside a `48.dp` touch target
- * - Tactile `0.92f` spring press scale + clean non-ripple highlight confined to the glass disc
- * - Optional corner [badgeCount] (`99+` cap) with `2.dp` [badgeCutoutColor] cutout ring
- * - Optional corner activity dot ([showActivityDot]) when a quiet indicator is preferred
+ * Unified circular Liquid Glass icon button used across all primary and secondary top bars.
+ * On API 34+ with standard top-bar sizing (`visualSize >= 36.dp`), delegates directly to
+ * [KettuTopBarIconButton] (COUI-Kit [TopAppBarButton] with touch deform, spotlight glow, and
+ * contour glow), falling back to a flat surface backdrop when no live content backdrop is provided.
  */
 @Composable
 fun KettuGlassIconButton(
+    icon: KettuIcon,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    visualSize: Dp = 38.dp,
+    touchSize: Dp = 48.dp,
+    iconSize: Dp = 18.dp,
+    tint: Color = Color.Unspecified,
+    badgeCount: Int = 0,
+    badgeContainerColor: Color = Color.Unspecified,
+    badgeContentColor: Color = Color.Unspecified,
+    badgeCutoutColor: Color = Color.Unspecified,
+    showActivityDot: Boolean = false,
+    activityDotColor: Color = Color.Unspecified,
+    shadowElevation: Dp = 4.dp,
+    hazeState: HazeState? = LocalKettuHazeState.current,
+    couiBackdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
+) {
+    if (Build.VERSION.SDK_INT >= 34 && visualSize >= 36.dp) {
+        KettuTopBarIconButton(
+            icon = icon,
+            contentDescription = contentDescription,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            loading = loading,
+            visualSize = visualSize,
+            touchSize = touchSize,
+            iconSize = iconSize,
+            tint = tint,
+            badgeCount = badgeCount,
+            badgeContainerColor = badgeContainerColor,
+            badgeContentColor = badgeContentColor,
+            badgeCutoutColor = badgeCutoutColor,
+            showActivityDot = showActivityDot,
+            activityDotColor = activityDotColor,
+            hazeState = hazeState,
+            couiBackdrop = couiBackdrop,
+        )
+        return
+    }
+    KettuLegacyGlassIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        loading = loading,
+        visualSize = visualSize,
+        touchSize = touchSize,
+        iconSize = iconSize,
+        tint = tint,
+        badgeCount = badgeCount,
+        badgeContainerColor = badgeContainerColor,
+        badgeContentColor = badgeContentColor,
+        badgeCutoutColor = badgeCutoutColor,
+        showActivityDot = showActivityDot,
+        activityDotColor = activityDotColor,
+        shadowElevation = shadowElevation,
+        hazeState = hazeState,
+        couiBackdrop = couiBackdrop,
+    )
+}
+
+@Composable
+private fun KettuLegacyGlassIconButton(
     icon: KettuIcon,
     contentDescription: String,
     onClick: () -> Unit,
@@ -224,6 +478,8 @@ fun KettuGlassIconButton(
             contentAlignment = Alignment.Center,
         ) {
             val circleSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null && couiRenderer != null) {
+                val circleMat = rememberKettuTopBarGlassMaterial(dark = colors.isDark, capsule = false)
+                val circleShadow = rememberKettuTopBarGlassShadow(dark = colors.isDark, capsule = false)
                 Modifier
                     .size(visualSize)
                     .couiGlassPanel(
@@ -231,6 +487,8 @@ fun KettuGlassIconButton(
                         renderer = couiRenderer,
                         dark = colors.isDark,
                         shape = CouiShape(visualSize / 2, 2f),
+                        material = circleMat,
+                        shadow = circleShadow,
                     )
                     .indication(interactionSource = interactionSource, indication = indication)
             } else {
@@ -305,6 +563,225 @@ fun KettuGlassIconButton(
                         .background(resolvedDotColor),
                 )
             }
+        }
+    }
+}
+
+/**
+ * Top bar circular button backed by COUI-Kit's [TopAppBarButton] (touch deform, spotlight glow,
+ * contour glow, and real-time backdrop glass) on API 34+, with a pure surface fallback backdrop
+ * when no live [couiBackdrop] is provided (preventing self-sampling) and clean fallback to
+ * [KettuLegacyGlassIconButton] on Android versions below API 34.
+ */
+@Composable
+fun KettuTopBarIconButton(
+    icon: KettuIcon,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    visualSize: Dp = 40.dp,
+    touchSize: Dp = 48.dp,
+    iconSize: Dp = 18.dp,
+    tint: Color = Color.Unspecified,
+    badgeCount: Int = 0,
+    badgeContainerColor: Color = Color.Unspecified,
+    badgeContentColor: Color = Color.Unspecified,
+    badgeCutoutColor: Color = Color.Unspecified,
+    showActivityDot: Boolean = false,
+    activityDotColor: Color = Color.Unspecified,
+    hazeState: HazeState? = LocalKettuHazeState.current,
+    couiBackdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
+    fallbackSurfaceColor: Color = Color.Unspecified,
+) {
+    if (Build.VERSION.SDK_INT < 34) {
+        KettuLegacyGlassIconButton(
+            icon = icon,
+            contentDescription = contentDescription,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            loading = loading,
+            visualSize = visualSize,
+            touchSize = touchSize,
+            iconSize = iconSize,
+            tint = tint,
+            badgeCount = badgeCount,
+            badgeContainerColor = badgeContainerColor,
+            badgeContentColor = badgeContentColor,
+            badgeCutoutColor = badgeCutoutColor,
+            showActivityDot = showActivityDot,
+            activityDotColor = activityDotColor,
+            hazeState = hazeState,
+            couiBackdrop = couiBackdrop,
+        )
+        return
+    }
+    val colors = Palette.colors
+    val resolvedTint = if (tint.isSpecified) tint else colors.ink
+    val resolvedCutout = if (badgeCutoutColor.isSpecified) badgeCutoutColor else colors.app
+    val resolvedDotColor = if (activityDotColor.isSpecified) activityDotColor else colors.attDot
+    val badgeText = if (badgeCount > 0) SessionNavigationHelpers.formatWaitingBadge(badgeCount) else null
+    val insideToolbarSurface = LocalInsideCouiTopAppBarSurface.current
+    val inheritedBackdrop = LocalCouiContentBackdrop.current
+    val useToolbarBackdrop = insideToolbarSurface && couiBackdrop != null && couiBackdrop == inheritedBackdrop
+    val resolvedFallbackSurface = if (fallbackSurfaceColor.isSpecified) fallbackSurfaceColor else colors.app
+    val fallbackBackdrop = rememberCouiBackdrop()
+    val renderer = remember(couiBackdrop, useToolbarBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    if (renderer == null) {
+        KettuLegacyGlassIconButton(
+            icon = icon,
+            contentDescription = contentDescription,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            loading = loading,
+            visualSize = visualSize,
+            touchSize = touchSize,
+            iconSize = iconSize,
+            tint = tint,
+            badgeCount = badgeCount,
+            badgeContainerColor = badgeContainerColor,
+            badgeContentColor = badgeContentColor,
+            badgeCutoutColor = badgeCutoutColor,
+            showActivityDot = showActivityDot,
+            activityDotColor = activityDotColor,
+            hazeState = hazeState,
+            couiBackdrop = couiBackdrop,
+        )
+        return
+    }
+    val buttonStyle = rememberKettuTopBarButtonStyle(
+        dark = colors.isDark,
+        contentColor = resolvedTint,
+        search = false,
+    )
+    Box(
+        modifier = modifier
+            .size(touchSize)
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (useToolbarBackdrop) {
+            // Bind directly to TopAppBarSurface's synchronized child destination backdrop.
+            TopAppBarButton(
+                onClick = onClick,
+                enabled = enabled && !loading,
+                renderer = renderer,
+                style = buttonStyle,
+            ) {
+                if (loading) {
+                    DotMatrix(
+                        size = 14.dp,
+                        color = colors.fox,
+                        animated = true,
+                    )
+                } else {
+                    KettuIconView(
+                        icon = icon,
+                        size = iconSize,
+                        tint = if (enabled) resolvedTint else resolvedTint.copy(alpha = 0.45f),
+                    )
+                }
+            }
+        } else if (couiBackdrop != null) {
+            TopAppBarButton(
+                onClick = onClick,
+                enabled = enabled && !loading,
+                backdrop = couiBackdrop,
+                renderer = renderer,
+                style = buttonStyle,
+            ) {
+                if (loading) {
+                    DotMatrix(
+                        size = 14.dp,
+                        color = colors.fox,
+                        animated = true,
+                    )
+                } else {
+                    KettuIconView(
+                        icon = icon,
+                        size = iconSize,
+                        tint = if (enabled) resolvedTint else resolvedTint.copy(alpha = 0.45f),
+                    )
+                }
+            }
+        } else {
+            // Record a real sibling flat-surface backdrop so TopAppBarButton never samples an empty 0×0 layer.
+            Box(
+                modifier = Modifier
+                    .size(visualSize)
+                    .clip(CircleShape)
+                    .couiBackdrop(fallbackBackdrop)
+                    .background(resolvedFallbackSurface),
+            )
+            TopAppBarButton(
+                onClick = onClick,
+                enabled = enabled && !loading,
+                backdrop = fallbackBackdrop,
+                renderer = renderer,
+                style = buttonStyle,
+            ) {
+                if (loading) {
+                    DotMatrix(
+                        size = 14.dp,
+                        color = colors.fox,
+                        animated = true,
+                    )
+                } else {
+                    KettuIconView(
+                        icon = icon,
+                        size = iconSize,
+                        tint = if (enabled) resolvedTint else resolvedTint.copy(alpha = 0.45f),
+                    )
+                }
+            }
+        }
+        if (badgeText != null) {
+            val resolvedBadgeBg = if (badgeContainerColor.isSpecified) badgeContainerColor else colors.attDot
+            val resolvedBadgeFg = if (badgeContentColor.isSpecified) badgeContentColor else Color.White
+            val xShift = when {
+                badgeText.length >= 3 -> 9.dp
+                badgeText.length == 2 -> 7.dp
+                else -> 4.dp
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = xShift, y = (-2).dp)
+                    .heightIn(min = 16.dp)
+                    .clip(BadgePillShape)
+                    .background(resolvedCutout)
+                    .padding(1.5.dp)
+                    .clip(BadgePillShape)
+                    .background(resolvedBadgeBg)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeText,
+                    style = GlassBadgeTextStyle,
+                    color = resolvedBadgeFg,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        } else if (showActivityDot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-1).dp, y = 3.dp)
+                    .size(11.dp)
+                    .clip(CircleShape)
+                    .background(resolvedCutout)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(resolvedDotColor),
+            )
         }
     }
 }

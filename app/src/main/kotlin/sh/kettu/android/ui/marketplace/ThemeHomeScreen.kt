@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.marketplace
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
@@ -216,83 +221,69 @@ fun ThemeHomeScreen(
             onBack = onBack,
             trailing = {
                 if (installed != null) {
+                    val moreAnchor = rememberCouiMenuAnchor()
                     Box {
                         MarketIconButton(
                             icon = KettuIcon.More,
+                            modifier = Modifier.couiMenuAnchor(moreAnchor),
                             enabled = !checkingUpdate && !updating,
                             onClick = { showMoreMenu = true },
                         )
-                        DropdownMenu(
-                            expanded = showMoreMenu,
-                            onDismissRequest = { showMoreMenu = false },
-                            containerColor = colors.raised,
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = if (checkingUpdate) {
-                                            KettuStrings.t("Checking for updates…")
-                                        } else {
-                                            KettuStrings.t("Check for updates")
-                                        },
-                                        color = if (isOnline) colors.ink else colors.ink3,
-                                    )
-                                },
-                                leadingIcon = {
-                                    KettuIconView(
-                                        icon = KettuIcon.Refresh,
-                                        size = 18.dp,
-                                        tint = if (isOnline) colors.ink2 else colors.ink3,
-                                    )
-                                },
-                                enabled = isOnline && !checkingUpdate,
-                                onClick = {
-                                    showMoreMenu = false
-                                    checkForUpdates()
-                                },
+                        val moreItems = buildList {
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "check_updates",
+                                    label = if (checkingUpdate) {
+                                        KettuStrings.t("Checking for updates…")
+                                    } else {
+                                        KettuStrings.t("Check for updates")
+                                    },
+                                    icon = KettuIcon.Refresh,
+                                    enabled = isOnline && !checkingUpdate,
+                                    onClick = { checkForUpdates() },
+                                ),
                             )
                             if (listingId != null && host != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("View in Discover"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Marketplace, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        onNavigate(AppRoute.MarketItem(host.id, "community", listingId))
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "view_discover",
+                                        label = KettuStrings.t("View in Discover"),
+                                        icon = KettuIcon.Marketplace,
+                                        onClick = { onNavigate(AppRoute.MarketItem(host.id, "community", listingId)) },
+                                    ),
                                 )
                             }
                             installed.plugin?.let { plugin ->
                                 if (host != null) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                KettuStrings.tf("Plugin: %@", plugin.title),
-                                                color = colors.ink,
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            KettuIconView(KettuIcon.Puzzle, size = 18.dp, tint = colors.ink2)
-                                        },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            onNavigate(AppRoute.PluginHome(host.id, plugin.id))
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "open_plugin",
+                                            label = KettuStrings.tf("Plugin: %@", plugin.title),
+                                            icon = KettuIcon.Puzzle,
+                                            onClick = { onNavigate(AppRoute.PluginHome(host.id, plugin.id)) },
+                                        ),
                                     )
                                 }
                             }
                             if (!installed.isFromPlugin && host != null && isOnline) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Remove"), color = colors.dangerStrong) },
-                                    leadingIcon = {
-                                        KettuIconView(KettuIcon.Trash, size = 18.dp, tint = colors.dangerStrong)
-                                    },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        confirmRemove = true
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "remove",
+                                        label = KettuStrings.t("Remove"),
+                                        icon = KettuIcon.Trash,
+                                        iconTint = colors.dangerStrong,
+                                        dividerBefore = true,
+                                        onClick = { confirmRemove = true },
+                                    ),
                                 )
                             }
                         }
+                        KettuCouiMoreMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false },
+                            items = moreItems,
+                            anchor = moreAnchor,
+                        )
                     }
                 }
             },

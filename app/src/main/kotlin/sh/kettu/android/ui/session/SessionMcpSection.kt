@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.session
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -612,11 +617,13 @@ private fun SessionMcpRow(
                 )
             } else {
                 val moreDesc = KettuStrings.tf("More for %@", server.name)
+                val moreAnchor = rememberCouiMenuAnchor()
                 Box {
                     Box(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(RoundedCornerShape(8.dp))
+                            .couiMenuAnchor(moreAnchor)
                             .semantics { contentDescription = moreDesc }
                             .clickable(enabled = connected) { menuOpen = true },
                         contentAlignment = Alignment.Center,
@@ -627,64 +634,50 @@ private fun SessionMcpRow(
                             tint = if (connected) colors.ink3 else colors.disabled,
                         )
                     }
-                    DropdownMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Reconnect"), color = if (server.routed) colors.ink else colors.disabled) },
-                            leadingIcon = {
-                                KettuIconView(
-                                    icon = KettuIcon.Refresh,
-                                    size = 16.dp,
-                                    tint = if (server.routed) colors.ink2 else colors.disabled,
-                                )
-                            },
-                            enabled = server.routed,
-                            onClick = {
-                                menuOpen = false
-                                onReconnect()
-                            },
+                    val menuItems = buildList {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "reconnect",
+                                label = KettuStrings.t("Reconnect"),
+                                icon = KettuIcon.Refresh,
+                                enabled = server.routed,
+                                onClick = onReconnect,
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    KettuStrings.t("Turn off for this session"),
-                                    color = if (server.routed) colors.ink else colors.disabled,
-                                )
-                            },
-                            leadingIcon = {
-                                KettuIconView(
-                                    icon = KettuIcon.Power,
-                                    size = 16.dp,
-                                    tint = if (server.routed) colors.ink2 else colors.disabled,
-                                )
-                            },
-                            enabled = server.routed,
-                            onClick = {
-                                menuOpen = false
-                                onTurnOff()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "turn_off",
+                                label = KettuStrings.t("Turn off for this session"),
+                                icon = KettuIcon.Power,
+                                enabled = server.routed,
+                                onClick = onTurnOff,
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Server details"), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Info, size = 16.dp, tint = colors.ink2) },
-                            onClick = {
-                                menuOpen = false
-                                onOpenDetail()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "details",
+                                label = KettuStrings.t("Server details"),
+                                icon = KettuIcon.Info,
+                                onClick = onOpenDetail,
+                            ),
                         )
                         if (!server.project) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Open server page"), color = colors.ink) },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.External, size = 16.dp, tint = colors.ink2) },
-                                onClick = {
-                                    menuOpen = false
-                                    onOpenMarketplace()
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "open_page",
+                                    label = KettuStrings.t("Open server page"),
+                                    icon = KettuIcon.External,
+                                    onClick = onOpenMarketplace,
+                                ),
                             )
                         }
                     }
+                    KettuCouiMoreMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        items = menuItems,
+                        anchor = moreAnchor,
+                    )
                 }
             }
         }

@@ -790,15 +790,15 @@ private fun StageTopBar(
 ) {
     val colors = Palette.colors
     val canStep = totalCount > 1
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .then(if (!embeddedInSplit) Modifier.topSafeInsetPadding() else Modifier),
+    sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (!embeddedInSplit) Modifier.topSafeInsetPadding() else Modifier)
                 .height(50.dp)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -852,7 +852,6 @@ private fun StageTopBar(
                 KettuIconView(icon = KettuIcon.External, size = 12.dp, tint = colors.ink2)
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
     }
 }
 

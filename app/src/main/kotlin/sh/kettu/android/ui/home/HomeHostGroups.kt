@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.home
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -414,11 +419,13 @@ internal fun HomeProjectsDisplayMenu(
     var sortMenuEverOpened by remember { mutableStateOf(false) }
 
     val optionsLabel = KettuStrings.t("Project options")
+    val moreAnchor = rememberCouiMenuAnchor()
     Box {
         Box(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
+                .couiMenuAnchor(moreAnchor)
                 .semantics { contentDescription = optionsLabel }
                 .clickable {
                     mainMenuEverOpened = true
@@ -429,218 +436,112 @@ internal fun HomeProjectsDisplayMenu(
             KettuIconView(icon = KettuIcon.More, size = 17.dp, tint = colors.ink3)
         }
 
-        // 一级展示配置菜单（懒挂载，首次点击前零 DropdownMenu 节点开销）
-        if (mainMenuEverOpened || mainMenuOpen) {
-            DropdownMenu(
-                expanded = mainMenuOpen,
-                onDismissRequest = { mainMenuOpen = false },
-            ) {
-            // 分节 1（单机与多机均常驻）：项目列表 ↔ 展开树样式单选组
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = KettuStrings.t("Project list"),
-                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                        color = colors.ink,
-                    )
-                },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Folder, size = 16.dp, tint = colors.ink) },
-                trailingIcon = if (style == HomeProjectStyle.DRILLDOWN) {
-                    { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                } else null,
-                onClick = {
-                    mainMenuOpen = false
-                    onSelectStyle(HomeProjectStyle.DRILLDOWN)
-                },
+        // COUI-Kit more menu with native nested Sort-by submenu
+        val menuItems = buildList {
+            add(
+                KettuCouiMenuItem(
+                    id = "style_drilldown",
+                    label = KettuStrings.t("Project list"),
+                    icon = KettuIcon.Folder,
+                    selected = style == HomeProjectStyle.DRILLDOWN,
+                    onClick = { onSelectStyle(HomeProjectStyle.DRILLDOWN) },
+                ),
             )
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = KettuStrings.t("Expandable tree"),
-                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                        color = colors.ink,
-                    )
-                },
-                leadingIcon = { KettuIconView(icon = KettuIcon.FolderOpen, size = 16.dp, tint = colors.ink) },
-                trailingIcon = if (style == HomeProjectStyle.TREE) {
-                    { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                } else null,
-                onClick = {
-                    mainMenuOpen = false
-                    onSelectStyle(HomeProjectStyle.TREE)
-                },
+            add(
+                KettuCouiMenuItem(
+                    id = "style_tree",
+                    label = KettuStrings.t("Expandable tree"),
+                    icon = KettuIcon.FolderOpen,
+                    selected = style == HomeProjectStyle.TREE,
+                    onClick = { onSelectStyle(HomeProjectStyle.TREE) },
+                ),
             )
-            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-
-            // 分节 2：多台电脑且范围为 All 时提供「按电脑分组 / 平铺列表」
             if (several) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = KettuStrings.t("By computer"),
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
-                        )
-                    },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.Computer, size = 16.dp, tint = colors.ink) },
-                    trailingIcon = if (layout == HomeProjectLayout.COMPUTER) {
-                        { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                    } else null,
-                    onClick = {
-                        mainMenuOpen = false
-                        onSelectLayout(HomeProjectLayout.COMPUTER)
-                    },
+                add(
+                    KettuCouiMenuItem(
+                        id = "layout_computer",
+                        label = KettuStrings.t("By computer"),
+                        icon = KettuIcon.Computer,
+                        selected = layout == HomeProjectLayout.COMPUTER,
+                        dividerBefore = true,
+                        onClick = { onSelectLayout(HomeProjectLayout.COMPUTER) },
+                    ),
                 )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = KettuStrings.t("Flat list"),
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
-                        )
-                    },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.List, size = 16.dp, tint = colors.ink) },
-                    trailingIcon = if (layout == HomeProjectLayout.FLAT) {
-                        { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                    } else null,
-                    onClick = {
-                        mainMenuOpen = false
-                        onSelectLayout(HomeProjectLayout.FLAT)
-                    },
+                add(
+                    KettuCouiMenuItem(
+                        id = "layout_flat",
+                        label = KettuStrings.t("Flat list"),
+                        icon = KettuIcon.List,
+                        selected = layout == HomeProjectLayout.FLAT,
+                        onClick = { onSelectLayout(HomeProjectLayout.FLAT) },
+                    ),
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
             }
-
-            // 分节 3：排序方式、显示空项目、批量折叠/展开
-            DropdownMenuItem(
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = KettuStrings.t("Sort by"),
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
+            add(
+                KettuCouiMenuItem(
+                    id = "sort_by",
+                    label = KettuStrings.t("Sort by"),
+                    icon = KettuIcon.Sort,
+                    dividerBefore = true,
+                    children = listOf(
+                        HomeProjectSort.CUSTOM to KettuStrings.t("Custom"),
+                        HomeProjectSort.RECENT to KettuStrings.t("Recent activity"),
+                        HomeProjectSort.NAME to KettuStrings.t("Name"),
+                    ).map { (option, label) ->
+                        KettuCouiMenuItem(
+                            id = "sort_${option.name}",
+                            label = label,
+                            selected = sort == option,
+                            onClick = { onSelectSort(option) },
                         )
-                        Text(
-                            text = sortLabel(sort),
-                            style = KettuType.facts,
-                            color = colors.ink3,
-                        )
-                    }
-                },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Sort, size = 16.dp, tint = colors.ink) },
-                trailingIcon = { KettuIconView(icon = KettuIcon.ChevronRight, size = 14.dp, tint = colors.faint) },
-                onClick = {
-                    mainMenuOpen = false
-                    sortMenuEverOpened = true
-                    sortMenuOpen = true
-                },
+                    },
+                ),
             )
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = KettuStrings.t("Show empty projects"),
-                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                        color = colors.ink,
-                    )
-                },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Eye, size = 16.dp, tint = colors.ink) },
-                trailingIcon = if (showEmptyProjects) {
-                    { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                } else null,
-                onClick = {
-                    mainMenuOpen = false
-                    onToggleShowEmpty()
-                },
+            add(
+                KettuCouiMenuItem(
+                    id = "show_empty",
+                    label = KettuStrings.t("Show empty projects"),
+                    icon = KettuIcon.Eye,
+                    checked = showEmptyProjects,
+                    onClick = onToggleShowEmpty,
+                ),
             )
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = KettuStrings.t("Show Bots"),
-                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                        color = colors.ink,
-                    )
-                },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Bot, size = 16.dp, tint = colors.ink) },
-                trailingIcon = if (showBots) {
-                    { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                } else null,
-                onClick = {
-                    mainMenuOpen = false
-                    onToggleShowBots()
-                },
+            add(
+                KettuCouiMenuItem(
+                    id = "show_bots",
+                    label = KettuStrings.t("Show Bots"),
+                    icon = KettuIcon.Bot,
+                    checked = showBots,
+                    onClick = onToggleShowBots,
+                ),
             )
             if (hasCollapsibleSections) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = if (allCollapsed) KettuStrings.t("Expand all") else KettuStrings.t("Collapse all"),
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
-                        )
-                    },
-                    leadingIcon = {
-                        KettuIconView(
-                            icon = if (allCollapsed) KettuIcon.Expand else KettuIcon.Shrink,
-                            size = 16.dp,
-                            tint = colors.ink,
-                        )
-                    },
-                    onClick = {
-                        mainMenuOpen = false
-                        onToggleCollapseAll()
-                    },
+                add(
+                    KettuCouiMenuItem(
+                        id = "toggle_collapse_all",
+                        label = if (allCollapsed) KettuStrings.t("Expand all") else KettuStrings.t("Collapse all"),
+                        icon = if (allCollapsed) KettuIcon.Expand else KettuIcon.Shrink,
+                        onClick = onToggleCollapseAll,
+                    ),
                 )
             }
-
-            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = KettuStrings.t("Archived sessions"),
-                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                        color = colors.ink,
-                    )
-                },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 16.dp, tint = colors.ink) },
-                onClick = {
-                    mainMenuOpen = false
-                    onOpenArchived()
-                },
+            add(
+                KettuCouiMenuItem(
+                    id = "archived",
+                    label = KettuStrings.t("Archived sessions"),
+                    icon = KettuIcon.Archive,
+                    dividerBefore = true,
+                    onClick = onOpenArchived,
+                ),
             )
-            }
         }
-
-        // 二级「排序方式」选择菜单（懒挂载）
-        if (sortMenuEverOpened || sortMenuOpen) {
-            DropdownMenu(
-                expanded = sortMenuOpen,
-                onDismissRequest = { sortMenuOpen = false },
-            ) {
-                listOf(
-                    HomeProjectSort.CUSTOM to KettuStrings.t("Custom"),
-                    HomeProjectSort.RECENT to KettuStrings.t("Recent activity"),
-                    HomeProjectSort.NAME to KettuStrings.t("Name"),
-                ).forEach { (option, label) ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = label,
-                                style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                color = colors.ink,
-                            )
-                        },
-                        trailingIcon = if (sort == option) {
-                            { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                        } else null,
-                        onClick = {
-                            sortMenuOpen = false
-                            onSelectSort(option)
-                        },
-                    )
-                }
-            }
-        }
+        KettuCouiMoreMenu(
+            expanded = mainMenuOpen,
+            onDismissRequest = { mainMenuOpen = false },
+            items = menuItems,
+            anchor = moreAnchor,
+            showSelectionCheckmark = true,
+        )
     }
 }
 

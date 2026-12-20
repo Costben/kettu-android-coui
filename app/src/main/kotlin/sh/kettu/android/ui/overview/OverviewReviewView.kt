@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sh.kettu.android.app.HostUiState
@@ -87,6 +88,7 @@ internal fun OverviewReviewQueuePane(
     showFloatingPanoramaFooter: Boolean,
     onGoToPanorama: () -> Unit,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
 ) {
     val colors = Palette.colors
     val allSafeSelected = visibleSafeEntryIds.isNotEmpty() && visibleSafeEntryIds.all { it in selectedBatchEntryIds }
@@ -94,7 +96,7 @@ internal fun OverviewReviewQueuePane(
     val showBatchBar = selecting && selectedBatchEntryIds.any { it in visibleSafeEntryIds }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(top = topPadding)) {
             if (showFilterPills) {
                 ReviewFilterPillRow(
                     activeFilter = activeFilter,

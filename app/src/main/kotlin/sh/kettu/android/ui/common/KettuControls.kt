@@ -1,5 +1,6 @@
 package sh.kettu.android.ui.common
 
+import android.os.Build
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -91,6 +93,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -100,15 +103,20 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonColors
 import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.chip.ChipTab as CouiChipTab
+import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.slider.Slider as CouiSlider
 import com.itos.coui.switch.CouiSwitchDefaults
 import com.itos.coui.switch.Switch as CouiSwitch
 import com.itos.coui.textfield.CouiTextFieldDefaults
+import com.itos.coui.textfield.TextField as CouiTextField
 import com.itos.coui.textfield.UnderlinedTextField as CouiUnderlinedTextField
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -653,7 +661,7 @@ fun ContextPie(
     }
 }
 
-/** Kettu 按钮变体：主操作蓝浅底蓝字、墨色实心、危险红底红字、次级浅灰底、透明。 */
+/** Kettu button variants: solid COUI accent blue, ink fill, danger tint, subtle surface, and ghost. */
 enum class KettuButtonStyle { Primary, InkFill, Danger, Subtle, Ghost }
 
 @Composable
@@ -676,24 +684,38 @@ fun KettuButton(
         KettuButtonStyle.Ghost -> CouiButtonStyle.Transparent
     }
     val bg = when (style) {
-        KettuButtonStyle.Primary -> colors.primaryBg
+        KettuButtonStyle.Primary -> colors.control
         KettuButtonStyle.InkFill -> colors.inkFill
         KettuButtonStyle.Danger -> colors.dangerTint
-        KettuButtonStyle.Subtle -> colors.subtle
+        KettuButtonStyle.Subtle -> if (colors.isDark) {
+            Color.White.copy(alpha = 0.05f).compositeOver(colors.subtle)
+        } else {
+            colors.subtle
+        }
         KettuButtonStyle.Ghost -> Color.Transparent
     }
     val fg = when (style) {
-        KettuButtonStyle.Primary -> colors.primaryInk
+        KettuButtonStyle.Primary -> Color.White
         KettuButtonStyle.InkFill -> colors.onFill
         KettuButtonStyle.Danger -> colors.dangerStrong
         KettuButtonStyle.Subtle -> colors.ink
         KettuButtonStyle.Ghost -> colors.ink2
     }
+    val disabledBg = if (style == KettuButtonStyle.Primary) {
+        colors.control.copy(alpha = 0.30f)
+    } else {
+        bg.copy(alpha = bg.alpha * 0.45f)
+    }
+    val disabledFg = if (style == KettuButtonStyle.Primary) {
+        Color.White.copy(alpha = 0.50f)
+    } else {
+        fg.copy(alpha = 0.45f)
+    }
     val couiColors = CouiButtonColors(
         surface = bg,
         content = fg,
-        disabledSurface = bg.copy(alpha = bg.alpha * 0.45f),
-        disabledContent = fg.copy(alpha = 0.45f),
+        disabledSurface = disabledBg,
+        disabledContent = disabledFg,
     )
     val interactive = enabled && !loading
     val allowMultiLine = maxLines > 1
@@ -702,7 +724,7 @@ fun KettuButton(
     } else {
         PaddingValues(horizontal = 16.dp, vertical = 10.dp)
     }
-    val resolvedFg = if (interactive) fg else fg.copy(alpha = 0.45f)
+    val resolvedFg = if (interactive) fg else disabledFg
 
     CouiButton(
         modifier = modifier.heightIn(min = if (compact) 34.dp else 44.dp),
@@ -1155,4 +1177,167 @@ fun KettuDialogTextField(
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 12.dp),
         placeholder = placeholder.takeIf { it.isNotEmpty() },
     )
+}
+
+/** COUI-Kit backed rounded form text field for sheets, cards, and settings pages. */
+@Composable
+fun KettuFormTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    label: String? = null,
+    supportingText: String? = null,
+    mono: Boolean = false,
+    secret: Boolean = false,
+    isError: Boolean = false,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 6,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val colors = Palette.colors
+    val resolvedMinLines = minLines.coerceAtLeast(1)
+    val resolvedMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(resolvedMinLines)
+    val fieldShape = CouiShape(14.dp, 2.2f)
+    val borderColor = if (isError) colors.dangerStrong else colors.line
+    val baseStyle = if (mono) KettuType.code else KettuType.body
+    val textStyle = baseStyle.copy(color = if (enabled) colors.ink else colors.faint)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (!label.isNullOrBlank()) {
+            Text(
+                text = label,
+                style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
+                color = if (isError) colors.dangerStrong else colors.ink2,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+        CouiTextField(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(fieldShape)
+                .background(colors.subtle)
+                .border(if (isError) 1.dp else 0.5.dp, borderColor, fieldShape),
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            minLines = if (singleLine) 1 else resolvedMinLines,
+            maxLines = resolvedMaxLines,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = if (secret) {
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+            } else {
+                VisualTransformation.None
+            },
+            dark = colors.isDark,
+            colors = CouiTextFieldDefaults.colors(colors.isDark).copy(
+                text = colors.ink,
+                placeholder = colors.faint,
+                cursor = colors.control,
+                disabled = colors.faint,
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            textStyle = textStyle,
+            placeholder = placeholder.takeIf { it.isNotEmpty() },
+        )
+        if (!supportingText.isNullOrBlank()) {
+            Text(
+                text = supportingText,
+                style = KettuType.tag,
+                color = if (isError) colors.dangerStrong else colors.ink3,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Shared COUI-Kit [CouiChipTab]-backed chip/tab pill used across Market, Artifacts, Routines,
+ * and GenUI filter strips. On API 34+, records an attached sibling backdrop when no live content
+ * backdrop is provided so [CouiChipTab] renders real ColorOS 17 motion and glass safely.
+ */
+@Composable
+fun KettuChipTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val colors = Palette.colors
+    if (Build.VERSION.SDK_INT >= 34) {
+        val chipBackdrop = rememberCouiBackdrop()
+        val renderer = remember(chipBackdrop) {
+            runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
+        }
+        if (renderer != null) {
+            val selectedBg = if (danger) colors.dangerTint else colors.control
+            val selectedFg = if (danger) colors.dangerStrong else Color.White
+            val idleFg = if (enabled) colors.ink else colors.faint
+            Box(modifier = modifier) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(CircleShape)
+                        .couiBackdrop(chipBackdrop)
+                        .background(colors.card),
+                )
+                CouiChipTab(
+                    selected = selected,
+                    onClick = onClick,
+                    label = label,
+                    backdrop = chipBackdrop,
+                    dark = colors.isDark,
+                    enabled = enabled,
+                    icon = leading,
+                    contentColor = idleFg,
+                    renderer = renderer,
+                    selectedColor = selectedBg,
+                    selectedContentColor = selectedFg,
+                )
+            }
+            return
+        }
+    }
+
+    val shape = CircleShape
+    val bg = when {
+        selected && danger -> colors.dangerTint
+        selected -> colors.primaryBg
+        else -> colors.subtle
+    }
+    val fg = when {
+        selected && danger -> colors.dangerStrong
+        selected -> colors.primaryInk
+        else -> colors.ink2
+    }
+    Row(
+        modifier = modifier
+            .heightIn(min = 34.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(shape)
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        leading?.invoke()
+        Text(
+            text = label,
+            style = KettuType.buttonSmall.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

@@ -220,7 +220,7 @@ private const val PASTE_COLLAPSE_THRESHOLD = 10_000
 /**
  * Semantic states for the circular composer action face:
  * - [Idle]: disabled / empty draft (`selected` ground + `disabled` arrow)
- * - [Send], [Queue], [Steer]: active primary action (`primaryBg` ground + `primaryInk` glyph)
+ * - [Send], [Queue], [Steer]: active primary action (solid `control` accent + white glyph)
  * - [Stop]: active turn cancellation (`inkFill` ground + `onFill` rounded square)
  */
 enum class SendFace {
@@ -244,7 +244,7 @@ internal fun resolveSendFaceColors(
     SendFace.Send,
     SendFace.Queue,
     SendFace.Steer,
-    -> SendFacePalette(background = colors.primaryBg, foreground = colors.primaryInk)
+    -> SendFacePalette(background = colors.control, foreground = Color.White)
     SendFace.Stop -> SendFacePalette(background = colors.inkFill, foreground = colors.onFill)
 }
 

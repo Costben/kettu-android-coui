@@ -147,14 +147,17 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuStepSlider
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
@@ -165,6 +168,7 @@ import sh.kettu.android.ui.common.rememberLazyListScrolledState
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.layout.Divider as CouiDivider
+import com.itos.coui.layout.Item as CouiItem
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.hosts.HostBanner
@@ -435,117 +439,97 @@ internal fun SettingsTopBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val veilAlpha by animateFloatAsState(
-        targetValue = if (scrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "settingsTopBarVeil",
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (!overlaid) Modifier.background(surfaceColor) else Modifier),
-    ) {
-        if (veilAlpha > 0.001f) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .kettuGlass(
-                        shape = RectangleShape,
-                        style = KettuGlassStyle.Bar,
-                        alpha = veilAlpha,
-                    ),
-            )
-        }
-        Column(
+    val barContent: @Composable () -> Unit = {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .topSafeInsetPadding(),
+                .topSafeInsetPadding()
+                .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val tabletSidebarToggle = LocalTabletSidebarToggle.current
-                val tabletSidebarOpen = LocalTabletSidebarOpen.current
-                val tabletSidebarDocked = LocalTabletSidebarDocked.current
-                val tabletDetailHasBack = LocalTabletDetailHasBack.current
-                if (tabletSidebarToggle != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        TabletSidebarToggleButton(
-                            isOpen = tabletSidebarOpen,
-                            onClick = tabletSidebarToggle,
-                        )
-                        if (!tabletSidebarDocked || tabletDetailHasBack) {
-                            KettuGlassIconButton(
-                                icon = KettuIcon.Back,
-                                contentDescription = KettuStrings.t("Back"),
-                                onClick = onBack,
-                                badgeCutoutColor = surfaceColor,
-                            )
-                        }
-                    }
-                } else {
-                    KettuGlassIconButton(
-                        icon = KettuIcon.Back,
-                        contentDescription = KettuStrings.t("Back"),
-                        onClick = onBack,
-                        badgeCutoutColor = surfaceColor,
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            val tabletSidebarToggle = LocalTabletSidebarToggle.current
+            val tabletSidebarOpen = LocalTabletSidebarOpen.current
+            val tabletSidebarDocked = LocalTabletSidebarDocked.current
+            val tabletDetailHasBack = LocalTabletDetailHasBack.current
+            if (tabletSidebarToggle != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    TabletSidebarToggleButton(
+                        isOpen = tabletSidebarOpen,
+                        onClick = tabletSidebarToggle,
+                    )
+                    if (!tabletSidebarDocked || tabletDetailHasBack) {
+                        KettuTopBarIconButton(
+                            icon = KettuIcon.Back,
+                            contentDescription = KettuStrings.t("Back"),
+                            onClick = onBack,
+                            badgeCutoutColor = surfaceColor,
+                        )
+                    }
+                }
+            } else {
+                KettuTopBarIconButton(
+                    icon = KettuIcon.Back,
+                    contentDescription = KettuStrings.t("Back"),
+                    onClick = onBack,
+                    badgeCutoutColor = surfaceColor,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Text(
+                    text = title,
+                    style = KettuType.navTitle,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
                     Text(
-                        text = title,
-                        style = KettuType.navTitle,
-                        color = colors.ink,
+                        text = subtitle,
+                        style = KettuType.tag,
+                        color = colors.ink3,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = KettuType.tag,
-                            color = colors.ink3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (trailing != null) {
-                    Box(
-                        modifier = Modifier.widthIn(min = 48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        trailing()
-                    }
-                } else {
-                    Spacer(Modifier.size(48.dp))
                 }
             }
-            if (veilAlpha > 0.001f) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = colors.lineSubtle.copy(alpha = colors.lineSubtle.alpha * veilAlpha),
-                )
+            if (trailing != null) {
+                Box(
+                    modifier = Modifier.widthIn(min = 40.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    trailing()
+                }
             }
         }
+    }
+
+    if (overlaid) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            barContent()
+        }
+    } else {
+        KettuBlurredTopBarContainer(
+            modifier = modifier.fillMaxWidth(),
+            surfaceColor = surfaceColor,
+            backgroundAlpha = if (scrolled) 0.96f else 0.86f,
+            content = barContent,
+        )
     }
 }
 
 /**
- * Shared scroll-glass settings scaffold: pairs a live Haze-sourced [LazyColumn] on `colors.desk`
- * with an overlaid [SettingsTopBar] whose glass veil and `0.5.dp` hairline cross-fade in on scroll.
+ * Shared scroll-glass settings scaffold: pairs a live Haze/COUI-sourced [LazyColumn] on
+ * `colors.app` with an overlaid COUI [TopAppBarSurface] progressive-blur [SettingsTopBar].
  */
 @Composable
 internal fun SettingsLazyPage(
@@ -567,7 +551,7 @@ internal fun SettingsLazyPage(
     val statusTop = rememberTopSafeInsetDp()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val veilAlpha by animateFloatAsState(
-        targetValue = if (scrolled) 1f else 0f,
+        targetValue = if (scrolled) 1f else 0.68f,
         animationSpec = tween(durationMillis = 160),
         label = "settingsCouiTopBarVeil",
     )
@@ -596,7 +580,10 @@ internal fun SettingsLazyPage(
                 content = content,
             )
 
-            CompositionLocalProvider(LocalCouiContentBackdrop provides couiBackdrop) {
+            CompositionLocalProvider(
+                LocalCouiContentBackdrop provides couiBackdrop,
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
                 TopAppBarSurface(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -611,7 +598,7 @@ internal fun SettingsLazyPage(
                         subtitle = subtitle,
                         onBack = onBack,
                         trailing = trailing,
-                        scrolled = false,
+                        scrolled = scrolled,
                         overlaid = true,
                         surfaceColor = colors.app,
                     )
@@ -806,7 +793,7 @@ private fun SettingsRowDualSlotLayout(
     }
 }
 
-/** Standard settings row (leading icon/badge + title/subtitle + trailing value/widget + chevron/external). */
+/** COUI-Kit [CouiItem]-backed settings row (leading icon, title/subtitle, trailing value/widget/chevron). */
 @Composable
 internal fun SettingsItemRow(
     title: String,
@@ -824,51 +811,36 @@ internal fun SettingsItemRow(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    val hasRightSlot = trailing != null || !value.isNullOrBlank()
-    Row(
+    val hasTrailing = trailing != null || !value.isNullOrBlank() || showExternal || showChevron
+    CouiItem(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.45f)
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (leading != null) {
-            Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                leading()
+            .alpha(if (enabled) 1f else 0.45f),
+        icon = when {
+            leading != null -> leading
+            icon != null -> {
+                { KettuIconView(icon = icon, size = 20.dp, tint = iconTint) }
             }
-        } else if (icon != null) {
-            Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                KettuIconView(icon = icon, size = 20.dp, tint = iconTint)
-            }
-        }
-        val titleSlot: @Composable (Modifier) -> Unit = { slotModifier ->
-            Column(modifier = slotModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            else -> null
+        },
+        iconSize = 24.dp,
+        summary = subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+            {
                 Text(
-                    text = title,
-                    style = KettuType.rowTitle,
-                    color = titleColor,
-                    maxLines = 1,
+                    text = sub,
+                    style = KettuType.facts,
+                    color = colors.ink3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = KettuType.facts,
-                        color = colors.ink3,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-        }
-        if (hasRightSlot) {
-            SettingsRowDualSlotLayout(
-                gap = 12.dp,
-                modifier = Modifier.weight(1f),
-                left = { titleSlot(Modifier) },
-                right = {
+        },
+        trailing = {
+            if (hasTrailing) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (trailing != null) {
                         trailing()
                     } else if (!value.isNullOrBlank()) {
@@ -880,20 +852,30 @@ internal fun SettingsItemRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                },
-            )
-        } else {
-            titleSlot(Modifier.weight(1f))
-        }
-        if (showExternal) {
-            KettuIconView(icon = KettuIcon.External, size = 15.dp, tint = colors.faint)
-        } else if (showChevron) {
-            KettuIconView(icon = KettuIcon.ChevronRight, size = 16.dp, tint = colors.faint)
-        }
+                    if (showExternal) {
+                        KettuIconView(icon = KettuIcon.External, size = 15.dp, tint = colors.faint)
+                    } else if (showChevron) {
+                        KettuIconView(icon = KettuIcon.ChevronRight, size = 16.dp, tint = colors.faint)
+                    }
+                }
+            }
+        },
+        onClick = onClick,
+        enabled = enabled,
+        dark = colors.isDark,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            style = KettuType.rowTitle,
+            color = titleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** 带 Kettu 蓝色方形开关的设置行（支持点击整行切换）。 */
+/** COUI-Kit [CouiItem]-backed toggle row with [KettuSwitch] (entire row toggles switch). */
 @Composable
 internal fun SettingsToggleRow(
     title: String,
@@ -905,40 +887,41 @@ internal fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val colors = Palette.colors
-    Row(
+    CouiItem(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (icon != null) {
-            Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                KettuIconView(icon = icon, size = 20.dp, tint = iconTint)
-            }
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = KettuType.rowTitle,
-                color = colors.ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
+            .alpha(if (enabled) 1f else 0.45f),
+        icon = icon?.let { ic ->
+            { KettuIconView(icon = ic, size = 20.dp, tint = iconTint) }
+        },
+        iconSize = 24.dp,
+        summary = subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+            {
                 Text(
-                    text = subtitle,
+                    text = sub,
                     style = KettuType.facts,
                     color = colors.ink3,
                 )
             }
-        }
-        KettuSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
+        },
+        trailing = {
+            KettuSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+            )
+        },
+        onClick = { onCheckedChange(!checked) },
+        enabled = enabled,
+        dark = colors.isDark,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            style = KettuType.rowTitle,
+            color = colors.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -2336,32 +2319,13 @@ private fun AccountSettingsSubScreen(
         onBack = onBack,
         trailing = if (signedIn != null) {
             {
-                if (loadingClients) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .kettuGlass(
-                                    shape = CircleShape,
-                                    style = KettuGlassStyle.Surface,
-                                    shadowElevation = 4.dp,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            DotMatrix(size = 14.dp, color = colors.fox, animated = true)
-                        }
-                    }
-                } else {
-                    KettuGlassIconButton(
-                        icon = KettuIcon.Refresh,
-                        contentDescription = KettuStrings.t("Refresh"),
-                        onClick = { reloadClients() },
-                        badgeCutoutColor = colors.desk,
-                    )
-                }
+                KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    onClick = { reloadClients() },
+                    loading = loadingClients,
+                    badgeCutoutColor = colors.app,
+                )
             }
         } else {
             null

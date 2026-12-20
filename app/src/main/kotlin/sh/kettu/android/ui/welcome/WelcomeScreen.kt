@@ -604,20 +604,18 @@ fun WelcomeScreen(
 
         // Top-left back button on steps after Welcome (hidden while full-screen scanner is open)
         if (backStack.size > 1 && !scannerVisible && !(step == WelcomeStep.PairOrDone && ui.hosts.isNotEmpty())) {
-            Box(
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Back,
+                contentDescription = KettuStrings.t("Back"),
+                onClick = ::pop,
+                touchSize = 40.dp,
+                iconSize = 18.dp,
+                tint = colors.ink,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .topSafeInsetPadding()
-                    .padding(start = 16.dp, top = 8.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.card.copy(alpha = 0.86f))
-                    .border(0.5.dp, colors.line, CircleShape)
-                    .clickable(onClick = ::pop),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-            }
+                    .padding(start = 16.dp, top = 8.dp),
+            )
         }
 
         // Top-right language selector pill on the landing step

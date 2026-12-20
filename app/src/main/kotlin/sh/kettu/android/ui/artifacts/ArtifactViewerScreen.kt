@@ -1,5 +1,9 @@
 package sh.kettu.android.ui.artifacts
 import sh.kettu.android.ui.common.topSafeInsetPadding
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -1037,31 +1041,28 @@ private fun ArtifactViewerTopBar(
     val publishedAccess = publishedRecord?.access
     val copyPathValue = summary?.copyablePath()
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+    sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .topSafeInsetPadding()
                 .height(54.dp)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Back,
+                contentDescription = KettuStrings.t("Back"),
+                onClick = onBack,
+                touchSize = 40.dp,
+                iconSize = 18.dp,
+                tint = colors.ink,
+            )
 
             Column(
                 modifier = Modifier
@@ -1069,7 +1070,7 @@ private fun ArtifactViewerTopBar(
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onOpenVersions)
                     .padding(horizontal = 6.dp, vertical = 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.Start,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1148,248 +1149,163 @@ private fun ArtifactViewerTopBar(
                 }
             }
 
+            val moreAnchor = rememberCouiMenuAnchor()
             Box {
                 ViewerBarButton(
                     icon = KettuIcon.More,
                     active = moreMenuExpanded,
                     contentDescription = KettuStrings.t("More"),
+                    modifier = Modifier.couiMenuAnchor(moreAnchor),
                     onClick = { onMoreMenuExpandedChange(true) },
                 )
-                DropdownMenu(
-                    expanded = moreMenuExpanded,
-                    onDismissRequest = { onMoreMenuExpandedChange(false) },
-                    containerColor = colors.card,
-                ) {
+                val moreItems = buildList {
                     if (payload is ViewerPayload.Page) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Computer, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Desktop view"), color = colors.ink)
-                                    if (desktopView) {
-                                        KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control)
-                                    }
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onToggleDesktopView()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "desktop_view",
+                                label = KettuStrings.t("Desktop view"),
+                                icon = KettuIcon.Computer,
+                                checked = desktopView,
+                                onClick = onToggleDesktopView,
+                            ),
                         )
                     }
                     if (payload is ViewerPayload.Document) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Code, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Show source"), color = colors.ink)
-                                    if (showDocumentSource) {
-                                        KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control)
-                                    }
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onToggleDocumentSource()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "show_source",
+                                label = KettuStrings.t("Show source"),
+                                icon = KettuIcon.Code,
+                                checked = showDocumentSource,
+                                onClick = onToggleDocumentSource,
+                            ),
                         )
                     }
                     if (publishedRecord != null) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.External, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Open in browser"), color = colors.ink)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onOpenPublishedInBrowser(publishedRecord)
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "open_browser",
+                                label = KettuStrings.t("Open in browser"),
+                                icon = KettuIcon.External,
+                                onClick = { onOpenPublishedInBrowser(publishedRecord) },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Link, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Copy link"), color = colors.ink)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onCopyPublishedLink(publishedRecord.url)
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "copy_published_link",
+                                label = KettuStrings.t("Copy link"),
+                                icon = KettuIcon.Link,
+                                onClick = { onCopyPublishedLink(publishedRecord.url) },
+                            ),
                         )
                     }
                     if (!isDeleted && supportsSharing) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Share, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Share…"), color = colors.ink)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onOpenShare()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "share",
+                                label = KettuStrings.t("Share…"),
+                                icon = KettuIcon.Share,
+                                onClick = onOpenShare,
+                            ),
                         )
                     }
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuIconView(icon = KettuIcon.History, size = 16.dp, tint = colors.ink2)
-                                Text(KettuStrings.t("Version history"), color = colors.ink)
-                            }
-                        },
-                        onClick = {
-                            onMoreMenuExpandedChange(false)
-                            onOpenVersions()
-                        },
+                    add(
+                        KettuCouiMenuItem(
+                            id = "version_history",
+                            label = KettuStrings.t("Version history"),
+                            icon = KettuIcon.History,
+                            onClick = onOpenVersions,
+                        ),
                     )
                     if (!isDeleted && exportKind != null) {
                         exportFormatsForKind(exportKind).forEach { fmt ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        KettuIconView(
-                                            icon = if (fmt == ArtifactExportFormat.PDF) KettuIcon.Pdf else KettuIcon.Download,
-                                            size = 16.dp,
-                                            tint = colors.ink2,
-                                        )
-                                        Text(exportActionLabel(fmt), color = colors.ink)
-                                    }
-                                },
-                                onClick = {
-                                    onMoreMenuExpandedChange(false)
-                                    onExportFormat(fmt)
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "export_${fmt.name}",
+                                    label = exportActionLabel(fmt),
+                                    icon = if (fmt == ArtifactExportFormat.PDF) KettuIcon.Pdf else KettuIcon.Download,
+                                    onClick = { onExportFormat(fmt) },
+                                ),
                             )
                         }
                     }
-                    HorizontalDivider(color = colors.line, thickness = 0.5.dp)
+                    var needSectionDivider = true
                     if (!isDeleted) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Rename, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Rename…"), color = colors.ink)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onRequestRename()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "rename",
+                                label = KettuStrings.t("Rename…"),
+                                icon = KettuIcon.Rename,
+                                dividerBefore = needSectionDivider,
+                                onClick = onRequestRename,
+                            ),
                         )
+                        needSectionDivider = false
                     }
                     val sid = summary?.sessionId.orEmpty()
                     if (sid.isNotBlank() && summary?.isImported != true) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Chat, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Open its session"), color = colors.ink)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onOpenSession(sid)
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "open_session",
+                                label = KettuStrings.t("Open its session"),
+                                icon = KettuIcon.Chat,
+                                dividerBefore = needSectionDivider,
+                                onClick = { onOpenSession(sid) },
+                            ),
                         )
+                        needSectionDivider = false
                     }
                     if (copyPathValue != null) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Copy, size = 16.dp, tint = colors.ink2)
-                                    Text(KettuStrings.t("Copy path"), color = colors.ink)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onCopyPath(copyPathValue)
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "copy_path",
+                                label = KettuStrings.t("Copy path"),
+                                icon = KettuIcon.Copy,
+                                dividerBefore = needSectionDivider,
+                                onClick = { onCopyPath(copyPathValue) },
+                            ),
                         )
+                        needSectionDivider = false
                     }
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink2)
-                                Text(KettuStrings.t("Reload"), color = colors.ink)
-                            }
-                        },
-                        onClick = {
-                            onMoreMenuExpandedChange(false)
-                            onReload()
-                        },
+                    add(
+                        KettuCouiMenuItem(
+                            id = "reload",
+                            label = KettuStrings.t("Reload"),
+                            icon = KettuIcon.Refresh,
+                            dividerBefore = needSectionDivider,
+                            onClick = onReload,
+                        ),
                     )
-                    HorizontalDivider(color = colors.line, thickness = 0.5.dp)
                     if (isDeleted) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Undo, size = 16.dp, tint = colors.control)
-                                    Text(KettuStrings.t("Restore"), color = colors.control)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onUndelete()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "restore",
+                                label = KettuStrings.t("Restore"),
+                                icon = KettuIcon.Undo,
+                                iconTint = colors.control,
+                                dividerBefore = true,
+                                onClick = onUndelete,
+                            ),
                         )
                     } else {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.dangerStrong)
-                                    Text(KettuStrings.t("Move to Recently deleted"), color = colors.dangerStrong)
-                                }
-                            },
-                            onClick = {
-                                onMoreMenuExpandedChange(false)
-                                onDelete()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "delete",
+                                label = KettuStrings.t("Move to Recently deleted"),
+                                icon = KettuIcon.Trash,
+                                iconTint = colors.dangerStrong,
+                                dividerBefore = true,
+                                onClick = onDelete,
+                            ),
                         )
                     }
                 }
+                KettuCouiMoreMenu(
+                    expanded = moreMenuExpanded,
+                    onDismissRequest = { onMoreMenuExpandedChange(false) },
+                    items = moreItems,
+                    anchor = moreAnchor,
+                )
             }
         }
 
@@ -1456,7 +1372,6 @@ private fun ArtifactViewerTopBar(
                 )
             }
         }
-        HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
     }
 }
 
@@ -4815,25 +4730,20 @@ private fun ViewerBarButton(
     icon: KettuIcon,
     active: Boolean,
     contentDescription: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(if (active) colors.primaryBg else colors.card)
-            .border(0.5.dp, if (active) colors.control else colors.line, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(
-            icon = icon,
-            size = 17.dp,
-            tint = if (active) colors.primaryInk else colors.ink,
-            contentDescription = contentDescription,
-        )
-    }
+    sh.kettu.android.ui.common.KettuTopBarIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier,
+        visualSize = 36.dp,
+        touchSize = 40.dp,
+        iconSize = 17.dp,
+        tint = if (active) colors.primaryInk else colors.ink,
+    )
 }
 
 private fun formatBytesShort(bytes: Double): String {

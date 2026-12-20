@@ -45,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -1342,15 +1343,15 @@ private fun TaskTopBar(
         summary?.branch?.takeIf { it.isNotBlank() }?.let { add(it) }
     }.joinToString(" · ")
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+    sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .topSafeInsetPadding()
                 .height(54.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1394,114 +1395,74 @@ private fun TaskTopBar(
             }
 
             Box {
-                KettuGlassIconButton(
+                val moreAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
                     icon = KettuIcon.More,
                     contentDescription = KettuStrings.t("More"),
                     onClick = { onMenuToggle(true) },
-                    hazeState = null,
+                    modifier = Modifier.couiMenuAnchor(moreAnchor),
                 )
 
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { onMenuToggle(false) },
-                    modifier = Modifier.background(colors.card),
-                ) {
+                val menuItems = buildList {
                     if (summary != null) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (summary.pinnedAt == null) KettuStrings.t("Pin") else KettuStrings.t("Unpin"),
-                                    style = KettuType.body,
-                                    color = colors.ink,
-                                )
-                            },
-                            leadingIcon = {
-                                KettuIconView(
-                                    icon = if (summary.pinnedAt == null) KettuIcon.Pin else KettuIcon.Unpin,
-                                    size = 18.dp,
-                                    tint = colors.ink,
-                                )
-                            },
-                            onClick = {
-                                onMenuToggle(false)
-                                onTogglePin()
-                            },
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "pin",
+                                label = if (summary.pinnedAt == null) KettuStrings.t("Pin") else KettuStrings.t("Unpin"),
+                                icon = if (summary.pinnedAt == null) KettuIcon.Pin else KettuIcon.Unpin,
+                            ) { onTogglePin() },
                         )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (summary.unread) {
-                                        KettuStrings.t("Mark as read")
-                                    } else {
-                                        KettuStrings.t("Mark as unread")
-                                    },
-                                    style = KettuType.body,
-                                    color = colors.ink,
-                                )
-                            },
-                            leadingIcon = {
-                                KettuIconView(
-                                    icon = if (summary.unread) KettuIcon.Circle else KettuIcon.MailOpen,
-                                    size = 18.dp,
-                                    tint = colors.ink,
-                                )
-                            },
-                            onClick = {
-                                onMenuToggle(false)
-                                onToggleUnread()
-                            },
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "unread",
+                                label = if (summary.unread) KettuStrings.t("Mark as read") else KettuStrings.t("Mark as unread"),
+                                icon = if (summary.unread) KettuIcon.Circle else KettuIcon.MailOpen,
+                            ) { onToggleUnread() },
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Rename…"), style = KettuType.body, color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 18.dp, tint = colors.ink) },
-                            onClick = {
-                                onMenuToggle(false)
-                                onRename()
-                            },
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "rename",
+                                label = KettuStrings.t("Rename…"),
+                                icon = KettuIcon.Edit,
+                            ) { onRename() },
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (summary.archivedAt == null) KettuStrings.t("Archive") else KettuStrings.t("Unarchive"),
-                                    style = KettuType.body,
-                                    color = colors.ink,
-                                )
-                            },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 18.dp, tint = colors.ink) },
-                            onClick = {
-                                onMenuToggle(false)
-                                onToggleArchive()
-                            },
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "archive",
+                                label = if (summary.archivedAt == null) KettuStrings.t("Archive") else KettuStrings.t("Unarchive"),
+                                icon = KettuIcon.Archive,
+                                dividerBefore = true,
+                            ) { onToggleArchive() },
                         )
                         if (summary.status == TaskStatus.RUNNING) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(KettuStrings.t("Cancel task…"), style = KettuType.body, color = colors.dangerStrong)
-                                },
-                                leadingIcon = {
-                                    KettuIconView(icon = KettuIcon.StopCircle, size = 18.dp, tint = colors.dangerStrong)
-                                },
-                                onClick = {
-                                    onMenuToggle(false)
-                                    onCancelTask()
-                                },
+                            add(
+                                sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                    id = "cancel",
+                                    label = KettuStrings.t("Cancel task…"),
+                                    icon = KettuIcon.StopCircle,
+                                    iconTint = colors.dangerStrong,
+                                ) { onCancelTask() },
                             )
                         } else {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Delete…"), style = KettuType.body, color = colors.dangerStrong) },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 18.dp, tint = colors.dangerStrong) },
-                                onClick = {
-                                    onMenuToggle(false)
-                                    onDeleteTask()
-                                },
+                            add(
+                                sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                    id = "delete",
+                                    label = KettuStrings.t("Delete…"),
+                                    icon = KettuIcon.Trash,
+                                    iconTint = colors.dangerStrong,
+                                ) { onDeleteTask() },
                             )
                         }
                     }
                 }
+                sh.kettu.android.ui.common.KettuCouiMoreMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { onMenuToggle(false) },
+                    items = menuItems,
+                    anchor = moreAnchor,
+                )
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
     }
 }
 

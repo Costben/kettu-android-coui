@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.marketplace
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +28,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -309,113 +314,122 @@ fun McpServerDetailScreen(
             onBack = onBack,
             showDivider = false,
             trailing = {
+                val moreAnchor = rememberCouiMenuAnchor()
                 Box {
                     MarketIconButton(
                         icon = KettuIcon.More,
+                        modifier = Modifier.couiMenuAnchor(moreAnchor),
                         enabled = !busy,
                         onClick = { showOverflowMenu = true },
                     )
-                    DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { showOverflowMenu = false },
-                        containerColor = colors.card,
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Check for updates"), color = colors.ink) },
-                            onClick = {
-                                showOverflowMenu = false
-                                scope.launch {
-                                    busy = true
-                                    error = null
-                                    runCatching {
-                                        val srv = server
-                                        val listingId = CommunityIds.listingOf(serverId)
-                                        var foundUpdate: String? = null
-                                        when {
-                                            listingId != null -> {
-                                                val ci = host.client.communityInstalled(refresh = true)
-                                                host.marketplaceState.update { it.copy(communityInstalledState = ci) }
-                                                foundUpdate = ci.standings[listingId]?.updateFrom(srv?.version)
-                                            }
-                                            srv?.source == "registry" -> {
-                                                val catalog = host.client.marketCatalog(refresh = true)
-                                                val remote = catalog.sections.asSequence()
-                                                    .flatMap { it.items.asSequence() }
-                                                    .firstOrNull { it.id == srv.id }
-                                                val remoteVer = remote?.version?.takeIf { it.isNotBlank() }
-                                                if (remoteVer != null &&
-                                                    (srv.version.isNullOrBlank() || MarketVersion.compare(remoteVer, srv.version!!) > 0)
-                                                ) {
-                                                    foundUpdate = remoteVer
+                    val overflowItems = buildList {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "check_updates",
+                                label = KettuStrings.t("Check for updates"),
+                                icon = KettuIcon.Refresh,
+                                onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        error = null
+                                        runCatching {
+                                            val srv = server
+                                            val listingId = CommunityIds.listingOf(serverId)
+                                            var foundUpdate: String? = null
+                                            when {
+                                                listingId != null -> {
+                                                    val ci = host.client.communityInstalled(refresh = true)
+                                                    host.marketplaceState.update { it.copy(communityInstalledState = ci) }
+                                                    foundUpdate = ci.standings[listingId]?.updateFrom(srv?.version)
+                                                }
+                                                srv?.source == "registry" -> {
+                                                    val catalog = host.client.marketCatalog(refresh = true)
+                                                    val remote = catalog.sections.asSequence()
+                                                        .flatMap { it.items.asSequence() }
+                                                        .firstOrNull { it.id == srv.id }
+                                                    val remoteVer = remote?.version?.takeIf { it.isNotBlank() }
+                                                    if (remoteVer != null &&
+                                                        (srv.version.isNullOrBlank() || MarketVersion.compare(remoteVer, srv.version!!) > 0)
+                                                    ) {
+                                                        foundUpdate = remoteVer
+                                                    }
+                                                }
+                                                else -> {
+                                                    host.client.checkMcp(serverId)
                                                 }
                                             }
-                                            else -> {
-                                                host.client.checkMcp(serverId)
-                                            }
-                                        }
-                                        reloadDetail()
-                                        availableUpdateVersion = foundUpdate
-                                        app.showToast(
-                                            if (foundUpdate != null) KettuStrings.tf("Update v%@ available", foundUpdate)
-                                            else KettuStrings.t("Up to date"),
-                                        )
-                                    }.onFailure { error = it.message }
-                                    busy = false
-                                }
-                            },
+                                            reloadDetail()
+                                            availableUpdateVersion = foundUpdate
+                                            app.showToast(
+                                                if (foundUpdate != null) KettuStrings.tf("Update v%@ available", foundUpdate)
+                                                else KettuStrings.t("Up to date"),
+                                            )
+                                        }.onFailure { error = it.message }
+                                        busy = false
+                                    }
+                                },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Re-check"), color = colors.ink) },
-                            onClick = {
-                                showOverflowMenu = false
-                                scope.launch {
-                                    busy = true
-                                    runCatching {
-                                        host.client.checkMcp(serverId)
-                                        reloadDetail()
-                                        app.showToast(KettuStrings.t("Checked server"))
-                                    }.onFailure { error = it.message }
-                                    busy = false
-                                }
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "recheck",
+                                label = KettuStrings.t("Re-check"),
+                                icon = KettuIcon.Refresh,
+                                onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        runCatching {
+                                            host.client.checkMcp(serverId)
+                                            reloadDetail()
+                                            app.showToast(KettuStrings.t("Checked server"))
+                                        }.onFailure { error = it.message }
+                                        busy = false
+                                    }
+                                },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Activity"), color = colors.ink) },
-                            onClick = {
-                                showOverflowMenu = false
-                                showActivitySheet = true
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "activity",
+                                label = KettuStrings.t("Activity"),
+                                icon = KettuIcon.History,
+                                onClick = { showActivitySheet = true },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Logs"), color = colors.ink) },
-                            onClick = {
-                                showOverflowMenu = false
-                                showLogsSheet = true
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "logs",
+                                label = KettuStrings.t("Logs"),
+                                icon = KettuIcon.Terminal,
+                                onClick = { showLogsSheet = true },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Server settings"), color = colors.ink) },
-                            onClick = {
-                                showOverflowMenu = false
-                                showSettingsSheet = true
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "settings",
+                                label = KettuStrings.t("Server settings"),
+                                icon = KettuIcon.Settings,
+                                onClick = { showSettingsSheet = true },
+                            ),
                         )
                         if (server?.spec?.inputs.orEmpty().isNotEmpty() || keyNames[serverId].orEmpty().isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Keys & secrets"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showKeysSheet = true
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "keys",
+                                    label = KettuStrings.t("Keys & secrets"),
+                                    icon = KettuIcon.Key,
+                                    onClick = { showKeysSheet = true },
+                                ),
                             )
                         }
                         if (terminalRows.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Terminal apps & backups"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showTerminalAppsSheet = true
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "terminal_apps",
+                                    label = KettuStrings.t("Terminal apps & backups"),
+                                    icon = KettuIcon.Terminal,
+                                    onClick = { showTerminalAppsSheet = true },
+                                ),
                             )
                         }
                         val discoverRoute = when {
@@ -426,25 +440,34 @@ fun McpServerDetailScreen(
                             else -> null
                         }
                         if (discoverRoute != null) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("View in Discover"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onNavigate(discoverRoute)
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "view_discover",
+                                    label = KettuStrings.t("View in Discover"),
+                                    icon = KettuIcon.Marketplace,
+                                    onClick = { onNavigate(discoverRoute) },
+                                ),
                             )
                         }
                         if (server != null && !server.isFromPlugin) {
-                            HorizontalDivider(color = colors.lineSubtle)
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Uninstall"), color = colors.dangerStrong) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    confirmRemove = true
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "uninstall",
+                                    label = KettuStrings.t("Uninstall"),
+                                    icon = KettuIcon.Trash,
+                                    iconTint = colors.dangerStrong,
+                                    dividerBefore = true,
+                                    onClick = { confirmRemove = true },
+                                ),
                             )
                         }
                     }
+                    KettuCouiMoreMenu(
+                        expanded = showOverflowMenu,
+                        onDismissRequest = { showOverflowMenu = false },
+                        items = overflowItems,
+                        anchor = moreAnchor,
+                    )
                 }
             },
         )

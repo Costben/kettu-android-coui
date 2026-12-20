@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.marketplace
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +28,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -149,77 +154,79 @@ fun MarketSkillDetailScreen(
             onBack = onBack,
             showDivider = false,
             trailing = {
+                val moreAnchor = rememberCouiMenuAnchor()
                 Box {
                     MarketIconButton(
                         icon = KettuIcon.More,
+                        modifier = Modifier.couiMenuAnchor(moreAnchor),
                         enabled = !busy,
                         onClick = { showMenu = true },
                     )
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                        containerColor = colors.card,
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Check for updates"), color = colors.ink) },
-                            leadingIcon = { KettuIconView(KettuIcon.Refresh, size = 18.dp, tint = colors.ink2) },
-                            onClick = {
-                                showMenu = false
-                                scope.launch {
-                                    busy = true
-                                    error = null
-                                    runCatching {
-                                        val res = host.client.checkSkillUpdates(listOf(skillId))
-                                        var nextUpdate = res.updates[skillId]
-                                        val listingId = CommunityIds.listingOf(skillId)
-                                        if (listingId != null) {
-                                            val ci = runCatching {
-                                                host.client.communityInstalled(refresh = true)
-                                            }.getOrNull()
-                                            if (ci != null) {
-                                                host.marketplaceState.update { it.copy(communityInstalledState = ci) }
-                                                val remoteVer = ci.standings[listingId]?.updateFrom(skill?.version)
-                                                if (remoteVer != null && nextUpdate?.hasUpdate != true) {
-                                                    nextUpdate = SkillUpdateInfo(
-                                                        id = skillId,
-                                                        current = skill?.version,
-                                                        latest = remoteVer,
-                                                        hasUpdate = true,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        updateInfo = nextUpdate
-                                        val hasUpdate = nextUpdate?.hasUpdate == true
-                                        app.showToast(
-                                            when {
-                                                hasUpdate && !nextUpdate?.latest.isNullOrBlank() ->
-                                                    KettuStrings.tf("Update v%@ available", nextUpdate!!.latest!!)
-                                                hasUpdate -> KettuStrings.t("Update available")
-                                                else -> KettuStrings.t("Up to date")
-                                            },
-                                        )
-                                    }.onFailure { error = it.message }
-                                    busy = false
-                                }
-                            },
-                        )
-                        if (skill?.source == "local") {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Reload from folder"), color = colors.ink) },
-                                leadingIcon = { KettuIconView(KettuIcon.Refresh, size = 18.dp, tint = colors.ink2) },
+                    val menuItems = buildList {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "check_updates",
+                                label = KettuStrings.t("Check for updates"),
+                                icon = KettuIcon.Refresh,
                                 onClick = {
-                                    showMenu = false
                                     scope.launch {
                                         busy = true
+                                        error = null
                                         runCatching {
-                                            host.client.reloadSkill(skillId)
-                                            reload()
-                                            app.showToast(KettuStrings.t("Skill reloaded"))
+                                            val res = host.client.checkSkillUpdates(listOf(skillId))
+                                            var nextUpdate = res.updates[skillId]
+                                            val listingId = CommunityIds.listingOf(skillId)
+                                            if (listingId != null) {
+                                                val ci = runCatching {
+                                                    host.client.communityInstalled(refresh = true)
+                                                }.getOrNull()
+                                                if (ci != null) {
+                                                    host.marketplaceState.update { it.copy(communityInstalledState = ci) }
+                                                    val remoteVer = ci.standings[listingId]?.updateFrom(skill?.version)
+                                                    if (remoteVer != null && nextUpdate?.hasUpdate != true) {
+                                                        nextUpdate = SkillUpdateInfo(
+                                                            id = skillId,
+                                                            current = skill?.version,
+                                                            latest = remoteVer,
+                                                            hasUpdate = true,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            updateInfo = nextUpdate
+                                            val hasUpdate = nextUpdate?.hasUpdate == true
+                                            app.showToast(
+                                                when {
+                                                    hasUpdate && !nextUpdate?.latest.isNullOrBlank() ->
+                                                        KettuStrings.tf("Update v%@ available", nextUpdate!!.latest!!)
+                                                    hasUpdate -> KettuStrings.t("Update available")
+                                                    else -> KettuStrings.t("Up to date")
+                                                },
+                                            )
                                         }.onFailure { error = it.message }
                                         busy = false
                                     }
                                 },
+                            ),
+                        )
+                        if (skill?.source == "local") {
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "reload_folder",
+                                    label = KettuStrings.t("Reload from folder"),
+                                    icon = KettuIcon.Refresh,
+                                    onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            runCatching {
+                                                host.client.reloadSkill(skillId)
+                                                reload()
+                                                app.showToast(KettuStrings.t("Skill reloaded"))
+                                            }.onFailure { error = it.message }
+                                            busy = false
+                                        }
+                                    },
+                                ),
                             )
                         }
                         val discoverRoute = when {
@@ -230,24 +237,32 @@ fun MarketSkillDetailScreen(
                             else -> null
                         }
                         if (discoverRoute != null) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("View in Discover"), color = colors.ink) },
-                                leadingIcon = { KettuIconView(KettuIcon.Marketplace, size = 18.dp, tint = colors.ink2) },
-                                onClick = {
-                                    showMenu = false
-                                    onNavigate(discoverRoute)
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "view_discover",
+                                    label = KettuStrings.t("View in Discover"),
+                                    icon = KettuIcon.Marketplace,
+                                    onClick = { onNavigate(discoverRoute) },
+                                ),
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Uninstall"), color = colors.dangerStrong) },
-                            leadingIcon = { KettuIconView(KettuIcon.Trash, size = 18.dp, tint = colors.dangerStrong) },
-                            onClick = {
-                                showMenu = false
-                                confirmUninstall = true
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "uninstall",
+                                label = KettuStrings.t("Uninstall"),
+                                icon = KettuIcon.Trash,
+                                iconTint = colors.dangerStrong,
+                                dividerBefore = true,
+                                onClick = { confirmUninstall = true },
+                            ),
                         )
                     }
+                    KettuCouiMoreMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        items = menuItems,
+                        anchor = moreAnchor,
+                    )
                 }
             },
         )

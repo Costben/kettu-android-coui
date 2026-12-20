@@ -1846,16 +1846,14 @@ fun RoutineDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(KettuIcon.Back, size = 18.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Back,
+                    contentDescription = KettuStrings.t("Back"),
+                    onClick = onBack,
+                    touchSize = 40.dp,
+                    iconSize = 18.dp,
+                    tint = colors.ink,
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = routine?.name?.ifBlank { KettuStrings.t("Routine") }
@@ -2826,16 +2824,14 @@ fun NewRoutineScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(KettuIcon.Back, size = 18.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Back,
+                    contentDescription = KettuStrings.t("Back"),
+                    onClick = onBack,
+                    touchSize = 40.dp,
+                    iconSize = 18.dp,
+                    tint = colors.ink,
+                )
                 Text(
                     text = tr(isZh, "New routine", "新建定时任务"),
                     style = KettuType.navTitle,
@@ -3956,31 +3952,12 @@ private fun FilterChipPill(
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) colors.primaryBg else colors.subtle)
-            .border(
-                0.5.dp,
-                if (selected) colors.control.copy(alpha = 0.35f) else colors.line,
-                shape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        leading?.invoke()
-        Text(
-            text = label,
-            style = KettuType.pill.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = if (selected) colors.primaryInk else colors.ink2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    sh.kettu.android.ui.common.KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        leading = leading,
+    )
 }
 
 @Composable

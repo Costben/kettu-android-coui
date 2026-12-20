@@ -1,5 +1,12 @@
 package sh.kettu.android.ui.live
 
+import com.itos.coui.menu.CouiMenuAnchor
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.KettuTopBarIconButton
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -30,7 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -234,32 +241,31 @@ fun BrowserLiveScreen(
                                 )
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.card)
-                                .border(0.5.dp, colors.line, CircleShape)
-                                .clickable { runBrowserRpc { host.client.browserNewTab(sessionRef.sessionId) } },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = colors.ink)
-                        }
+                        KettuTopBarIconButton(
+                            icon = KettuIcon.Plus,
+                            contentDescription = KettuStrings.t("New tab"),
+                            onClick = { runBrowserRpc { host.client.browserNewTab(sessionRef.sessionId) } },
+                            visualSize = 36.dp,
+                            touchSize = 40.dp,
+                            iconSize = 17.dp,
+                            tint = colors.ink,
+                        )
                         if (activeTab != null) {
+                            val moreAnchor = rememberCouiMenuAnchor()
                             Box {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.card)
-                                        .border(0.5.dp, colors.line, CircleShape)
-                                        .clickable { moreMenuOpen = true },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    KettuIconView(icon = KettuIcon.More, size = 17.dp, tint = colors.ink)
-                                }
+                                KettuTopBarIconButton(
+                                    icon = KettuIcon.More,
+                                    contentDescription = KettuStrings.t("More"),
+                                    onClick = { moreMenuOpen = true },
+                                    modifier = Modifier.couiMenuAnchor(moreAnchor),
+                                    visualSize = 36.dp,
+                                    touchSize = 40.dp,
+                                    iconSize = 17.dp,
+                                    tint = colors.ink,
+                                )
                                 BrowserTabMenu(
                                     expanded = moreMenuOpen,
+                                    anchor = moreAnchor,
                                     tab = activeTab,
                                     agentName = agentName,
                                     currentPreset = pageSizePreset,
@@ -707,6 +713,7 @@ private fun BrowserNavIconButton(
 @Composable
 private fun BrowserTabMenu(
     expanded: Boolean,
+    anchor: CouiMenuAnchor,
     tab: SessionBrowserTab,
     agentName: String,
     currentPreset: BrowserPageSizePreset,
@@ -720,66 +727,88 @@ private fun BrowserTabMenu(
     onCloseTab: () -> Unit,
 ) {
     val colors = Palette.colors
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        modifier = Modifier.background(colors.card),
-    ) {
+    val items = buildList {
         BrowserPageSizePreset.entries.forEach { preset ->
             val label = when (preset) {
                 BrowserPageSizePreset.DESKTOP -> KettuStrings.t("Desktop")
                 BrowserPageSizePreset.TABLET -> KettuStrings.t("Tablet")
                 BrowserPageSizePreset.PHONE -> KettuStrings.t("Phone")
             }
-            DropdownMenuItem(
-                text = { Text("$label (${preset.dimensionsText})", style = KettuType.body, color = colors.ink) },
-                leadingIcon = {
-                    KettuIconView(
-                        icon = if (preset == currentPreset) KettuIcon.Check else KettuIcon.Computer,
-                        size = 16.dp,
-                        tint = if (preset == currentPreset) colors.control else colors.iconInk,
-                    )
-                },
-                onClick = { onDismiss(); onSelectPreset(preset) },
+            add(
+                KettuCouiMenuItem(
+                    id = "preset_${preset.name}",
+                    label = "$label (${preset.dimensionsText})",
+                    icon = if (preset == currentPreset) KettuIcon.Check else KettuIcon.Computer,
+                    iconTint = if (preset == currentPreset) colors.control else colors.iconInk,
+                    selected = preset == currentPreset,
+                    onClick = { onSelectPreset(preset) },
+                ),
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Reload"), style = KettuType.body, color = colors.ink) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.iconInk) },
-            onClick = { onDismiss(); onReload() },
+        add(
+            KettuCouiMenuItem(
+                id = "reload",
+                label = KettuStrings.t("Reload"),
+                icon = KettuIcon.Refresh,
+                dividerBefore = true,
+                onClick = onReload,
+            ),
         )
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Reference in conversation"), style = KettuType.body, color = colors.ink) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.At, size = 16.dp, tint = colors.control) },
-            onClick = { onDismiss(); onReference() },
+        add(
+            KettuCouiMenuItem(
+                id = "reference",
+                label = KettuStrings.t("Reference in conversation"),
+                icon = KettuIcon.At,
+                iconTint = colors.control,
+                onClick = onReference,
+            ),
         )
         if (tab.webUrl != null) {
-            DropdownMenuItem(
-                text = { Text(KettuStrings.t("Open in browser"), style = KettuType.body, color = colors.ink) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.External, size = 16.dp, tint = colors.iconInk) },
-                onClick = { onDismiss(); onOpenExternal() },
+            add(
+                KettuCouiMenuItem(
+                    id = "open_external",
+                    label = KettuStrings.t("Open in browser"),
+                    icon = KettuIcon.External,
+                    onClick = onOpenExternal,
+                ),
             )
-            DropdownMenuItem(
-                text = { Text(KettuStrings.t("Copy link"), style = KettuType.body, color = colors.ink) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Copy, size = 16.dp, tint = colors.iconInk) },
-                onClick = { onDismiss(); onCopyLink() },
+            add(
+                KettuCouiMenuItem(
+                    id = "copy_link",
+                    label = KettuStrings.t("Copy link"),
+                    icon = KettuIcon.Copy,
+                    onClick = onCopyLink,
+                ),
             )
         }
         if (tab.allowed && tab.by == SessionBrowserTab.Opener.USER) {
-            DropdownMenuItem(
-                text = { Text(KettuStrings.tf("Stop %@ using it", agentName), style = KettuType.body, color = colors.warning) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Stop, size = 16.dp, tint = colors.warning) },
-                onClick = { onDismiss(); onRevoke() },
+            add(
+                KettuCouiMenuItem(
+                    id = "revoke",
+                    label = KettuStrings.tf("Stop %@ using it", agentName),
+                    icon = KettuIcon.Stop,
+                    iconTint = colors.warning,
+                    onClick = onRevoke,
+                ),
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Close tab"), style = KettuType.body, color = colors.dangerStrong) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.Close, size = 16.dp, tint = colors.dangerStrong) },
-            onClick = { onDismiss(); onCloseTab() },
+        add(
+            KettuCouiMenuItem(
+                id = "close_tab",
+                label = KettuStrings.t("Close tab"),
+                icon = KettuIcon.Close,
+                iconTint = colors.dangerStrong,
+                dividerBefore = true,
+                onClick = onCloseTab,
+            ),
         )
     }
+    KettuCouiMoreMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        items = items,
+        anchor = anchor,
+    )
 }
 
 @Composable

@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.bots
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.annotation.DrawableRes
@@ -593,61 +598,68 @@ fun BotDispatchCard(
                     )
                 }
                 if (hasMenuActions) {
+                    val moreAnchor = rememberCouiMenuAnchor()
                     Box {
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(CircleShape)
+                                .couiMenuAnchor(moreAnchor)
                                 .clickable { menuOpen = true },
                             contentAlignment = Alignment.Center,
                         ) {
                             KettuIconView(icon = KettuIcon.More, size = 14.dp, tint = colors.ink3)
                         }
-                        DropdownMenu(
-                            expanded = menuOpen,
-                            onDismissRequest = { menuOpen = false },
-                        ) {
+                        val menuItems = buildList {
                             if (entry.sessionId != null && onOpenSession != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Open session"), style = KettuType.body, color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.External, size = 16.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onOpenSession()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "open_session",
+                                        label = KettuStrings.t("Open session"),
+                                        icon = KettuIcon.External,
+                                        onClick = onOpenSession,
+                                    ),
                                 )
                             }
                             if (entry.sessionId != null && onDetachSession != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Detach to session"), style = KettuType.body, color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Unlink, size = 16.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onDetachSession()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "detach_session",
+                                        label = KettuStrings.t("Detach to session"),
+                                        icon = KettuIcon.Unlink,
+                                        onClick = onDetachSession,
+                                    ),
                                 )
                             }
                             if ((entry.status == BotRequestStatus.WaitingHost || entry.status == BotRequestStatus.Failed) && onRetry != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Retry"), style = KettuType.body, color = colors.control) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Refresh, size = 16.dp, tint = colors.control) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onRetry()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "retry",
+                                        label = KettuStrings.t("Retry"),
+                                        icon = KettuIcon.Refresh,
+                                        iconTint = colors.control,
+                                        onClick = onRetry,
+                                    ),
                                 )
                             }
                             if (entry.status.isWorking && onCancel != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Cancel"), style = KettuType.body, color = colors.dangerStrong) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Close, size = 16.dp, tint = colors.dangerStrong) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onCancel()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "cancel",
+                                        label = KettuStrings.t("Cancel"),
+                                        icon = KettuIcon.Close,
+                                        iconTint = colors.dangerStrong,
+                                        onClick = onCancel,
+                                    ),
                                 )
                             }
                         }
+                        KettuCouiMoreMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            items = menuItems,
+                            anchor = moreAnchor,
+                        )
                     }
                 }
             }

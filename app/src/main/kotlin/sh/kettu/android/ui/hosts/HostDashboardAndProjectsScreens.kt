@@ -5,7 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -245,65 +246,71 @@ fun HostDashboardScreen(
             onBack = onBack,
             trailing = {
                 Box {
+                    val moreAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
                     HostTopBarIconButton(
                         icon = KettuIcon.More,
                         onClick = { showOverflowMenu = true },
                         contentDescription = KettuStrings.t("More"),
+                        modifier = Modifier.couiMenuAnchor(moreAnchor),
                     )
-                    DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { showOverflowMenu = false },
-                        containerColor = colors.card,
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("New session here"), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.NewSession, size = 18.dp, tint = colors.ink2) },
-                            enabled = online,
-                            onClick = {
-                                showOverflowMenu = false
-                                onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id)))
-                            },
+                    val menuItems = buildList {
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "new_session",
+                                label = KettuStrings.t("New session here"),
+                                icon = KettuIcon.NewSession,
+                                enabled = online,
+                            ) { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id))) },
                         )
                         if (remoteDesktopStatus?.isReady == true) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Remote desktop"), color = colors.ink) },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Computer, size = 18.dp, tint = colors.control) },
-                                enabled = online,
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onNavigate(AppRoute.RemoteDesktop(host.id))
-                                },
+                            add(
+                                sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                    id = "remote_desktop",
+                                    label = KettuStrings.t("Remote desktop"),
+                                    icon = KettuIcon.Computer,
+                                    iconTint = colors.control,
+                                    enabled = online,
+                                ) { onNavigate(AppRoute.RemoteDesktop(host.id)) },
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Rename…"), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 18.dp, tint = colors.ink2) },
-                            enabled = online,
-                            onClick = {
-                                showOverflowMenu = false
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "rename",
+                                label = KettuStrings.t("Rename…"),
+                                icon = KettuIcon.Edit,
+                                enabled = online,
+                            ) {
                                 renameDraft = hostUi.name
                                 showRenameDialog = true
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Reconnect"), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Refresh, size = 18.dp, tint = colors.ink2) },
-                            enabled = host.remote != null,
-                            onClick = {
-                                showOverflowMenu = false
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "reconnect",
+                                label = KettuStrings.t("Reconnect"),
+                                icon = KettuIcon.Refresh,
+                                enabled = host.remote != null,
+                            ) {
                                 host.remote?.retry()
                                 app.showToast(KettuStrings.t("Reconnecting…"))
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Remove from this device…"), color = colors.dangerStrong) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Unlink, size = 18.dp, tint = colors.dangerStrong) },
-                            onClick = {
-                                showOverflowMenu = false
-                                confirmForget = true
-                            },
+                        add(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "remove",
+                                label = KettuStrings.t("Remove from this device…"),
+                                icon = KettuIcon.Unlink,
+                                iconTint = colors.dangerStrong,
+                                dividerBefore = true,
+                            ) { confirmForget = true },
                         )
                     }
+                    sh.kettu.android.ui.common.KettuCouiMoreMenu(
+                        expanded = showOverflowMenu,
+                        onDismissRequest = { showOverflowMenu = false },
+                        items = menuItems,
+                        anchor = moreAnchor,
+                    )
                 }
             },
         )

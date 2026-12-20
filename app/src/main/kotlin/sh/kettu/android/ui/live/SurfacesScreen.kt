@@ -1,5 +1,11 @@
 package sh.kettu.android.ui.live
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.KettuTopBarIconButton
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
@@ -43,7 +49,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -119,6 +125,7 @@ import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AllowLandscapeEffect
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -728,17 +735,15 @@ fun SurfacesPanelScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         // `+` Add surface menu: New terminal + Devices on <Host>
                         Box {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.card)
-                                    .border(0.5.dp, colors.line, CircleShape)
-                                    .clickable { addMenuOpen = true },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = colors.ink)
-                            }
+                            KettuTopBarIconButton(
+                                icon = KettuIcon.Plus,
+                                contentDescription = KettuStrings.t("New terminal"),
+                                onClick = { addMenuOpen = true },
+                                visualSize = 36.dp,
+                                touchSize = 40.dp,
+                                iconSize = 17.dp,
+                                tint = colors.ink,
+                            )
                             DropdownMenu(
                                 expanded = addMenuOpen,
                                 onDismissRequest = { addMenuOpen = false },
@@ -821,150 +826,155 @@ fun SurfacesPanelScreen(
 
                         // `•••` contextual menu for the active surface
                         if (activeTerminal != null || activeDevice != null) {
+                            val moreAnchor = rememberCouiMenuAnchor()
                             Box {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.card)
-                                        .border(0.5.dp, colors.line, CircleShape)
-                                        .clickable { moreMenuOpen = true },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    KettuIconView(icon = KettuIcon.More, size = 17.dp, tint = colors.ink)
-                                }
-                                DropdownMenu(
-                                    expanded = moreMenuOpen,
-                                    onDismissRequest = { moreMenuOpen = false },
-                                    modifier = Modifier.background(colors.card),
-                                ) {
+                                KettuTopBarIconButton(
+                                    icon = KettuIcon.More,
+                                    contentDescription = KettuStrings.t("More"),
+                                    onClick = { moreMenuOpen = true },
+                                    modifier = Modifier.couiMenuAnchor(moreAnchor),
+                                    visualSize = 36.dp,
+                                    touchSize = 40.dp,
+                                    iconSize = 17.dp,
+                                    tint = colors.ink,
+                                )
+                                val moreItems = buildList {
                                     if (activeTerminal != null) {
                                         val term = activeTerminal
-                                        DropdownMenuItem(
-                                            text = { Text(KettuStrings.t("Rename"), style = KettuType.body, color = colors.ink) },
-                                            leadingIcon = { KettuIconView(icon = KettuIcon.Rename, size = 16.dp, tint = colors.iconInk) },
-                                            onClick = {
-                                                moreMenuOpen = false
-                                                renamingTerminal = term
-                                                renameDraft = term.givenName.orEmpty()
-                                            },
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "term_rename",
+                                                label = KettuStrings.t("Rename"),
+                                                icon = KettuIcon.Rename,
+                                                onClick = {
+                                                    renamingTerminal = term
+                                                    renameDraft = term.givenName.orEmpty()
+                                                },
+                                            ),
                                         )
                                         if (term.agentAllowed == true) {
-                                            DropdownMenuItem(
-                                                text = { Text(KettuStrings.tf("Stop %@ using it", agentName), style = KettuType.body, color = colors.warning) },
-                                                leadingIcon = { KettuIconView(icon = KettuIcon.Stop, size = 16.dp, tint = colors.warning) },
-                                                onClick = {
-                                                    moreMenuOpen = false
-                                                    scope.launch {
-                                                        runCatching { host.client.revokeTerminalAccess(sessionRef.sessionId, term.id) }
-                                                    }
-                                                },
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "term_revoke",
+                                                    label = KettuStrings.tf("Stop %@ using it", agentName),
+                                                    icon = KettuIcon.Stop,
+                                                    iconTint = colors.warning,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching { host.client.revokeTerminalAccess(sessionRef.sessionId, term.id) }
+                                                        }
+                                                    },
+                                                ),
                                             )
                                         }
-                                        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-                                        DropdownMenuItem(
-                                            text = { Text(KettuStrings.t("Close terminal"), style = KettuType.body, color = colors.dangerStrong) },
-                                            leadingIcon = { KettuIconView(icon = KettuIcon.Close, size = 16.dp, tint = colors.dangerStrong) },
-                                            onClick = {
-                                                moreMenuOpen = false
-                                                closeTerminal(term, selectFallback = true)
-                                            },
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "term_close",
+                                                label = KettuStrings.t("Close terminal"),
+                                                icon = KettuIcon.Close,
+                                                iconTint = colors.dangerStrong,
+                                                dividerBefore = true,
+                                                onClick = { closeTerminal(term, selectFallback = true) },
+                                            ),
                                         )
                                     } else if (activeDevice != null) {
                                         val dev = activeDevice
-                                        DropdownMenuItem(
-                                            text = { Text(KettuStrings.t("Screenshot"), style = KettuType.body, color = colors.ink) },
-                                            leadingIcon = { KettuIconView(icon = KettuIcon.Screenshot, size = 16.dp, tint = colors.iconInk) },
-                                            onClick = {
-                                                moreMenuOpen = false
-                                                scope.launch {
-                                                    runCatching {
-                                                        val png = host.devices.screenshot(dev.id, sessionRef.sessionId)
-                                                        saveDeviceScreenshot(context, dev.name, png)
-                                                        app.showToast(KettuStrings.t("Screenshot saved"))
-                                                    }.onFailure { err ->
-                                                        app.showToast(err.message ?: KettuStrings.t("Screenshot failed"))
-                                                    }
-                                                }
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(KettuStrings.t("Type on the device"), style = KettuType.body, color = colors.ink) },
-                                            leadingIcon = { KettuIconView(icon = KettuIcon.Keyboard, size = 16.dp, tint = colors.iconInk) },
-                                            onClick = {
-                                                moreMenuOpen = false
-                                                showDeviceTypeBar = !showDeviceTypeBar
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(KettuStrings.t("Hardware keys"), style = KettuType.body, color = colors.ink) },
-                                            leadingIcon = { KettuIconView(icon = KettuIcon.Command, size = 16.dp, tint = colors.iconInk) },
-                                            onClick = {
-                                                moreMenuOpen = false
-                                                showHardwareKeysSheet = true
-                                            },
-                                        )
-                                        if (dev.isVirtual) {
-                                            val nextDark = deviceAppearance != "dark"
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = if (nextDark) KettuStrings.t("Dark appearance") else KettuStrings.t("Light appearance"),
-                                                        style = KettuType.body,
-                                                        color = colors.ink,
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    KettuIconView(
-                                                        icon = if (nextDark) KettuIcon.Moon else KettuIcon.Sun,
-                                                        size = 16.dp,
-                                                        tint = colors.iconInk,
-                                                    )
-                                                },
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "dev_screenshot",
+                                                label = KettuStrings.t("Screenshot"),
+                                                icon = KettuIcon.Screenshot,
                                                 onClick = {
-                                                    moreMenuOpen = false
                                                     scope.launch {
                                                         runCatching {
-                                                            host.devices.setAppearance(dev.id, sessionRef.sessionId, dark = nextDark)
-                                                            deviceAppearance = if (nextDark) "dark" else "light"
+                                                            val png = host.devices.screenshot(dev.id, sessionRef.sessionId)
+                                                            saveDeviceScreenshot(context, dev.name, png)
+                                                            app.showToast(KettuStrings.t("Screenshot saved"))
+                                                        }.onFailure { err ->
+                                                            app.showToast(err.message ?: KettuStrings.t("Screenshot failed"))
                                                         }
                                                     }
                                                 },
-                                            )
-                                        }
-                                        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-                                        DropdownMenuItem(
-                                            text = { Text(KettuStrings.t("Disconnect"), style = KettuType.body, color = colors.ink) },
-                                            leadingIcon = { KettuIconView(icon = KettuIcon.Unlink, size = 16.dp, tint = colors.iconInk) },
-                                            onClick = {
-                                                moreMenuOpen = false
-                                                scope.launch {
-                                                    runCatching {
-                                                        host.devices.close(dev.id, sessionRef.sessionId, shutdown = false)
-                                                        allDevices = host.devices.list()
-                                                        activeTab = terminals.firstOrNull()?.let { ActiveSurfaceTab.Terminal(it.id) }
-                                                    }
-                                                }
-                                            },
+                                            ),
+                                        )
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "dev_type",
+                                                label = KettuStrings.t("Type on the device"),
+                                                icon = KettuIcon.Keyboard,
+                                                onClick = { showDeviceTypeBar = !showDeviceTypeBar },
+                                            ),
+                                        )
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "dev_keys",
+                                                label = KettuStrings.t("Hardware keys"),
+                                                icon = KettuIcon.Command,
+                                                onClick = { showHardwareKeysSheet = true },
+                                            ),
                                         )
                                         if (dev.isVirtual) {
-                                            DropdownMenuItem(
-                                                text = { Text(KettuStrings.t("Shut down"), style = KettuType.body, color = colors.dangerStrong) },
-                                                leadingIcon = { KettuIconView(icon = KettuIcon.Power, size = 16.dp, tint = colors.dangerStrong) },
+                                            val nextDark = deviceAppearance != "dark"
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "dev_appearance",
+                                                    label = if (nextDark) KettuStrings.t("Dark appearance") else KettuStrings.t("Light appearance"),
+                                                    icon = if (nextDark) KettuIcon.Moon else KettuIcon.Sun,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching {
+                                                                host.devices.setAppearance(dev.id, sessionRef.sessionId, dark = nextDark)
+                                                                deviceAppearance = if (nextDark) "dark" else "light"
+                                                            }
+                                                        }
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "dev_disconnect",
+                                                label = KettuStrings.t("Disconnect"),
+                                                icon = KettuIcon.Unlink,
+                                                dividerBefore = true,
                                                 onClick = {
-                                                    moreMenuOpen = false
                                                     scope.launch {
                                                         runCatching {
-                                                            host.devices.close(dev.id, sessionRef.sessionId, shutdown = true)
+                                                            host.devices.close(dev.id, sessionRef.sessionId, shutdown = false)
                                                             allDevices = host.devices.list()
                                                             activeTab = terminals.firstOrNull()?.let { ActiveSurfaceTab.Terminal(it.id) }
                                                         }
                                                     }
                                                 },
+                                            ),
+                                        )
+                                        if (dev.isVirtual) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "dev_shutdown",
+                                                    label = KettuStrings.t("Shut down"),
+                                                    icon = KettuIcon.Power,
+                                                    iconTint = colors.dangerStrong,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching {
+                                                                host.devices.close(dev.id, sessionRef.sessionId, shutdown = true)
+                                                                allDevices = host.devices.list()
+                                                                activeTab = terminals.firstOrNull()?.let { ActiveSurfaceTab.Terminal(it.id) }
+                                                            }
+                                                        }
+                                                    },
+                                                ),
                                             )
                                         }
                                     }
                                 }
+                                KettuCouiMoreMenu(
+                                    expanded = moreMenuOpen,
+                                    onDismissRequest = { moreMenuOpen = false },
+                                    items = moreItems,
+                                    anchor = moreAnchor,
+                                )
                             }
                         }
                     }
@@ -1789,11 +1799,11 @@ fun SurfacesPanelScreen(
             containerColor = colors.card,
             title = { Text(KettuStrings.t("Rename terminal"), style = KettuType.navTitle, color = colors.ink) },
             text = {
-                OutlinedTextField(
+                KettuFormTextField(
                     value = renameDraft,
                     onValueChange = { renameDraft = it },
                     singleLine = true,
-                    placeholder = { Text(renTerm.shell) },
+                    placeholder = renTerm.shell,
                     modifier = Modifier.fillMaxWidth(),
                 )
             },

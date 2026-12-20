@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.marketplace
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -164,78 +169,85 @@ fun WorkflowDetailScreen(
             onBack = onBack,
             trailing = {
                 if (entry != null) {
+                    val moreAnchor = rememberCouiMenuAnchor()
                     Box {
                         MarketIconButton(
                             icon = KettuIcon.More,
+                            modifier = Modifier.couiMenuAnchor(moreAnchor),
                             enabled = !busy,
                             onClick = { showOverflowMenu = true },
                         )
-                        DropdownMenu(
-                            expanded = showOverflowMenu,
-                            onDismissRequest = { showOverflowMenu = false },
-                            containerColor = colors.raised,
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Check for updates"), color = colors.ink) },
-                                leadingIcon = { KettuIconView(KettuIcon.Refresh, size = 18.dp, tint = colors.ink2) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    busy = true
-                                    error = null
-                                    scope.launch {
-                                        runCatching {
-                                            when {
-                                                canRefresh -> {
-                                                    val res = host.client.refreshWorkflow(workflowId)
-                                                    file = file?.copy(entry = res.entry)
-                                                    app.showToast(
-                                                        if (res.changed) KettuStrings.t("Updated from GitHub — review and approve")
-                                                        else KettuStrings.t("Up to date"),
-                                                    )
+                        val overflowItems = buildList {
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "check_updates",
+                                    label = KettuStrings.t("Check for updates"),
+                                    icon = KettuIcon.Refresh,
+                                    onClick = {
+                                        busy = true
+                                        error = null
+                                        scope.launch {
+                                            runCatching {
+                                                when {
+                                                    canRefresh -> {
+                                                        val res = host.client.refreshWorkflow(workflowId)
+                                                        file = file?.copy(entry = res.entry)
+                                                        app.showToast(
+                                                            if (res.changed) KettuStrings.t("Updated from GitHub — review and approve")
+                                                            else KettuStrings.t("Up to date"),
+                                                        )
+                                                    }
+                                                    communityOrigin != null -> {
+                                                        val ci = host.client.communityInstalled(refresh = true)
+                                                        host.marketplaceState.update { it.copy(communityInstalledState = ci) }
+                                                        val nextVer = ci.standings[communityOrigin.listingId]
+                                                            ?.updateFrom(communityOrigin.version)
+                                                        communityUpdateVersion = nextVer
+                                                        app.showToast(
+                                                            if (nextVer != null) KettuStrings.tf("Update v%@ available", nextVer)
+                                                            else KettuStrings.t("Up to date"),
+                                                        )
+                                                    }
+                                                    else -> {
+                                                        reload()
+                                                        app.showToast(KettuStrings.t("Up to date"))
+                                                    }
                                                 }
-                                                communityOrigin != null -> {
-                                                    val ci = host.client.communityInstalled(refresh = true)
-                                                    host.marketplaceState.update { it.copy(communityInstalledState = ci) }
-                                                    val nextVer = ci.standings[communityOrigin.listingId]
-                                                        ?.updateFrom(communityOrigin.version)
-                                                    communityUpdateVersion = nextVer
-                                                    app.showToast(
-                                                        if (nextVer != null) KettuStrings.tf("Update v%@ available", nextVer)
-                                                        else KettuStrings.t("Up to date"),
-                                                    )
-                                                }
-                                                else -> {
-                                                    reload()
-                                                    app.showToast(KettuStrings.t("Up to date"))
-                                                }
-                                            }
-                                        }.onFailure { error = it.message }
-                                        busy = false
-                                    }
-                                },
+                                            }.onFailure { error = it.message }
+                                            busy = false
+                                        }
+                                    },
+                                ),
                             )
                             if (communityOrigin != null) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("View in Discover"), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Marketplace, size = 18.dp, tint = colors.ink2) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onNavigate(AppRoute.MarketItem(host.id, "community", communityOrigin.listingId))
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "view_discover",
+                                        label = KettuStrings.t("View in Discover"),
+                                        icon = KettuIcon.Marketplace,
+                                        onClick = { onNavigate(AppRoute.MarketItem(host.id, "community", communityOrigin.listingId)) },
+                                    ),
                                 )
                             }
                             if (canDelete) {
-                                HorizontalDivider(color = colors.lineSubtle)
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Remove"), color = colors.dangerStrong) },
-                                    leadingIcon = { KettuIconView(KettuIcon.Trash, size = 18.dp, tint = colors.dangerStrong) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        confirmRemove = true
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "remove",
+                                        label = KettuStrings.t("Remove"),
+                                        icon = KettuIcon.Trash,
+                                        iconTint = colors.dangerStrong,
+                                        dividerBefore = true,
+                                        onClick = { confirmRemove = true },
+                                    ),
                                 )
                             }
                         }
+                        KettuCouiMoreMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false },
+                            items = overflowItems,
+                            anchor = moreAnchor,
+                        )
                     }
                 }
             },

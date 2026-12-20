@@ -93,6 +93,7 @@ import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuTag
@@ -667,16 +668,14 @@ fun ArtifactsTabScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (showRecentlyDeleted) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.subtle)
-                                        .clickable { showRecentlyDeleted = false },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-                                }
+                                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                    icon = KettuIcon.Back,
+                                    contentDescription = KettuStrings.t("Back"),
+                                    onClick = { showRecentlyDeleted = false },
+                                    touchSize = 40.dp,
+                                    iconSize = 18.dp,
+                                    tint = colors.ink,
+                                )
                                 Spacer(Modifier.width(10.dp))
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -1721,11 +1720,11 @@ fun ArtifactsTabScreen(
             containerColor = colors.card,
             title = { Text(KettuStrings.t("Rename artifact"), style = KettuType.navTitle, color = colors.ink) },
             text = {
-                OutlinedTextField(
+                KettuFormTextField(
                     value = renameDraft,
                     onValueChange = { if (it.length <= Artifacts.TITLE_CHARS) renameDraft = it },
                     singleLine = true,
-                    placeholder = { Text(KettuStrings.t("Title")) },
+                    placeholder = KettuStrings.t("Title"),
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -1897,36 +1896,32 @@ fun SessionArtifactsPanelScreen(
             .fillMaxSize()
             .background(colors.app),
     ) {
-        // 顶部导航栏
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
+        // 顶部导航栏（COUI 模糊 + 标题居左）
+        sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
+            modifier = Modifier.fillMaxWidth(),
+            surfaceColor = colors.app,
+            backgroundAlpha = 0.86f,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(horizontal = 12.dp),
+                    .topSafeInsetPadding()
+                    .height(54.dp)
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Back,
+                    contentDescription = KettuStrings.t("Back"),
+                    onClick = onBack,
+                    touchSize = 40.dp,
+                    iconSize = 18.dp,
+                    tint = colors.ink,
+                )
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start,
                 ) {
                     Text(
                         text = KettuStrings.t("Artifacts"),
@@ -1950,7 +1945,6 @@ fun SessionArtifactsPanelScreen(
                     onClick = { reloadTick++ },
                 )
             }
-            HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
         }
 
         // 会话 / 项目范围切换胶囊
@@ -2714,33 +2708,12 @@ private fun ArtifactFilterChip(
     danger: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val bg = when {
-        selected && danger -> colors.dangerTint
-        selected -> colors.inkFill
-        else -> colors.subtle
-    }
-    val fg = when {
-        selected && danger -> colors.dangerStrong
-        selected -> colors.onFill
-        else -> colors.ink2
-    }
-    Box(
-        modifier = Modifier
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = KettuType.buttonSmall.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = fg,
-            maxLines = 1,
-        )
-    }
+    sh.kettu.android.ui.common.KettuChipTab(
+        label = label,
+        selected = selected,
+        danger = danger,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -2751,21 +2724,15 @@ private fun RoundToolIconButton(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(if (active) colors.inkFill else colors.subtle)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(
-            icon = icon,
-            size = 17.dp,
-            tint = if (active) colors.onFill else colors.ink2,
-            contentDescription = contentDescription,
-        )
-    }
+    sh.kettu.android.ui.common.KettuTopBarIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        visualSize = 36.dp,
+        touchSize = 40.dp,
+        iconSize = 17.dp,
+        tint = if (active) colors.control else colors.ink2,
+    )
 }
 
 @Composable

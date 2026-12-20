@@ -141,11 +141,15 @@ import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
+import com.itos.coui.layout.Item as CouiItem
+import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LocalAppLocked
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -186,7 +190,7 @@ import kotlin.math.roundToInt
 // 主机管理通用内部 UI 组件与格式化工具（同包共享）
 // ============================================================================
 
-/** Unified top navigation bar for host management and pairing screens. */
+/** Unified COUI-Kit progressive-blur top bar with left-aligned title for host & pairing screens. */
 @Composable
 internal fun HostPageTopBar(
     title: String,
@@ -197,35 +201,33 @@ internal fun HostPageTopBar(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+    KettuBlurredTopBarContainer(
+        modifier = Modifier.fillMaxWidth(),
+        surfaceColor = colors.app,
+        backgroundAlpha = 0.86f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 12.dp),
+                .topSafeInsetPadding()
+                .height(54.dp)
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-            }
+            KettuTopBarIconButton(
+                icon = KettuIcon.Back,
+                contentDescription = KettuStrings.t("Back"),
+                onClick = onBack,
+                touchSize = 40.dp,
+                iconSize = 18.dp,
+                tint = colors.ink,
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(end = 4.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -262,39 +264,34 @@ internal fun HostPageTopBar(
             }
             if (trailing != null) {
                 trailing()
-            } else {
-                Spacer(Modifier.size(38.dp))
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
     }
 }
 
-/** 圆形图标操作按钮（用于顶栏右侧 + / 刷新 / 更多按钮）。 */
+/** COUI-Kit top-bar circular icon button (used for trailing +, refresh, and more actions). */
 @Composable
 internal fun HostTopBarIconButton(
     icon: KettuIcon,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color = Palette.colors.ink,
     contentDescription: String? = null,
 ) {
-    val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(colors.card)
-            .border(0.5.dp, colors.line, CircleShape)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(icon = icon, size = 18.dp, tint = tint, contentDescription = contentDescription)
-    }
+    KettuTopBarIconButton(
+        icon = icon,
+        contentDescription = contentDescription.orEmpty(),
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        touchSize = 40.dp,
+        iconSize = 18.dp,
+        tint = tint,
+    )
 }
 
-/** 卡片内的标准单行导航或展示项。 */
+/** COUI-Kit [CouiItem]-backed navigation/info row inside host cards. */
 @Composable
 internal fun HostNavRow(
     title: String,
@@ -312,63 +309,75 @@ internal fun HostNavRow(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    Row(
+    val hasTrailing = badgeCount > 0 || !tagText.isNullOrBlank() || !value.isNullOrBlank() || (showChevron && onClick != null)
+    CouiItem(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.45f)
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.subtle),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = icon, size = 17.dp, tint = iconTint)
+            .alpha(if (enabled) 1f else 0.45f),
+        icon = icon?.let { ic ->
+            {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.subtle),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KettuIconView(icon = ic, size = 17.dp, tint = iconTint)
+                }
             }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = KettuType.rowTitle,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(1.dp))
+        },
+        iconSize = 30.dp,
+        summary = subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+            {
                 Text(
-                    text = subtitle,
+                    text = sub,
                     style = KettuType.facts,
                     color = colors.ink3,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        if (badgeCount > 0) {
-            AttentionCountBadge(count = badgeCount)
-        }
-        if (!tagText.isNullOrBlank()) {
-            KettuTag(text = tagText, color = tagColor, background = tagBg)
-        }
-        if (!value.isNullOrBlank()) {
-            Text(
-                text = value,
-                style = KettuType.facts,
-                color = colors.ink3,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (showChevron && onClick != null) {
-            KettuIconView(icon = KettuIcon.ChevronRight, size = 16.dp, tint = colors.faint)
-        }
+        },
+        trailing = {
+            if (hasTrailing) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (badgeCount > 0) {
+                        AttentionCountBadge(count = badgeCount)
+                    }
+                    if (!tagText.isNullOrBlank()) {
+                        KettuTag(text = tagText, color = tagColor, background = tagBg)
+                    }
+                    if (!value.isNullOrBlank()) {
+                        Text(
+                            text = value,
+                            style = KettuType.facts,
+                            color = colors.ink3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (showChevron && onClick != null) {
+                        KettuIconView(icon = KettuIcon.ChevronRight, size = 16.dp, tint = colors.faint)
+                    }
+                }
+            }
+        },
+        onClick = onClick,
+        enabled = enabled,
+        dark = colors.isDark,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            style = KettuType.rowTitle,
+            color = titleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -382,7 +391,7 @@ internal fun HostCardDivider(startIndent: Dp = 14.dp) {
     )
 }
 
-/** 通用单行/多行表单输入框。 */
+/** COUI-Kit backed single/multi-line form text field shared across host, relay, and pairing sheets. */
 @Composable
 internal fun HostTextField(
     value: String,
@@ -396,38 +405,18 @@ internal fun HostTextField(
     maxLines: Int = if (singleLine) 1 else 6,
     enabled: Boolean = true,
 ) {
-    val colors = Palette.colors
-    val textStyle = (if (mono) KettuType.code else KettuType.body).copy(color = colors.ink)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.subtle)
-            .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        if (value.isEmpty()) {
-            Text(
-                text = placeholder,
-                style = if (mono) KettuType.code else KettuType.body,
-                color = colors.faint,
-                maxLines = if (singleLine) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines,
-            textStyle = textStyle,
-            cursorBrush = SolidColor(colors.control),
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    KettuFormTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        placeholder = placeholder,
+        mono = mono,
+        secret = secret,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        enabled = enabled,
+    )
 }
 
 /** 错误/告警/信息/狐狸橙提示横幅。 */

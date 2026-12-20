@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -121,6 +122,7 @@ internal fun OverviewPanoramaView(
     onSwitchSection: (AppSection) -> Unit,
     onShowToast: (String) -> Unit,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
@@ -292,7 +294,12 @@ internal fun OverviewPanoramaView(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 1040.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topPadding + 14.dp,
+                bottom = 24.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // 1. Pulse Grid (2×2 on phone, 4-column single row on wide)

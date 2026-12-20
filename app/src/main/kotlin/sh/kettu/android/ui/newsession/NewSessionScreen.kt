@@ -934,40 +934,47 @@ fun NewSessionScreen(
                 .background(colors.app)
                 .topSafeInsetPadding(),
         ) {
-            // Top bar: circular glass Close + centered Session | Workflow segmented control
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .padding(horizontal = 8.dp),
+            // Top bar: COUI blurred surface with Close + left-aligned title or Session | Workflow switch
+            sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
+                modifier = Modifier.fillMaxWidth(),
+                surfaceColor = colors.app,
+                backgroundAlpha = 0.86f,
             ) {
-                KettuGlassIconButton(
-                    icon = KettuIcon.Close,
-                    contentDescription = KettuStrings.t("Close"),
-                    onClick = onBack,
-                    iconSize = 17.dp,
-                    hazeState = null,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
-                if (onlineHosts.isNotEmpty()) {
-                    KettuSegmentedControl(
-                        options = listOf(
-                            ComposeKind.Session to KettuStrings.t("Session"),
-                            ComposeKind.Workflow to KettuStrings.t("Workflow"),
-                        ),
-                        selected = form.composeKind,
-                        onSelect = { form.composeKind = it },
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .widthIn(min = 176.dp, max = 210.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KettuGlassIconButton(
+                        icon = KettuIcon.Close,
+                        contentDescription = KettuStrings.t("Close"),
+                        onClick = onBack,
+                        iconSize = 17.dp,
+                        hazeState = null,
                     )
-                } else {
-                    Text(
-                        text = KettuStrings.t("New session"),
-                        style = KettuType.navTitle,
-                        color = colors.ink,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    if (onlineHosts.isNotEmpty()) {
+                        KettuSegmentedControl(
+                            options = listOf(
+                                ComposeKind.Session to KettuStrings.t("Session"),
+                                ComposeKind.Workflow to KettuStrings.t("Workflow"),
+                            ),
+                            selected = form.composeKind,
+                            onSelect = { form.composeKind = it },
+                            modifier = Modifier.widthIn(min = 176.dp, max = 210.dp),
+                        )
+                    } else {
+                        Text(
+                            text = KettuStrings.t("New session"),
+                            style = KettuType.navTitle,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 

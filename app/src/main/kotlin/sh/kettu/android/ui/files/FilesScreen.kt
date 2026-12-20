@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.files
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -37,7 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -101,6 +106,7 @@ import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSegmentedControl
@@ -395,95 +401,94 @@ fun FilesPanelScreen(
             subtitle = projectName,
             onBack = onBack,
             trailing = {
+                val moreAnchor = rememberCouiMenuAnchor()
                 Box {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, CircleShape)
-                            .clickable { moreMenuOpen = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.More, size = 18.dp, tint = colors.ink)
-                    }
-                    DropdownMenu(
-                        expanded = moreMenuOpen,
-                        onDismissRequest = { moreMenuOpen = false },
-                        modifier = Modifier.background(colors.card),
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("New file"), style = KettuType.body, color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.FileAdd, size = 17.dp, tint = colors.iconInk) },
-                            onClick = {
-                                moreMenuOpen = false
-                                newItemRequest = NewItemRequest(folderPath = "", isFolder = false)
-                            },
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.More,
+                        contentDescription = KettuStrings.t("More"),
+                        onClick = { moreMenuOpen = true },
+                        modifier = Modifier.couiMenuAnchor(moreAnchor),
+                        touchSize = 40.dp,
+                        iconSize = 18.dp,
+                        tint = colors.ink,
+                    )
+                    val moreItems = buildList {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "new_file",
+                                label = KettuStrings.t("New file"),
+                                icon = KettuIcon.FileAdd,
+                                onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = false) },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("New folder"), style = KettuType.body, color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.FolderAdd, size = 17.dp, tint = colors.iconInk) },
-                            onClick = {
-                                moreMenuOpen = false
-                                newItemRequest = NewItemRequest(folderPath = "", isFolder = true)
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "new_folder",
+                                label = KettuStrings.t("New folder"),
+                                icon = KettuIcon.FolderAdd,
+                                onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = true) },
+                            ),
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Show hidden files"), style = KettuType.body, color = colors.ink) },
-                            leadingIcon = {
-                                KettuIconView(
-                                    icon = if (showHidden) KettuIcon.Check else KettuIcon.Eye,
-                                    size = 17.dp,
-                                    tint = if (showHidden) colors.control else colors.iconInk,
-                                )
-                            },
-                            onClick = {
-                                moreMenuOpen = false
-                                showHidden = !showHidden
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "toggle_hidden",
+                                label = KettuStrings.t("Show hidden files"),
+                                icon = if (showHidden) KettuIcon.Check else KettuIcon.Eye,
+                                iconTint = if (showHidden) colors.control else colors.iconInk,
+                                checked = showHidden,
+                                dividerBefore = true,
+                                onClick = { showHidden = !showHidden },
+                            ),
                         )
                         if (openFolders.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Collapse all"), style = KettuType.body, color = colors.ink) },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Shrink, size = 17.dp, tint = colors.iconInk) },
-                                onClick = {
-                                    moreMenuOpen = false
-                                    openFolders = emptySet()
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "collapse_all",
+                                    label = KettuStrings.t("Collapse all"),
+                                    icon = KettuIcon.Shrink,
+                                    onClick = { openFolders = emptySet() },
+                                ),
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Download as ZIP…"), style = KettuType.body, color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 17.dp, tint = colors.iconInk) },
-                            enabled = !archivingZip,
-                            onClick = {
-                                moreMenuOpen = false
-                                scope.launch {
-                                    archivingZip = true
-                                    runCatching {
-                                        val zip = host.client.archiveFiles(
-                                            paths = listOf("."),
-                                            projectPath = projectPath,
-                                            filename = "$projectName.zip",
-                                        )
-                                        shareArchiveBytes(context, zip.filename, zip.bytes)
-                                    }.onFailure { err ->
-                                        app.showToast(err.message ?: KettuStrings.t("Download failed"))
+                        add(
+                            KettuCouiMenuItem(
+                                id = "download_zip",
+                                label = KettuStrings.t("Download as ZIP…"),
+                                icon = KettuIcon.Archive,
+                                enabled = !archivingZip,
+                                onClick = {
+                                    scope.launch {
+                                        archivingZip = true
+                                        runCatching {
+                                            val zip = host.client.archiveFiles(
+                                                paths = listOf("."),
+                                                projectPath = projectPath,
+                                                filename = "$projectName.zip",
+                                            )
+                                            shareArchiveBytes(context, zip.filename, zip.bytes)
+                                        }.onFailure { err ->
+                                            app.showToast(err.message ?: KettuStrings.t("Download failed"))
+                                        }
+                                        archivingZip = false
                                     }
-                                    archivingZip = false
-                                }
-                            },
+                                },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Refresh"), style = KettuType.body, color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Refresh, size = 17.dp, tint = colors.iconInk) },
-                            onClick = {
-                                moreMenuOpen = false
-                                scope.launch { loadFiles() }
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "refresh",
+                                label = KettuStrings.t("Refresh"),
+                                icon = KettuIcon.Refresh,
+                                onClick = { scope.launch { loadFiles() } },
+                            ),
                         )
                     }
+                    KettuCouiMoreMenu(
+                        expanded = moreMenuOpen,
+                        onDismissRequest = { moreMenuOpen = false },
+                        items = moreItems,
+                        anchor = moreAnchor,
+                    )
                 }
             },
         )
@@ -969,11 +974,11 @@ fun FilesPanelScreen(
                 )
             },
             text = {
-                OutlinedTextField(
+                KettuFormTextField(
                     value = renameDraft,
                     onValueChange = { renameDraft = it },
                     singleLine = true,
-                    placeholder = { Text(FilePath.name(renaming.path)) },
+                    placeholder = FilePath.name(renaming.path),
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -1155,18 +1160,14 @@ private fun NewFileItemSheet(
                 color = colors.ink3,
             )
         }
-        OutlinedTextField(
+        KettuFormTextField(
             value = name,
             onValueChange = { name = it },
             singleLine = true,
-            label = { Text(if (isFolder) KettuStrings.t("Folder name") else KettuStrings.t("File name")) },
-            placeholder = { Text(if (isFolder) "components" else "notes.md") },
+            label = if (isFolder) KettuStrings.t("Folder name") else KettuStrings.t("File name"),
+            placeholder = if (isFolder) "components" else "notes.md",
             isError = exists,
-            supportingText = if (exists) {
-                { Text(KettuStrings.t("An item with this name already exists"), color = colors.dangerStrong) }
-            } else {
-                null
-            },
+            supportingText = if (exists) KettuStrings.t("An item with this name already exists") else null,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(

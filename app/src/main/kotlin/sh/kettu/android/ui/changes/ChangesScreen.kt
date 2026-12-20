@@ -80,6 +80,7 @@ import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuGlassStyle
@@ -356,21 +357,15 @@ fun ChangesPanelScreen(
             subtitle = projectName,
             onBack = onBack,
             trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable { scope.launch { loadAll(silent = false) } },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (loading && currentStatus != null) {
-                        DotMatrix(size = 14.dp, color = colors.fox, animated = true)
-                    } else {
-                        KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink)
-                    }
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    onClick = { scope.launch { loadAll(silent = false) } },
+                    loading = loading && currentStatus != null,
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
             },
         )
 
@@ -844,11 +839,11 @@ fun ChangesPanelScreen(
                         style = KettuType.facts,
                         color = colors.ink2,
                     )
-                    OutlinedTextField(
+                    KettuFormTextField(
                         value = publishRepoName,
                         onValueChange = { publishRepoName = it },
                         singleLine = true,
-                        label = { Text(KettuStrings.t("Repository name")) },
+                        label = KettuStrings.t("Repository name"),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -2393,19 +2388,20 @@ private fun CreatePullRequestModalSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(text = KettuStrings.t("Create pull request"), style = KettuType.navTitle, color = colors.ink)
-        OutlinedTextField(
+        KettuFormTextField(
             value = title,
             onValueChange = { title = it },
             singleLine = true,
-            label = { Text(KettuStrings.t("Title")) },
+            label = KettuStrings.t("Title"),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        KettuFormTextField(
             value = body,
             onValueChange = { body = it },
+            singleLine = false,
             minLines = 3,
             maxLines = 7,
-            label = { Text(KettuStrings.t("Description")) },
+            label = KettuStrings.t("Description"),
             modifier = Modifier.fillMaxWidth(),
         )
         if (drafting) {
@@ -2530,11 +2526,11 @@ private fun SwitchBranchModalSheet(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(text = KettuStrings.t("Switch branch"), style = KettuType.navTitle, color = colors.ink)
-        OutlinedTextField(
+        KettuFormTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text(KettuStrings.t("Find or create a branch")) },
+            placeholder = KettuStrings.t("Find or create a branch"),
             modifier = Modifier.fillMaxWidth(),
         )
         LazyColumn(
@@ -2611,11 +2607,11 @@ private fun SwitchBranchModalSheet(
                         style = KettuType.facts,
                         color = colors.ink2,
                     )
-                    OutlinedTextField(
+                    KettuFormTextField(
                         value = newName,
                         onValueChange = { newName = it },
                         singleLine = true,
-                        placeholder = { Text(KettuStrings.t("Name")) },
+                        placeholder = KettuStrings.t("Name"),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

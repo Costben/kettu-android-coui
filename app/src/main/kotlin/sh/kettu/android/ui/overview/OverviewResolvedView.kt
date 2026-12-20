@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sh.kettu.android.app.HostModel
@@ -62,6 +63,7 @@ internal fun OverviewResolvedView(
     onReopenMessage: (host: HostModel, item: AgentInboxItem) -> Unit,
     onOpenEntry: (OverviewResolvedEntry) -> Unit,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
 ) {
     val colors = Palette.colors
     val grouped = remember(entries, nowMs) {
@@ -72,6 +74,7 @@ internal fun OverviewResolvedView(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .padding(top = topPadding)
                 .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -104,7 +107,12 @@ internal fun OverviewResolvedView(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 820.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topPadding + 14.dp,
+                bottom = 24.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "resolved_header") {

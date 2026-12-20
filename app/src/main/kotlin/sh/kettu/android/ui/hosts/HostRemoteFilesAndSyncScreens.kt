@@ -64,6 +64,7 @@ import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
@@ -467,11 +468,11 @@ internal fun HostFileBrowserScreen(
             onDismissRequest = { showNewFolderDialog = false },
             title = { Text(if (KettuStrings.isChinese()) "新建文件夹" else "New folder") },
             text = {
-                OutlinedTextField(
+                KettuFormTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
                     singleLine = true,
-                    placeholder = { Text(if (KettuStrings.isChinese()) "文件夹名称" else "Folder name") },
+                    placeholder = if (KettuStrings.isChinese()) "文件夹名称" else "Folder name",
                 )
             },
             confirmButton = {

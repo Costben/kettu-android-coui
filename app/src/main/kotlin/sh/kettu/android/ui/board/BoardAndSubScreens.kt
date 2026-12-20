@@ -222,27 +222,24 @@ fun BoardPanelScreen(
             subtitle = subtitle,
             onBack = onBack,
             trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable {
-                            sessionModel.reloadSnapshot()
-                            scope.launch {
-                                host.refreshAll()
-                                runCatching {
-                                    artifacts = host.client.artifacts().filter {
-                                        it.sessionId == sessionRef.sessionId && it.deletedAt == null
-                                    }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    onClick = {
+                        sessionModel.reloadSnapshot()
+                        scope.launch {
+                            host.refreshAll()
+                            runCatching {
+                                artifacts = host.client.artifacts().filter {
+                                    it.sessionId == sessionRef.sessionId && it.deletedAt == null
                                 }
                             }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink)
-                }
+                        }
+                    },
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
             },
         )
 

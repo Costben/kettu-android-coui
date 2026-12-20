@@ -66,6 +66,7 @@ import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -643,16 +644,12 @@ private fun BotPluginChannelCard(
                         style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
                         color = colors.ink2,
                     )
-                    OutlinedTextField(
+                    KettuFormTextField(
                         value = scopeDraft,
                         onValueChange = { scopeDraft = it },
-                        placeholder = {
-                            Text(
-                                text = KettuStrings.t("One scope per line (e.g. owner/repo)"),
-                                style = KettuType.facts,
-                            )
-                        },
-                        textStyle = KettuType.code.copy(color = colors.ink),
+                        placeholder = KettuStrings.t("One scope per line (e.g. owner/repo)"),
+                        mono = true,
+                        singleLine = false,
                         minLines = 1,
                         maxLines = 4,
                         enabled = isOnline && !saving,

@@ -159,7 +159,18 @@ import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LinkTapDecision
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.topappbar.TopAppBarSurface
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalKettuHazeState
+import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
 import sh.kettu.android.ui.common.collectSessionProjectRoots
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -175,6 +186,8 @@ import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberImeVisibleState
 import sh.kettu.android.ui.common.rememberKettuHazeState
+import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.android.ui.common.routeLinkTap
 import sh.kettu.android.ui.common.routeSessionFileTap
 import sh.kettu.android.ui.common.shareImage
@@ -817,6 +830,7 @@ fun SessionScreen(
 
     // 各类菜单、弹窗与状态
     var showTitleMenu by remember { mutableStateOf(false) }
+    val titleMenuAnchor = rememberCouiMenuAnchor()
     var showPanelsSheet by remember { mutableStateOf(false) }
     var showOutlineSheet by remember { mutableStateOf(false) }
     var showBranchesSheet by remember { mutableStateOf(false) }
@@ -1006,10 +1020,24 @@ fun SessionScreen(
         }
     }
 
-    // Live Haze backdrop source shared across floating PlanStrip, JumpButton, WaitingBelowChip,
-    // RequestDock, and concentric Liquid Glass ComposerTray.
+    // Live Haze & COUI-Kit backdrop sources shared across floating TopAppBarSurface, PlanStrip,
+    // JumpButton, WaitingBelowChip, RequestDock, and concentric Liquid Glass ComposerTray.
     val hazeState = rememberKettuHazeState()
+    val couiBackdrop = rememberCouiBackdrop()
     val density = LocalDensity.current
+    val statusBarTop = rememberTopSafeInsetDp()
+    var topChromeHeightPx by remember(sessionRef) { mutableIntStateOf(0) }
+    val topChromeHeightDp = if (topChromeHeightPx > 0) {
+        with(density) { topChromeHeightPx.toDp() }
+    } else {
+        statusBarTop + PHONE_TOP_BAR_HEIGHT_DP.dp
+    }
+    val topBarScrolled by rememberLazyListScrolledState(listState)
+    val topBarVeilAlpha by animateFloatAsState(
+        targetValue = if (topBarScrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "sessionCouiTopBarVeil",
+    )
     var bottomTrayHeightPx by remember(sessionRef) { mutableIntStateOf(0) }
     val bottomTrayHeightDp = with(density) { bottomTrayHeightPx.toDp() }
     val lastTurnFailed = remember(sessionState.entries, sessionState.isRunning) {
@@ -1024,246 +1052,67 @@ fun SessionScreen(
         }
     }
 
+    val plan = sessionState.plan
+    val showFloatingPlanStrip = plan != null &&
+        plan.items.isNotEmpty() &&
+        !sessionState.findOpen &&
+        (sessionState.isRunning || plan.items.any { it.status != PlanItem.Status.COMPLETED })
+
+    // Bot attribution state (used by top strip, inline questions card, and bottom read-only bar)
+    val botSessionRef = summary?.bot ?: view?.bot
+    val isBotWorkSession = summary?.isBotWork == true ||
+        view?.origin == sh.kettu.kit.model.SessionOrigin.BOT_WORK
+    val botHomeHostId = botSessionRef?.homeHostId ?: host.id
+    val pairedBotHomeHost = remember(botHomeHostId, host.id) {
+        app.hostById(botHomeHostId)
+    }
+    val botHomeHost = pairedBotHomeHost ?: host
+    val botHomeState by botHomeHost.state.collectAsState()
+    val owningBot = remember(botHomeState.bots, botSessionRef?.botId) {
+        botSessionRef?.botId?.let { bid -> botHomeState.bot(bid) }
+    }
+    val matchingBotWorkRequest = remember(
+        botHomeState.botRequests,
+        sessionRef.sessionId,
+        botSessionRef?.requestId,
+    ) {
+        if (isBotWorkSession) {
+            findBotWorkRequest(
+                requests = botHomeState.botRequests,
+                workSessionId = sessionRef.sessionId,
+                explicitRequestId = botSessionRef?.requestId,
+            )
+        } else {
+            null
+        }
+    }
+    val botWorkExecutionLevel = remember(agentId, matchingBotWorkRequest, view?.config) {
+        if (isBotWorkSession) {
+            resolveBotWorkExecutionLevel(
+                agentId = agentId,
+                request = matchingBotWorkRequest,
+                config = view?.config,
+            )
+        } else {
+            null
+        }
+    }
+    // Older hosts predating #4795 reject direct permissions.respond on bot_work with `restricted`.
+    // Track per-session fallback state only if direct submit fails with `restricted` and no auto-fallback succeeds.
+    var botWorkDirectRestricted by remember(sessionRef.sessionId) { mutableStateOf(false) }
+    LaunchedEffect(pendingRequests.isEmpty()) {
+        if (pendingRequests.isEmpty()) botWorkDirectRestricted = false
+    }
+    val hasMultipleHosts = app.state.collectSliceAsState { it.hosts.size > 1 }.value
+    val worktree = summary?.worktree
+
     CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app),
     ) {
-        // 1. Symmetric top navigation bar with corner waiting badge, stable dual-line title & Swarm status chip
-        SessionTopBar(
-            app = app,
-            currentHostId = host.id,
-            currentSessionId = sessionRef.sessionId,
-            title = title,
-            subtitle = topBarSubtitle,
-            isSubSession = !parentId.isNullOrBlank(),
-            onBack = onBack,
-            onTitleClick = { showTitleMenu = true },
-            onPanelsClick = {
-                if (onOpenWorkbench != null) {
-                    onOpenWorkbench()
-                } else {
-                    showPanelsSheet = true
-                }
-            },
-            swarmChip = if (swarmCtx.hasSwarm && onOpenSwarm != null) {
-                {
-                    SwarmHeaderChip(
-                        activity = swarmCtx.activity,
-                        open = swarmPaneOpen,
-                        onClick = {
-                            if (swarmPaneOpen) {
-                                tabletWorkbench?.close()
-                            } else {
-                                onOpenSwarm()
-                            }
-                        },
-                    )
-                }
-            } else {
-                null
-            },
-        )
-
-        // 1.5 Routine run context banner when opened from a scheduled routine's run (matches iOS RoutineRunScreen)
-        if (routineRun != null) {
-            RoutineRunBanner(
-                runRef = routineRun,
-                onClick = { onNavigate(AppRoute.RoutineDetail(routineRun.hostId, routineRun.routineId)) },
-            )
-        }
-
-        // 2. Top banners (PlanStrip now floats inside the conversation viewport below)
-        val plan = sessionState.plan
-        val showFloatingPlanStrip = plan != null &&
-            plan.items.isNotEmpty() &&
-            !sessionState.findOpen &&
-            (sessionState.isRunning || plan.items.any { it.status != PlanItem.Status.COMPLETED })
-
-        AnimatedVisibility(
-            visible = sessionState.findOpen,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            SessionFindBar(
-                query = sessionState.findQuery,
-                matchIndex = findMatchIndex,
-                matchCount = findMatchIds.size,
-                searching = findingRemote,
-                onQueryChange = { sessionModel.updateFindQuery(it) },
-                onPrev = { jumpToFindMatch(findMatchIndex - 1) },
-                onNext = { jumpToFindMatch(findMatchIndex + 1) },
-                onClose = { sessionModel.toggleFind(false) },
-            )
-        }
-
-        // Archived sessions show ArchivedBar in place of the bottom composer (matching iOS ArchivedBar.swift).
-
-        // Bot attribution strip (clicking opens BotPage; actions live in BotWorkReadOnlyBar at bottom)
-        val botSessionRef = summary?.bot ?: view?.bot
-        val isBotWorkSession = summary?.isBotWork == true ||
-            view?.origin == sh.kettu.kit.model.SessionOrigin.BOT_WORK
-        val botHomeHostId = botSessionRef?.homeHostId ?: host.id
-        val pairedBotHomeHost = remember(botHomeHostId, host.id) {
-            app.hostById(botHomeHostId)
-        }
-        val botHomeHost = pairedBotHomeHost ?: host
-        val botHomeState by botHomeHost.state.collectAsState()
-        val owningBot = remember(botHomeState.bots, botSessionRef?.botId) {
-            botSessionRef?.botId?.let { bid -> botHomeState.bot(bid) }
-        }
-        val matchingBotWorkRequest = remember(
-            botHomeState.botRequests,
-            sessionRef.sessionId,
-            botSessionRef?.requestId,
-        ) {
-            if (isBotWorkSession) {
-                findBotWorkRequest(
-                    requests = botHomeState.botRequests,
-                    workSessionId = sessionRef.sessionId,
-                    explicitRequestId = botSessionRef?.requestId,
-                )
-            } else {
-                null
-            }
-        }
-        val botWorkExecutionLevel = remember(agentId, matchingBotWorkRequest, view?.config) {
-            if (isBotWorkSession) {
-                resolveBotWorkExecutionLevel(
-                    agentId = agentId,
-                    request = matchingBotWorkRequest,
-                    config = view?.config,
-                )
-            } else {
-                null
-            }
-        }
-        // Older hosts predating #4795 reject direct permissions.respond on bot_work with `restricted`.
-        // Track per-session fallback state only if direct submit fails with `restricted` and no auto-fallback succeeds.
-        var botWorkDirectRestricted by remember(sessionRef.sessionId) { mutableStateOf(false) }
-        LaunchedEffect(pendingRequests.isEmpty()) {
-            if (pendingRequests.isEmpty()) botWorkDirectRestricted = false
-        }
-        if (isBotWorkSession && botSessionRef != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.subtle)
-                    .clickable { onNavigate(AppRoute.BotPage(botHomeHostId, botSessionRef.botId)) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BotWorkAttributionChip(
-                    ref = botSessionRef,
-                    sourceBadgeLabel = resolveBotSessionSourceLabel(botSessionRef, botHomeState.botRequests),
-                )
-                Text(
-                    text = KettuStrings.t("Bot work session"),
-                    style = KettuType.tag,
-                    color = colors.ink3,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
-
-        val hasMultipleHosts = app.state.collectSliceAsState { it.hosts.size > 1 }.value
-        if (!isOnline || elsewhereNames.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.app)
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                if (!isOnline) {
-                    val notice = hostState.displayNotice()
-                    val stripMessage = when (hostState.linkVisual) {
-                        HostLinkVisual.Connecting -> KettuStrings.t("Connecting…")
-                        HostLinkVisual.Reconnecting ->
-                            if (!notice.isNullOrBlank()) {
-                                KettuStrings.tf("Reconnecting… · %@", notice)
-                            } else {
-                                KettuStrings.t("Reconnecting…")
-                            }
-                        HostLinkVisual.Failed, HostLinkVisual.Offline ->
-                            if (!notice.isNullOrBlank()) {
-                                KettuStrings.tf("%@ · viewing cached history", notice)
-                            } else {
-                                KettuStrings.t("Host offline · viewing cached history")
-                            }
-                        HostLinkVisual.Online -> ""
-                    }
-                    val showRetry = hostState.canRetry &&
-                        host.remote != null &&
-                        (hostState.linkVisual == HostLinkVisual.Failed || hostState.linkVisual == HostLinkVisual.Offline)
-                    SessionGlassHeaderPill(
-                        icon = KettuIcon.WifiOff,
-                        text = stripMessage,
-                        iconTint = colors.warning,
-                        actionLabel = if (showRetry) KettuStrings.t("Retry") else null,
-                        onAction = if (showRetry) ({ host.remote?.retry() }) else null,
-                    )
-                    if (hasMultipleHosts) {
-                        SessionGlassHeaderPill(
-                            icon = KettuIcon.Swap,
-                            text = KettuStrings.t("Continue on another computer…"),
-                            iconTint = colors.primaryInk,
-                            onClick = { showDelegateSheet = true },
-                        )
-                    }
-                }
-                if (elsewhereNames.isNotEmpty()) {
-                    SessionGlassHeaderPill(
-                        icon = KettuIcon.Eye,
-                        text = KettuStrings.tf("Also open on %@", elsewhereNames.joinToString(", ")),
-                        iconTint = colors.info,
-                        onClick = { showViewersSheet = true },
-                    )
-                }
-            }
-        }
-
-        val worktree = summary?.worktree
-        if (worktree != null && worktree.state in setOf("setup", "setup-failed", "missing", "gone")) {
-            WorktreeStatusCard(
-                worktree = worktree,
-                busy = worktreeBusy,
-                onRetry = {
-                    worktreeBusy = true
-                    scope.launch {
-                        runCatching { host.client.retryWorktreeSetup(sessionRef.sessionId) }
-                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Retry failed")) }
-                        worktreeBusy = false
-                    }
-                },
-                onSkip = {
-                    worktreeBusy = true
-                    scope.launch {
-                        runCatching { host.client.skipWorktreeSetup(sessionRef.sessionId) }
-                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Skip failed")) }
-                        worktreeBusy = false
-                    }
-                },
-                onViewLog = {
-                    worktreeBusy = true
-                    scope.launch {
-                        runCatching { host.client.worktreeSetupLog(sessionRef.sessionId) }
-                            .onSuccess { log -> worktreeLogText = log.ifBlank { KettuStrings.t("No setup log available.") } }
-                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed to load log")) }
-                        worktreeBusy = false
-                    }
-                },
-            )
-        }
-
-        // 3. Conversation viewport + live Haze source + floating PlanStrip, JumpButton & bottom tray
+        // Conversation viewport + live COUI-Kit & Haze backdrop source
         val openFailure = sessionState.error?.takeIf { sessionState.thread == null }
         val threadBottomPadding = if (openFailure == null) {
             bottomTrayHeightDp + 10.dp
@@ -1272,15 +1121,16 @@ fun SessionScreen(
         }
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .couiBackdrop(couiBackdrop)
+                .background(colors.app)
+                .kettuHazeSource(hazeState),
         ) {
-            // Sibling 1: scrollable thread body marked as the sole Haze source.
+            // Inner IME-padded conversation content container so backdrop stays full-screen behind keyboard
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .imePadding()
-                    .kettuHazeSource(hazeState),
+                    .imePadding(),
             ) {
                 ThemeBackgroundLayer(
                     region = KettuThemeBackgroundRegion.THREAD,
@@ -1291,7 +1141,7 @@ fun SessionScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = threadBottomPadding),
+                            .padding(top = topChromeHeightDp, bottom = threadBottomPadding),
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
@@ -1303,12 +1153,18 @@ fun SessionScreen(
                         }
                     }
                 } else if (openFailure != null) {
-                    SessionOpenFailure(message = openFailure, onRetry = { sessionModel.open() })
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = topChromeHeightDp),
+                    ) {
+                        SessionOpenFailure(message = openFailure, onRetry = { sessionModel.open() })
+                    }
                 } else if (timelineItems.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = threadBottomPadding),
+                            .padding(top = topChromeHeightDp, bottom = threadBottomPadding),
                     ) {
                         EmptySessionPlaceholder(
                             agentId = agentId,
@@ -1319,9 +1175,10 @@ fun SessionScreen(
                 } else {
                     LazyColumn(
                         state = listState,
+                        overscrollEffect = rememberCouiOverscrollEffect(),
                         modifier = Modifier.fillMaxSize().nestedScroll(readerScroll).testTag("thread"),
                         contentPadding = PaddingValues(
-                            top = if (showFloatingPlanStrip) 50.dp else 8.dp,
+                            top = topChromeHeightDp + if (showFloatingPlanStrip) 50.dp else 8.dp,
                             bottom = threadBottomPadding,
                         ),
                     ) {
@@ -2062,20 +1919,445 @@ fun SessionScreen(
                         .align(Alignment.CenterEnd)
                         .fillMaxHeight(0.72f),
                 )
+                }
             }
 
-            // Floating centered glass PlanStrip overlaid over the top of the conversation viewport
-            if (showFloatingPlanStrip) {
-                FloatingPlanStrip(
-                    plan = plan,
-                    isRunning = sessionState.isRunning,
+            // Sibling 2: floating top chrome (COUI-Kit progressive-blur TopAppBarSurface + banners + PlanStrip)
+            CompositionLocalProvider(
+                LocalCouiContentBackdrop provides couiBackdrop,
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
+                Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 8.dp, start = 16.dp, end = 16.dp),
-                )
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { topChromeHeightPx = it.height },
+                    ) {
+                        TopAppBarSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            backdrop = couiBackdrop,
+                            gradientColor = colors.app,
+                            backgroundAlpha = topBarVeilAlpha.coerceAtLeast(0.92f),
+                            dark = colors.isDark,
+                        ) {
+                            SessionTopBar(
+                                app = app,
+                                currentHostId = host.id,
+                                currentSessionId = sessionRef.sessionId,
+                                title = title,
+                                subtitle = topBarSubtitle,
+                                isSubSession = !parentId.isNullOrBlank(),
+                                overlaid = true,
+                                titleMenu = {
+                                    val isUnread = summary?.isUnread == true
+                                    val subSession = (summary?.parentId ?: view?.parentId) != null
+                                    val branchCount = branchesResult?.branchCount ?: 0
+                                    val prUrl = summary?.pr?.url?.takeIf { it.isNotBlank() }
+                                    val prNum = summary?.pr?.number
+                                    val wt = summary?.worktree
+                                    val menuItems = buildList {
+                                        if (outlineEntries.isNotEmpty()) {
+                                            add(KettuCouiMenuItem("outline", KettuStrings.t("Outline"), KettuIcon.Outline) { showOutlineSheet = true })
+                                        }
+                                        if (branchesResult?.hasBranches == true) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "branches",
+                                                    label = if (branchCount > 0) KettuStrings.tf("Branches (%lld)", branchCount) else KettuStrings.t("Branches"),
+                                                    icon = KettuIcon.Branch,
+                                                    enabled = isOnline,
+                                                ) { showBranchesSheet = true },
+                                            )
+                                        }
+                                        add(KettuCouiMenuItem("find", KettuStrings.t("Find in session"), KettuIcon.Search) { sessionModel.toggleFind(true) })
+                                        add(
+                                            KettuCouiMenuItem("side_chat", KettuStrings.t("Open side chat"), KettuIcon.SideChat) {
+                                                sideChatInitialQuote = null
+                                                showSideChat = true
+                                            },
+                                        )
+                                        add(KettuCouiMenuItem("info", KettuStrings.t("Context & session info"), KettuIcon.Info) { showSessionInfo = true })
+
+                                        val group2Start = size
+                                        if (sessionState.isRunning) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "stop",
+                                                    label = KettuStrings.t("Stop"),
+                                                    icon = KettuIcon.Stop,
+                                                    iconTint = colors.dangerStrong,
+                                                    enabled = isOnline,
+                                                    dividerBefore = size > 0,
+                                                ) { sessionModel.stopTurn() },
+                                            )
+                                        } else if (lastTurnFailed) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "retry",
+                                                    label = KettuStrings.t("Retry"),
+                                                    icon = KettuIcon.Refresh,
+                                                    enabled = isOnline,
+                                                    dividerBefore = size > 0,
+                                                ) { sessionModel.retryTurn() },
+                                            )
+                                        }
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "rename",
+                                                label = KettuStrings.t("Rename session"),
+                                                icon = KettuIcon.Rename,
+                                                enabled = isOnline,
+                                                dividerBefore = size == group2Start && group2Start > 0,
+                                            ) { showRenameDialog = true },
+                                        )
+                                        if (!subSession) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "pin",
+                                                    label = if (summary?.isPinned == true) KettuStrings.t("Unpin session") else KettuStrings.t("Pin session"),
+                                                    icon = if (summary?.isPinned == true) KettuIcon.Unpin else KettuIcon.Pin,
+                                                    enabled = isOnline,
+                                                ) { host.togglePinSession(sessionRef.sessionId, summary?.isPinned != true) },
+                                            )
+                                        }
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "unread",
+                                                label = if (isUnread) KettuStrings.t("Mark as read") else KettuStrings.t("Mark as unread"),
+                                                icon = if (isUnread) KettuIcon.MailOpen else KettuIcon.Mail,
+                                                enabled = isOnline,
+                                            ) {
+                                                host.markSessionUnread(sessionRef.sessionId, !isUnread)
+                                                if (!isUnread) app.showToast(KettuStrings.t("Marked as unread"))
+                                            },
+                                        )
+                                        if (!isSubagent) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "fork",
+                                                    label = KettuStrings.t("Fork session"),
+                                                    icon = KettuIcon.GitFork,
+                                                    enabled = isOnline,
+                                                ) {
+                                                    forkChoiceTargetEntryId = null
+                                                    showForkChoiceSheet = true
+                                                },
+                                            )
+                                        }
+                                        if (!isSubagent && !subSession) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "subsession",
+                                                    label = KettuStrings.t("New sub-session"),
+                                                    icon = KettuIcon.Subsession,
+                                                    enabled = isOnline,
+                                                ) { onNavigate(AppRoute.NewSubSession(sessionRef)) },
+                                            )
+                                        }
+                                        if (prUrl != null) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "pr",
+                                                    label = if (prNum != null) KettuStrings.tf("Pull request #%lld", prNum) else KettuStrings.t("Pull request"),
+                                                    icon = KettuIcon.Pr,
+                                                ) { pendingExternalUrl = prUrl },
+                                            )
+                                        }
+
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "export",
+                                                label = KettuStrings.t("Export conversation…"),
+                                                icon = KettuIcon.Share,
+                                                dividerBefore = true,
+                                            ) { showExportSheet = true },
+                                        )
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "delegate",
+                                                label = KettuStrings.t("Continue on another computer…"),
+                                                icon = KettuIcon.Swap,
+                                            ) { showDelegateSheet = true },
+                                        )
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "copy_cli",
+                                                label = KettuStrings.t("Copy CLI resume command"),
+                                                icon = KettuIcon.Terminal,
+                                            ) {
+                                                val resumeCmd = buildCliResumeCommand(agentId, summary?.acpSessionId ?: sessionRef.sessionId)
+                                                clipboard.setText(AnnotatedString(resumeCmd))
+                                                app.showToast(KettuStrings.t("Resume command copied"))
+                                            },
+                                        )
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "copy_id",
+                                                label = KettuStrings.t("Copy session ID"),
+                                                icon = KettuIcon.Copy,
+                                            ) {
+                                                val targetId = SessionIdCopyActions.sessionIdToCopy(
+                                                    sessionId = sessionRef.sessionId,
+                                                    view = sessionState.sessionView,
+                                                    summary = summary,
+                                                )
+                                                if (targetId != null) {
+                                                    clipboard.setText(AnnotatedString(targetId))
+                                                    app.showToast(KettuStrings.t("Session ID copied"))
+                                                }
+                                            },
+                                        )
+                                        if (wt != null) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "worktree",
+                                                    label = KettuStrings.tf("Remove worktree · %@", wt.branch),
+                                                    icon = KettuIcon.Branch,
+                                                    enabled = isOnline,
+                                                ) { showWorktreeSheet = true },
+                                            )
+                                        }
+                                        if (summary?.isBotWork == true) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "detach",
+                                                    label = KettuStrings.t("Detach to session"),
+                                                    icon = KettuIcon.Unlink,
+                                                    enabled = isOnline,
+                                                ) {
+                                                    host.detachBotSession(sessionRef.sessionId) {
+                                                        app.showToast(KettuStrings.t("Detached to normal session"))
+                                                    }
+                                                },
+                                            )
+                                        }
+
+                                        if (!subSession || isArchived) {
+                                            add(
+                                                KettuCouiMenuItem(
+                                                    id = "archive",
+                                                    label = if (isArchived) KettuStrings.t("Unarchive session") else KettuStrings.t("Archive session"),
+                                                    icon = KettuIcon.Archive,
+                                                    enabled = isOnline,
+                                                    dividerBefore = true,
+                                                ) {
+                                                    if (isArchived) {
+                                                        host.unarchiveSession(sessionRef.sessionId)
+                                                    } else {
+                                                        host.archiveSession(sessionRef.sessionId)
+                                                        onBack()
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "delete",
+                                                label = KettuStrings.t("Delete session"),
+                                                icon = KettuIcon.Trash,
+                                                iconTint = colors.dangerStrong,
+                                                enabled = isOnline,
+                                                dividerBefore = subSession && !isArchived,
+                                            ) { showDeleteConfirm = true },
+                                        )
+                                    }
+                                    KettuCouiMoreMenu(
+                                        expanded = showTitleMenu,
+                                        onDismissRequest = { showTitleMenu = false },
+                                        items = menuItems,
+                                        anchor = null,
+                                        offset = androidx.compose.ui.unit.DpOffset(0.dp, 4.dp),
+                                        headerText = title,
+                                    )
+                                },
+                                onBack = onBack,
+                                onTitleClick = { showTitleMenu = true },
+                                onPanelsClick = {
+                                    if (onOpenWorkbench != null) {
+                                        onOpenWorkbench()
+                                    } else {
+                                        showPanelsSheet = true
+                                    }
+                                },
+                                swarmChip = if (swarmCtx.hasSwarm && onOpenSwarm != null) {
+                                    {
+                                        SwarmHeaderChip(
+                                            activity = swarmCtx.activity,
+                                            open = swarmPaneOpen,
+                                            onClick = {
+                                                if (swarmPaneOpen) {
+                                                    tabletWorkbench?.close()
+                                                } else {
+                                                    onOpenSwarm()
+                                                }
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+
+                        // Routine run context banner when opened from a scheduled routine's run
+                        if (routineRun != null) {
+                            RoutineRunBanner(
+                                runRef = routineRun,
+                                onClick = { onNavigate(AppRoute.RoutineDetail(routineRun.hostId, routineRun.routineId)) },
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = sessionState.findOpen,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            SessionFindBar(
+                                query = sessionState.findQuery,
+                                matchIndex = findMatchIndex,
+                                matchCount = findMatchIds.size,
+                                searching = findingRemote,
+                                onQueryChange = { sessionModel.updateFindQuery(it) },
+                                onPrev = { jumpToFindMatch(findMatchIndex - 1) },
+                                onNext = { jumpToFindMatch(findMatchIndex + 1) },
+                                onClose = { sessionModel.toggleFind(false) },
+                            )
+                        }
+
+                        // Bot attribution strip (clicking opens BotPage; actions live in BotWorkReadOnlyBar at bottom)
+                        if (isBotWorkSession && botSessionRef != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.subtle)
+                                    .clickable { onNavigate(AppRoute.BotPage(botHomeHostId, botSessionRef.botId)) }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                BotWorkAttributionChip(
+                                    ref = botSessionRef,
+                                    sourceBadgeLabel = resolveBotSessionSourceLabel(botSessionRef, botHomeState.botRequests),
+                                )
+                                Text(
+                                    text = KettuStrings.t("Bot work session"),
+                                    style = KettuType.tag,
+                                    color = colors.ink3,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
+                            }
+                            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
+                        }
+
+                        if (!isOnline || elsewhereNames.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                if (!isOnline) {
+                                    val notice = hostState.displayNotice()
+                                    val stripMessage = when (hostState.linkVisual) {
+                                        HostLinkVisual.Connecting -> KettuStrings.t("Connecting…")
+                                        HostLinkVisual.Reconnecting ->
+                                            if (!notice.isNullOrBlank()) {
+                                                KettuStrings.tf("Reconnecting… · %@", notice)
+                                            } else {
+                                                KettuStrings.t("Reconnecting…")
+                                            }
+                                        HostLinkVisual.Failed, HostLinkVisual.Offline ->
+                                            if (!notice.isNullOrBlank()) {
+                                                KettuStrings.tf("%@ · viewing cached history", notice)
+                                            } else {
+                                                KettuStrings.t("Host offline · viewing cached history")
+                                            }
+                                        HostLinkVisual.Online -> ""
+                                    }
+                                    val showRetry = hostState.canRetry &&
+                                        host.remote != null &&
+                                        (hostState.linkVisual == HostLinkVisual.Failed || hostState.linkVisual == HostLinkVisual.Offline)
+                                    SessionGlassHeaderPill(
+                                        icon = KettuIcon.WifiOff,
+                                        text = stripMessage,
+                                        iconTint = colors.warning,
+                                        actionLabel = if (showRetry) KettuStrings.t("Retry") else null,
+                                        onAction = if (showRetry) ({ host.remote?.retry() }) else null,
+                                    )
+                                    if (hasMultipleHosts) {
+                                        SessionGlassHeaderPill(
+                                            icon = KettuIcon.Swap,
+                                            text = KettuStrings.t("Continue on another computer…"),
+                                            iconTint = colors.primaryInk,
+                                            onClick = { showDelegateSheet = true },
+                                        )
+                                    }
+                                }
+                                if (elsewhereNames.isNotEmpty()) {
+                                    SessionGlassHeaderPill(
+                                        icon = KettuIcon.Eye,
+                                        text = KettuStrings.tf("Also open on %@", elsewhereNames.joinToString(", ")),
+                                        iconTint = colors.info,
+                                        onClick = { showViewersSheet = true },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (worktree != null && worktree.state in setOf("setup", "setup-failed", "missing", "gone")) {
+                            WorktreeStatusCard(
+                                worktree = worktree,
+                                busy = worktreeBusy,
+                                onRetry = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.retryWorktreeSetup(sessionRef.sessionId) }
+                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Retry failed")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                                onSkip = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.skipWorktreeSetup(sessionRef.sessionId) }
+                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Skip failed")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                                onViewLog = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.worktreeSetupLog(sessionRef.sessionId) }
+                                            .onSuccess { log -> worktreeLogText = log.ifBlank { KettuStrings.t("No setup log available.") } }
+                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed to load log")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    // Floating centered glass PlanStrip directly below the top bar chrome
+                    if (showFloatingPlanStrip) {
+                        FloatingPlanStrip(
+                            plan = plan,
+                            isRunning = sessionState.isRunning,
+                            modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp),
+                        )
+                    }
+                }
             }
 
-            // Sibling 2: floating bottom chrome overlay (centered JumpButton / WaitingBelowChip + glass tray)
+            // Sibling 3: floating bottom chrome overlay (centered JumpButton / WaitingBelowChip + glass tray)
             val botWorkFallbackRequests = if (isBotWorkSession && botSessionRef != null && botWorkDirectRestricted) {
                 pendingRequests.filter { it.isBotWorkHostRestricted }
             } else {
@@ -2415,148 +2697,10 @@ fun SessionScreen(
             }
         }
     }
-    }
 
     // ========================================================================
     // 各类菜单、面板网格、Worktree、重命名、删除、侧聊、图片预览与外链确认弹窗
     // ========================================================================
-
-    if (showTitleMenu) {
-        val isUnread = summary?.isUnread == true
-        SessionTitleMenuSheet(
-            title = title,
-            summary = summary,
-            agentId = agentId,
-            sessionId = sessionRef.sessionId,
-            isOnline = isOnline,
-            isRunning = sessionState.isRunning,
-            lastTurnFailed = lastTurnFailed,
-            archived = isArchived,
-            subSession = (summary?.parentId ?: view?.parentId) != null,
-            isSubagent = isSubagent,
-            isUnread = isUnread,
-            hasOutline = outlineEntries.isNotEmpty(),
-            hasBranches = branchesResult?.hasBranches == true,
-            branchCount = branchesResult?.branchCount ?: 0,
-            onOutline = {
-                showTitleMenu = false
-                showOutlineSheet = true
-            },
-            onBranches = {
-                showTitleMenu = false
-                showBranchesSheet = true
-            },
-            onRename = {
-                showTitleMenu = false
-                showRenameDialog = true
-            },
-            onFork = {
-                showTitleMenu = false
-                forkChoiceTargetEntryId = null
-                showForkChoiceSheet = true
-            },
-            onNewSubSession = if (!isSubagent && (summary?.parentId ?: view?.parentId) == null) {
-                {
-                    showTitleMenu = false
-                    onNavigate(AppRoute.NewSubSession(sessionRef))
-                }
-            } else {
-                null
-            },
-            onToggleUnread = {
-                showTitleMenu = false
-                host.markSessionUnread(sessionRef.sessionId, !isUnread)
-                if (!isUnread) {
-                    app.showToast(KettuStrings.t("Marked as unread"))
-                }
-            },
-            onOpenPullRequest = summary?.pr?.url?.takeIf { it.isNotBlank() }?.let { prUrl ->
-                {
-                    showTitleMenu = false
-                    pendingExternalUrl = prUrl
-                }
-            },
-            onStop = {
-                showTitleMenu = false
-                sessionModel.stopTurn()
-            },
-            onRetry = {
-                showTitleMenu = false
-                sessionModel.retryTurn()
-            },
-            onExport = {
-                showTitleMenu = false
-                showExportSheet = true
-            },
-            onContinueElsewhere = {
-                showTitleMenu = false
-                showDelegateSheet = true
-            },
-            onManageWorktree = {
-                showTitleMenu = false
-                showWorktreeSheet = true
-            },
-            onCopySessionId = {
-                showTitleMenu = false
-                val targetId = SessionIdCopyActions.sessionIdToCopy(
-                    sessionId = sessionRef.sessionId,
-                    view = sessionState.sessionView,
-                    summary = summary,
-                )
-                if (targetId != null) {
-                    clipboard.setText(AnnotatedString(targetId))
-                    app.showToast(KettuStrings.t("Session ID copied"))
-                }
-            },
-            onCopyResumeCommand = {
-                showTitleMenu = false
-                val resumeCmd = buildCliResumeCommand(agentId, summary?.acpSessionId ?: sessionRef.sessionId)
-                clipboard.setText(AnnotatedString(resumeCmd))
-                app.showToast(KettuStrings.t("Resume command copied"))
-            },
-            onFind = {
-                showTitleMenu = false
-                sessionModel.toggleFind(true)
-            },
-            onOpenSideChat = {
-                showTitleMenu = false
-                sideChatInitialQuote = null
-                showSideChat = true
-            },
-            onSessionInfo = {
-                showTitleMenu = false
-                showSessionInfo = true
-            },
-            onTogglePin = {
-                showTitleMenu = false
-                host.togglePinSession(sessionRef.sessionId, summary?.isPinned != true)
-            },
-            onToggleArchive = {
-                showTitleMenu = false
-                if (isArchived) {
-                    host.unarchiveSession(sessionRef.sessionId)
-                } else {
-                    host.archiveSession(sessionRef.sessionId)
-                    onBack()
-                }
-            },
-            onDetachFromBot = if (summary?.isBotWork == true) {
-                {
-                    showTitleMenu = false
-                    host.detachBotSession(sessionRef.sessionId) {
-                        app.showToast(KettuStrings.t("Detached to normal session"))
-                    }
-                }
-            } else {
-                null
-            },
-            onDelete = {
-                showTitleMenu = false
-                showDeleteConfirm = true
-            },
-            onDismiss = { showTitleMenu = false },
-        )
-    }
 
     if (showOutlineSheet) {
         SessionOutlineSheet(

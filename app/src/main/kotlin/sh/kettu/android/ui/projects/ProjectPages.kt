@@ -1,7 +1,10 @@
 package sh.kettu.android.ui.projects
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,18 +99,38 @@ import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.DustKey
 import sh.kettu.android.ui.common.DustPart
 import sh.kettu.android.ui.common.HostLinkVisual
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.search.CouiSearchBarDefaults
+import com.itos.coui.search.SearchBar as CouiSearchBar
+import com.itos.coui.search.rememberCouiSearchBarState
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuDialogTextField
-import sh.kettu.android.ui.common.KettuGlassIconButton
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.KettuTopBarIconButton
+import sh.kettu.android.ui.common.rememberKettuTopBarGlassMaterial
+import sh.kettu.android.ui.common.rememberKettuTopBarGlassShadow
 import sh.kettu.android.ui.common.LazyListKeyUtils
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalDustCoordinator
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.DashedFolderMark
+import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.SessionIdCopyActions
 import sh.kettu.android.ui.common.SwipeRevealRow
@@ -122,6 +146,8 @@ import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.rememberKettuHazeState
+import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.android.ui.home.ArchiveProjectConfirmDialog
 import sh.kettu.android.ui.home.ArchiveSessionAsk
 import sh.kettu.android.ui.home.ArchiveSessionConfirmSheet
@@ -383,91 +409,37 @@ fun ProjectPageScreen(
     }
 
     val hazeState = rememberKettuHazeState()
+    val couiBackdrop = rememberCouiBackdrop()
+    val listState = rememberLazyListState()
+    val listScrolled by rememberLazyListScrolledState(listState)
+    val topBarVeilAlpha by animateFloatAsState(
+        targetValue = if (filteredNodes.isNotEmpty() && listScrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "projectCouiTopBarVeil",
+    )
+    val statusBarTop = rememberTopSafeInsetDp()
+    val topBarOverlayPadding = statusBarTop + PHONE_TOP_BAR_HEIGHT_DP.dp
 
     CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.app),
         ) {
-            // Centered dual-line top bar with corner-badged Back button + in-place quick switcher
-            ProjectTopBar(
-                app = app,
-                hostId = host.id,
-                hostState = hostState,
-                project = project,
-                currentSessionSort = currentItem.currentSessionSort,
-                isRepo = isRepo,
-                sessionCount = allNodes.size,
-                hasTitleMenu = hasTitleMenu,
-                switcherChoices = switcherChoices,
-                activePath = activePath,
-                switcherMenuOpen = switcherMenuOpen,
-                onSwitcherMenuChange = { switcherMenuOpen = it },
-                onSwitchProject = ::switchInPlace,
-                onEditProject = { editingProjectOpen = true },
-                onPinProjectToggle = {
-                    val p = project ?: return@ProjectTopBar
-                    scope.launch {
-                        ProjectRpcActions.pinProject(host, p.path, p.pinnedAt == null)
-                            .onFailure { host.reportActionError(it.message) }
-                    }
-                },
-                onChangeSessionSort = { sort ->
-                    scope.launch {
-                        ProjectRpcActions.setProjectSessionSort(host, activePath, sort)
-                            .onFailure { host.reportActionError(it.message) }
-                    }
-                },
-                botsAtWork = botsAtWork,
-                onOpenActiveBots = { activeBotsOpen = true },
-                moreMenuOpen = moreMenuOpen,
-                onMoreMenuChange = { moreMenuOpen = it },
-                online = online,
-                hasPanelSession = currentItem.panelSession != null,
-                worktreesCount = worktreesByPath.size,
-                onBack = onBack,
-                onOpenPanel = { kind ->
-                    val sid = currentItem.panelSession?.id
-                    val path = activePath
-                    if (sid != null) {
-                        onNavigate(AppRoute.SessionPanel(SessionRef(host.id, sid), kind))
-                    } else if (path != null && (kind == SessionPanelKind.Files || kind == SessionPanelKind.Changes)) {
-                        onNavigate(AppRoute.ProjectPanel(host.id, path, kind))
-                    }
-                },
-                onImportSessions = { importingOpen = true },
-                onOpenTerminal = {
-                    val sid = currentItem.panelSession?.id
-                    if (sid != null) {
-                        onNavigate(AppRoute.SessionPanel(SessionRef(host.id, sid), SessionPanelKind.Terminal))
-                    }
-                },
-                onOpenWorktreeSettings = {
-                    activePath?.let { onNavigate(AppRoute.ProjectWorktreeSettings(host.id, it)) }
-                },
-                onOpenWorktrees = {
-                    activePath?.let { onNavigate(AppRoute.ProjectWorktrees(host.id, it)) }
-                },
-                onArchiveProject = { archivingProjectOpen = true },
-                onRemoveProject = { removingOpen = true },
-            )
-
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .couiBackdrop(couiBackdrop)
+                    .background(colors.app)
+                    .kettuHazeSource(hazeState),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .kettuHazeSource(hazeState),
-                ) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     if (activePath != null && project == null) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .padding(top = topBarOverlayPadding),
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
@@ -482,78 +454,91 @@ fun ProjectPageScreen(
                                 )
                             }
                         }
-                    } else {
-                        // Live search bar
+                    } else if (filteredNodes.isEmpty()) {
+                        // Live search bar pinned below top bar when empty
                         ProjectSearchBar(
                             query = query,
                             onQueryChange = { query = it },
                             placeholder = KettuStrings.tf("Search %d sessions", allNodes.size),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .padding(top = topBarOverlayPadding)
+                                .padding(vertical = 4.dp),
                         )
 
-                        if (filteredNodes.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp),
-                                contentAlignment = Alignment.Center,
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(
-                                        icon = if (trimmedQuery.isNotEmpty()) KettuIcon.Search else KettuIcon.Sessions,
-                                        size = 30.dp,
-                                        tint = colors.ink3,
-                                    )
+                                KettuIconView(
+                                    icon = if (trimmedQuery.isNotEmpty()) KettuIcon.Search else KettuIcon.Sessions,
+                                    size = 30.dp,
+                                    tint = colors.ink3,
+                                )
+                                Text(
+                                    text = if (trimmedQuery.isNotEmpty()) {
+                                        KettuStrings.tf("No results for \"%@\"", trimmedQuery)
+                                    } else {
+                                        KettuStrings.t("No sessions yet")
+                                    },
+                                    style = KettuType.rowTitle,
+                                    color = colors.ink,
+                                )
+                                if (trimmedQuery.isEmpty()) {
                                     Text(
-                                        text = if (trimmedQuery.isNotEmpty()) {
-                                            KettuStrings.tf("No results for \"%@\"", trimmedQuery)
+                                        text = if (project == null) {
+                                            KettuStrings.tf("No sessions outside a project on %@.", hostState.name)
                                         } else {
-                                            KettuStrings.t("No sessions yet")
+                                            KettuStrings.tf("Sessions started in %@ show here.", project.name)
                                         },
-                                        style = KettuType.rowTitle,
-                                        color = colors.ink,
+                                        style = KettuType.facts,
+                                        color = colors.ink3,
                                     )
-                                    if (trimmedQuery.isEmpty()) {
-                                        Text(
-                                            text = if (project == null) {
-                                                KettuStrings.tf("No sessions outside a project on %@.", hostState.name)
-                                            } else {
-                                                KettuStrings.tf("Sessions started in %@ show here.", project.name)
-                                            },
-                                            style = KettuType.facts,
-                                            color = colors.ink3,
-                                        )
-                                    }
-                                    if (archivedCount > 0 && trimmedQuery.isEmpty()) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        ProjectArchivedFootRow(
-                                            count = archivedCount,
-                                            onClick = {
-                                                onNavigate(
-                                                    AppRoute.ArchivedSessions(
-                                                        hostId = host.id,
-                                                        projectPath = activePath,
-                                                        noProject = activePath == null,
-                                                    ),
-                                                )
-                                            },
-                                        )
-                                    }
+                                }
+                                if (archivedCount > 0 && trimmedQuery.isEmpty()) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    ProjectArchivedFootRow(
+                                        count = archivedCount,
+                                        onClick = {
+                                            onNavigate(
+                                                AppRoute.ArchivedSessions(
+                                                    hostId = host.id,
+                                                    projectPath = activePath,
+                                                    noProject = activePath == null,
+                                                ),
+                                            )
+                                        },
+                                    )
                                 }
                             }
-                        } else {
-                            val pinnedShown = groups.firstOrNull()?.kind is ProjectSessionGroup.Kind.Pinned
-                            LazyColumn(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                contentPadding = PaddingValues(bottom = 104.dp),
-                            ) {
-                                val deduplicatedGroups = LazyListKeyUtils.deduplicateAcrossSections(
+                        }
+                    } else {
+                        val pinnedShown = groups.firstOrNull()?.kind is ProjectSessionGroup.Kind.Pinned
+                        LazyColumn(
+                            state = listState,
+                            overscrollEffect = rememberCouiOverscrollEffect(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentPadding = PaddingValues(top = topBarOverlayPadding, bottom = 104.dp),
+                        ) {
+                            // Live search bar scrolls smoothly beneath COUI progressive-blur top bar
+                            item(key = "project_search_bar", contentType = "project_search_bar") {
+                                ProjectSearchBar(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    placeholder = KettuStrings.tf("Search %d sessions", allNodes.size),
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                )
+                            }
+
+                            val deduplicatedGroups = LazyListKeyUtils.deduplicateAcrossSections(
                                     sections = groups.map { it.kind to it.items },
                                     keyOf = { it.stableListKey },
                                 )
@@ -646,6 +631,85 @@ fun ProjectPageScreen(
                     }
                 }
 
+                // Overlaid COUI-Kit top bar with progressive blur & COUI-Kit TopAppBarButton actions
+                CompositionLocalProvider(
+                    LocalCouiContentBackdrop provides couiBackdrop,
+                    LocalInsideCouiTopAppBarSurface provides true,
+                ) {
+                    TopAppBarSurface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(),
+                        backdrop = couiBackdrop,
+                        gradientColor = colors.app,
+                        backgroundAlpha = topBarVeilAlpha.coerceAtLeast(0.92f),
+                        dark = colors.isDark,
+                    ) {
+                        ProjectTopBar(
+                            app = app,
+                            hostId = host.id,
+                            hostState = hostState,
+                            project = project,
+                            currentSessionSort = currentItem.currentSessionSort,
+                            isRepo = isRepo,
+                            sessionCount = allNodes.size,
+                            hasTitleMenu = hasTitleMenu,
+                            switcherChoices = switcherChoices,
+                            activePath = activePath,
+                            switcherMenuOpen = switcherMenuOpen,
+                            onSwitcherMenuChange = { switcherMenuOpen = it },
+                            onSwitchProject = ::switchInPlace,
+                            onEditProject = { editingProjectOpen = true },
+                            onPinProjectToggle = {
+                                val p = project ?: return@ProjectTopBar
+                                scope.launch {
+                                    ProjectRpcActions.pinProject(host, p.path, p.pinnedAt == null)
+                                        .onFailure { host.reportActionError(it.message) }
+                                }
+                            },
+                            onChangeSessionSort = { sort ->
+                                scope.launch {
+                                    ProjectRpcActions.setProjectSessionSort(host, activePath, sort)
+                                        .onFailure { host.reportActionError(it.message) }
+                                }
+                            },
+                            botsAtWork = botsAtWork,
+                            onOpenActiveBots = { activeBotsOpen = true },
+                            moreMenuOpen = moreMenuOpen,
+                            onMoreMenuChange = { moreMenuOpen = it },
+                            online = online,
+                            hasPanelSession = currentItem.panelSession != null,
+                            worktreesCount = worktreesByPath.size,
+                            overlaid = true,
+                            onBack = onBack,
+                            onOpenPanel = { kind ->
+                                val sid = currentItem.panelSession?.id
+                                val path = activePath
+                                if (sid != null) {
+                                    onNavigate(AppRoute.SessionPanel(SessionRef(host.id, sid), kind))
+                                } else if (path != null && (kind == SessionPanelKind.Files || kind == SessionPanelKind.Changes)) {
+                                    onNavigate(AppRoute.ProjectPanel(host.id, path, kind))
+                                }
+                            },
+                            onImportSessions = { importingOpen = true },
+                            onOpenTerminal = {
+                                val sid = currentItem.panelSession?.id
+                                if (sid != null) {
+                                    onNavigate(AppRoute.SessionPanel(SessionRef(host.id, sid), SessionPanelKind.Terminal))
+                                }
+                            },
+                            onOpenWorktreeSettings = {
+                                activePath?.let { onNavigate(AppRoute.ProjectWorktreeSettings(host.id, it)) }
+                            },
+                            onOpenWorktrees = {
+                                activePath?.let { onNavigate(AppRoute.ProjectWorktrees(host.id, it)) }
+                            },
+                            onArchiveProject = { archivingProjectOpen = true },
+                            onRemoveProject = { removingOpen = true },
+                        )
+                    }
+                }
+
                 // Floating Liquid Glass bottom capsule: "New session in <Project>" + default model pill
                 if (activePath == null || project != null) {
                     ProjectNewSessionBar(
@@ -675,7 +739,6 @@ fun ProjectPageScreen(
                 }
             }
         }
-    }
 
     // Import sessions sheet
     if (importingOpen && project != null) {
@@ -920,6 +983,7 @@ private fun ProjectTopBar(
     onOpenWorktrees: () -> Unit,
     onArchiveProject: () -> Unit,
     onRemoveProject: () -> Unit,
+    overlaid: Boolean = false,
 ) {
     val colors = Palette.colors
     var switcherEverOpened by remember { mutableStateOf(false) }
@@ -937,7 +1001,7 @@ private fun ProjectTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.app)
+            .then(if (overlaid) Modifier else Modifier.background(colors.app))
             .topSafeInsetPadding(),
     ) {
         Row(
@@ -978,18 +1042,20 @@ private fun ProjectTopBar(
                 )
             }
 
-            // Centered dual-line title + in-place quick switcher DropdownMenu
+            // Left-aligned dual-line title + in-place quick switcher DropdownMenu next to back button
             Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.spacedBy(1.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = hasTitleMenu) { onSwitcherMenuChange(true) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1039,73 +1105,46 @@ private fun ProjectTopBar(
                     }
                 }
 
-                if (switcherEverOpened || switcherMenuOpen) {
-                    DropdownMenu(
-                        expanded = switcherMenuOpen,
-                        onDismissRequest = { onSwitcherMenuChange(false) },
-                    ) {
+                val switcherItems = buildList {
                     switcherChoices.forEach { choice ->
                         val choicePath = choice.project?.path
                         val isCurrent = choicePath == activePath
-                        val sessLabel = KettuStrings.tf("%d sessions", choice.nodes.size)
-                        val subtitle = if (choice.project != null && choice.project.name in duplicateNames) {
-                            "${shortenPath(choice.project.path)} · $sessLabel"
+                        val label = if (choice.project != null && choice.project.name in duplicateNames) {
+                            val parent = choice.project.path.trimEnd('/').substringBeforeLast('/', "").substringAfterLast('/')
+                            if (parent.isNotBlank()) "${choice.displayName} · $parent" else choice.displayName
                         } else {
-                            sessLabel
+                            choice.displayName
                         }
-                        DropdownMenuItem(
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(
-                                        text = choice.displayName,
-                                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                        color = colors.ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = subtitle,
-                                        style = KettuType.facts,
-                                        color = colors.ink3,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            },
-                            leadingIcon = {
-                                if (choice.project != null) {
-                                    ProjectIconMark(
-                                        icon = choice.project.icon,
-                                        size = 16.dp,
-                                        isRepository = choice.project.isRepository,
-                                    )
-                                } else {
-                                    DashedFolderMark(size = 16.dp, color = colors.iconInk)
-                                }
-                            },
-                            trailingIcon = if (isCurrent) {
-                                { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                            } else null,
-                            onClick = {
-                                onSwitcherMenuChange(false)
-                                onSwitchProject(choicePath)
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "proj_${choicePath ?: "__none__"}",
+                                label = label,
+                                icon = if (choice.project != null) KettuIcon.Folder else KettuIcon.FolderOpen,
+                                selected = isCurrent,
+                                onClick = { onSwitchProject(choicePath) },
+                            ),
                         )
                     }
                     if (project != null) {
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Edit project…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 16.dp, tint = colors.ink) },
-                            enabled = online,
-                            onClick = {
-                                onSwitcherMenuChange(false)
-                                onEditProject()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "edit_project",
+                                label = KettuStrings.t("Edit project…"),
+                                icon = KettuIcon.Edit,
+                                enabled = online,
+                                dividerBefore = switcherChoices.isNotEmpty(),
+                                onClick = onEditProject,
+                            ),
                         )
                     }
-                    }
                 }
+                KettuCouiMoreMenu(
+                    expanded = switcherMenuOpen,
+                    onDismissRequest = { onSwitcherMenuChange(false) },
+                    items = switcherItems,
+                    anchor = null,
+                    showSelectionCheckmark = true,
+                )
             }
 
             // Trailing: active Bots glass avatar + unified `…` glass button
@@ -1116,6 +1155,12 @@ private fun ProjectTopBar(
                 botsAtWork.firstOrNull()?.let { first ->
                     val botInteraction = remember { MutableInteractionSource() }
                     val indication = LocalIndication.current
+                    val couiBackdrop = LocalCouiContentBackdrop.current
+                    val couiRenderer = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null) {
+                        remember(couiBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+                    } else {
+                        null
+                    }
                     Box(
                         modifier = Modifier
                             .size(48.dp)
@@ -1132,16 +1177,32 @@ private fun ProjectTopBar(
                                 .kettuPressScale(pressedScale = 0.92f, interactionSource = botInteraction),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
+                            val avatarSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null && couiRenderer != null) {
+                                val circleMat = rememberKettuTopBarGlassMaterial(dark = colors.isDark, capsule = false)
+                                val circleShadow = rememberKettuTopBarGlassShadow(dark = colors.isDark, capsule = false)
+                                Modifier
+                                    .size(38.dp)
+                                    .couiGlassPanel(
+                                        backdrop = couiBackdrop,
+                                        renderer = couiRenderer,
+                                        dark = colors.isDark,
+                                        shape = CouiShape(19.dp, 2f),
+                                        material = circleMat,
+                                        shadow = circleShadow,
+                                    )
+                                    .indication(interactionSource = botInteraction, indication = indication)
+                            } else {
+                                Modifier
                                     .size(38.dp)
                                     .kettuGlass(
                                         shape = CircleShape,
                                         style = KettuGlassStyle.Surface,
-                                        hazeState = null,
                                         shadowElevation = 4.dp,
                                     )
-                                    .indication(interactionSource = botInteraction, indication = indication),
+                                    .indication(interactionSource = botInteraction, indication = indication)
+                            }
+                            Box(
+                                modifier = avatarSurfaceModifier,
                                 contentAlignment = Alignment.Center,
                             ) {
                                 BotAvatarView(
@@ -1180,190 +1241,155 @@ private fun ProjectTopBar(
                 }
 
                 Box {
-                    KettuGlassIconButton(
+                    val moreAnchor = rememberCouiMenuAnchor()
+                    KettuTopBarIconButton(
                         icon = KettuIcon.More,
                         contentDescription = KettuStrings.t("More"),
                         onClick = { onMoreMenuChange(true) },
                         tint = colors.ink2,
-                        hazeState = null,
+                        modifier = Modifier.couiMenuAnchor(moreAnchor),
                     )
 
                     if (moreMenuEverOpened || moreMenuOpen) {
-                        DropdownMenu(
-                            expanded = moreMenuOpen,
-                            onDismissRequest = { onMoreMenuChange(false) },
-                        ) {
+                        val moreItems = buildList {
                             if (project != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = if (project.pinnedAt != null) KettuStrings.t("Unpin project") else KettuStrings.t("Pin project"),
-                                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                            color = colors.ink,
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        KettuIconView(
-                                            icon = if (project.pinnedAt != null) KettuIcon.Unpin else KettuIcon.Pin,
-                                            size = 16.dp,
-                                            tint = colors.ink,
-                                        )
-                                    },
-                                    enabled = online,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onPinProjectToggle()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "pin",
+                                        label = if (project.pinnedAt != null) KettuStrings.t("Unpin project") else KettuStrings.t("Pin project"),
+                                        icon = if (project.pinnedAt != null) KettuIcon.Unpin else KettuIcon.Pin,
+                                        enabled = online,
+                                    ) { onPinProjectToggle() },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(KettuStrings.t("Sort by"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink)
-                                        Text(sessionSortLabel(currentSessionSort), style = KettuType.facts, color = colors.ink3)
-                                    }
-                                },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Sort, size = 16.dp, tint = colors.ink) },
-                                trailingIcon = { KettuIconView(icon = KettuIcon.ChevronRight, size = 14.dp, tint = colors.faint) },
-                                enabled = online,
-                                onClick = {
-                                    onMoreMenuChange(false)
-                                    sortMenuOpen = true
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "sort",
+                                    label = KettuStrings.t("Sort by"),
+                                    icon = KettuIcon.Sort,
+                                    enabled = online,
+                                    children = listOf(
+                                        SessionSort.ACTIVITY to KettuStrings.t("Recent activity"),
+                                        SessionSort.CREATED to KettuStrings.t("Created"),
+                                        SessionSort.NAME to KettuStrings.t("Name"),
+                                        SessionSort.CUSTOM to KettuStrings.t("Custom"),
+                                    ).map { (option, label) ->
+                                        KettuCouiMenuItem(
+                                            id = "sort_${option.name}",
+                                            label = label,
+                                            selected = currentSessionSort == option,
+                                        ) { onChangeSessionSort(option) }
+                                    },
+                                ),
                             )
                             if (project != null) {
-                                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Files"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Folder, size = 16.dp, tint = colors.ink) },
-                                    enabled = online,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onOpenPanel(SessionPanelKind.Files)
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "files",
+                                        label = KettuStrings.t("Files"),
+                                        icon = KettuIcon.Folder,
+                                        enabled = online,
+                                        dividerBefore = true,
+                                    ) { onOpenPanel(SessionPanelKind.Files) },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Changes"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Branch, size = 16.dp, tint = colors.ink) },
-                                    enabled = online,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onOpenPanel(SessionPanelKind.Changes)
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "changes",
+                                        label = KettuStrings.t("Changes"),
+                                        icon = KettuIcon.Branch,
+                                        enabled = online,
+                                    ) { onOpenPanel(SessionPanelKind.Changes) },
                                 )
                                 if (hasPanelSession) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Artifacts"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.Artifacts, size = 16.dp, tint = colors.ink) },
-                                        enabled = online,
-                                        onClick = {
-                                            onMoreMenuChange(false)
-                                            onOpenPanel(SessionPanelKind.Artifacts)
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "artifacts",
+                                            label = KettuStrings.t("Artifacts"),
+                                            icon = KettuIcon.Artifacts,
+                                            enabled = online,
+                                        ) { onOpenPanel(SessionPanelKind.Artifacts) },
                                     )
                                 }
-                                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Import sessions…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Download, size = 16.dp, tint = colors.ink) },
-                                    enabled = online && !project.missing,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onImportSessions()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "import",
+                                        label = KettuStrings.t("Import sessions…"),
+                                        icon = KettuIcon.Download,
+                                        enabled = online && !project.missing,
+                                        dividerBefore = true,
+                                    ) { onImportSessions() },
                                 )
                                 if (hostState.terminalAllowed && hasPanelSession) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Open in terminal"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.Terminal, size = 16.dp, tint = colors.ink) },
-                                        enabled = online && !project.missing,
-                                        onClick = {
-                                            onMoreMenuChange(false)
-                                            onOpenTerminal()
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "terminal",
+                                            label = KettuStrings.t("Open in terminal"),
+                                            icon = KettuIcon.Terminal,
+                                            enabled = online && !project.missing,
+                                        ) { onOpenTerminal() },
                                     )
                                 }
                                 if (isRepo) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Worktree settings…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.GitFork, size = 16.dp, tint = colors.ink) },
-                                        enabled = online && !project.missing,
-                                        onClick = {
-                                            onMoreMenuChange(false)
-                                            onOpenWorktreeSettings()
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "worktree_settings",
+                                            label = KettuStrings.t("Worktree settings…"),
+                                            icon = KettuIcon.GitFork,
+                                            enabled = online && !project.missing,
+                                        ) { onOpenWorktreeSettings() },
                                     )
                                 }
                                 if (worktreesCount > 0) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Worktrees"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.Branch, size = 16.dp, tint = colors.ink) },
-                                        onClick = {
-                                            onMoreMenuChange(false)
-                                            onOpenWorktrees()
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "worktrees",
+                                            label = KettuStrings.t("Worktrees"),
+                                            icon = KettuIcon.Branch,
+                                        ) { onOpenWorktrees() },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Edit project…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 16.dp, tint = colors.ink) },
-                                    enabled = online,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onEditProject()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "edit",
+                                        label = KettuStrings.t("Edit project…"),
+                                        icon = KettuIcon.Edit,
+                                        enabled = online,
+                                    ) { onEditProject() },
                                 )
-                                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Archive project…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 16.dp, tint = colors.ink) },
-                                    enabled = online,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onArchiveProject()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "archive",
+                                        label = KettuStrings.t("Archive project…"),
+                                        icon = KettuIcon.Archive,
+                                        enabled = online,
+                                        dividerBefore = true,
+                                    ) { onArchiveProject() },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Remove project…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.danger) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.danger) },
-                                    enabled = online,
-                                    onClick = {
-                                        onMoreMenuChange(false)
-                                        onRemoveProject()
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "remove",
+                                        label = KettuStrings.t("Remove project…"),
+                                        icon = KettuIcon.Trash,
+                                        iconTint = colors.danger,
+                                        enabled = online,
+                                    ) { onRemoveProject() },
                                 )
                             }
                         }
-                    }
-
-                    if (sortMenuOpen) {
-                        DropdownMenu(
-                            expanded = sortMenuOpen,
-                            onDismissRequest = { sortMenuOpen = false },
-                        ) {
-                            listOf(
-                                SessionSort.ACTIVITY to KettuStrings.t("Recent activity"),
-                                SessionSort.CREATED to KettuStrings.t("Created"),
-                                SessionSort.NAME to KettuStrings.t("Name"),
-                                SessionSort.CUSTOM to KettuStrings.t("Custom"),
-                            ).forEach { (option, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label, style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    trailingIcon = if (currentSessionSort == option) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control) }
-                                    } else null,
-                                    onClick = {
-                                        sortMenuOpen = false
-                                        onChangeSessionSort(option)
-                                    },
-                                )
-                            }
-                        }
+                        KettuCouiMoreMenu(
+                            expanded = moreMenuOpen,
+                            onDismissRequest = { onMoreMenuChange(false) },
+                            items = moreItems,
+                            anchor = moreAnchor,
+                            showSelectionCheckmark = true,
+                        )
                     }
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
+        if (!overlaid) {
+            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
+        }
     }
 }
 
@@ -2007,51 +2033,37 @@ private fun ProjectSearchBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.line),
-    ) {
-        Row(
+    var expanded by remember { mutableStateOf(false) }
+    val searchBarState = rememberCouiSearchBarState(expanded || query.isNotEmpty())
+    val searchBackdrop = rememberCouiBackdrop()
+    val searchColors = CouiSearchBarDefaults.colors(dark = colors.isDark)
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Dedicated sibling surface backdrop so the COUI SearchBar never self-samples the LazyColumn.
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.ink3)
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = KettuType.facts,
-                        color = colors.faint,
-                        maxLines = 1,
-                    )
+                .matchParentSize()
+                .couiBackdrop(searchBackdrop)
+                .background(colors.app),
+        )
+        CouiSearchBar(
+            modifier = Modifier.fillMaxWidth(),
+            state = searchBarState,
+            query = query,
+            onQueryChange = onQueryChange,
+            onExpandedChange = { next ->
+                expanded = next
+                if (!next && query.isNotEmpty()) {
+                    onQueryChange("")
                 }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = KettuType.facts.copy(color = colors.ink),
-                    cursorBrush = SolidColor(colors.control),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable { onQueryChange("") },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Close, size = 11.dp, tint = colors.ink3)
-                }
-            }
-        }
+            },
+            placeholder = placeholder,
+            cancelText = KettuStrings.t("Cancel"),
+            clearDescription = KettuStrings.t("Clear"),
+            dark = colors.isDark,
+            backdrop = searchBackdrop,
+            colors = searchColors,
+        )
     }
 }
 
@@ -2469,13 +2481,13 @@ fun ProjectWorktreeSettingsScreen(
                     // Branch name template
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(KettuStrings.t("Branch name"), style = KettuType.section, color = colors.ink2)
-                        OutlinedTextField(
+                        KettuFormTextField(
                             value = branchTemplate,
                             onValueChange = { branchTemplate = it },
                             enabled = !fieldsDisabled,
                             singleLine = true,
-                            textStyle = KettuType.body.copy(fontFamily = FontFamily.Monospace),
-                            placeholder = { Text(ProjectWorktreeSettings.DEFAULT_TEMPLATE) },
+                            mono = true,
+                            placeholder = ProjectWorktreeSettings.DEFAULT_TEMPLATE,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
@@ -2491,14 +2503,15 @@ fun ProjectWorktreeSettingsScreen(
                     // Files to copy
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(KettuStrings.t("Files to copy"), style = KettuType.section, color = colors.ink2)
-                        OutlinedTextField(
+                        KettuFormTextField(
                             value = copyText,
                             onValueChange = { copyText = it },
                             enabled = !fieldsDisabled,
+                            singleLine = false,
                             minLines = 2,
                             maxLines = 6,
-                            textStyle = KettuType.body.copy(fontFamily = FontFamily.Monospace),
-                            placeholder = { Text(".env") },
+                            mono = true,
+                            placeholder = ".env",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
@@ -2511,14 +2524,15 @@ fun ProjectWorktreeSettingsScreen(
                     // Setup command
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(KettuStrings.t("Setup command"), style = KettuType.section, color = colors.ink2)
-                        OutlinedTextField(
+                        KettuFormTextField(
                             value = setupCmd,
                             onValueChange = { setupCmd = it },
                             enabled = !fieldsDisabled,
+                            singleLine = false,
                             minLines = 1,
                             maxLines = 4,
-                            textStyle = KettuType.body.copy(fontFamily = FontFamily.Monospace),
-                            placeholder = { Text("pnpm install") },
+                            mono = true,
+                            placeholder = "pnpm install",
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(

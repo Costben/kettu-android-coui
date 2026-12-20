@@ -1,5 +1,10 @@
 package sh.kettu.android.ui.marketplace
 
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import sh.kettu.android.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -142,78 +147,93 @@ fun MarketListingScreen(
                             onClick = { showPublishSheet = true },
                         )
                     }
+                    val moreAnchor = rememberCouiMenuAnchor()
                     Box {
                         MarketIconButton(
                             icon = KettuIcon.More,
+                            modifier = Modifier.couiMenuAnchor(moreAnchor),
                             enabled = !busy && listing != null,
                             onClick = { showOverflowMenu = true },
                         )
-                        DropdownMenu(
-                            expanded = showOverflowMenu,
-                            onDismissRequest = { showOverflowMenu = false },
-                            containerColor = colors.card,
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Edit details"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showEditSheet = true
-                                },
+                        val overflowItems = buildList {
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "edit_details",
+                                    label = KettuStrings.t("Edit details"),
+                                    icon = KettuIcon.Edit,
+                                    onClick = { showEditSheet = true },
+                                ),
                             )
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Change who can find it"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showVisibilitySheet = true
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "visibility",
+                                    label = KettuStrings.t("Change who can find it"),
+                                    icon = KettuIcon.Eye,
+                                    onClick = { showVisibilitySheet = true },
+                                ),
                             )
                             if (listing?.visibility == ListingVisibility.EVERYONE) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Unlist"), color = colors.ink) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        scope.launch {
-                                            busy = true
-                                            error = null
-                                            runCatching {
-                                                host.client.updateListing(
-                                                    id = listingId,
-                                                    change = ListingChange(visibility = ListingVisibility.UNLISTED),
-                                                )
-                                                app.showToast(KettuStrings.t("Visibility updated"))
-                                                reload()
-                                            }.onFailure { error = it.message }
-                                            busy = false
-                                        }
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "unlist",
+                                        label = KettuStrings.t("Unlist"),
+                                        icon = KettuIcon.Unlink,
+                                        onClick = {
+                                            scope.launch {
+                                                busy = true
+                                                error = null
+                                                runCatching {
+                                                    host.client.updateListing(
+                                                        id = listingId,
+                                                        change = ListingChange(visibility = ListingVisibility.UNLISTED),
+                                                    )
+                                                    app.showToast(KettuStrings.t("Visibility updated"))
+                                                    reload()
+                                                }.onFailure { error = it.message }
+                                                busy = false
+                                            }
+                                        },
+                                    ),
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Copy link"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    listing?.let { l ->
-                                        clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@${l.handle}/${l.slug}"))
-                                        app.showToast(KettuStrings.t("Link copied"))
-                                    }
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "copy_link",
+                                    label = KettuStrings.t("Copy link"),
+                                    icon = KettuIcon.Link,
+                                    onClick = {
+                                        listing?.let { l ->
+                                            clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@${l.handle}/${l.slug}"))
+                                            app.showToast(KettuStrings.t("Link copied"))
+                                        }
+                                    },
+                                ),
                             )
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("View as others see it"), color = colors.ink) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onNavigate(AppRoute.MarketItem(host.id, "community", listingId))
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "view_public",
+                                    label = KettuStrings.t("View as others see it"),
+                                    icon = KettuIcon.External,
+                                    onClick = { onNavigate(AppRoute.MarketItem(host.id, "community", listingId)) },
+                                ),
                             )
-                            HorizontalDivider(color = colors.lineSubtle)
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Delete listing"), color = colors.dangerStrong) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    confirmDelete = true
-                                },
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "delete_listing",
+                                    label = KettuStrings.t("Delete listing"),
+                                    icon = KettuIcon.Trash,
+                                    iconTint = colors.dangerStrong,
+                                    dividerBefore = true,
+                                    onClick = { confirmDelete = true },
+                                ),
                             )
                         }
+                        KettuCouiMoreMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false },
+                            items = overflowItems,
+                            anchor = moreAnchor,
+                        )
                     }
                 }
             },
