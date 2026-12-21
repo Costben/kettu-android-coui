@@ -34,7 +34,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -152,6 +151,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToLong
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 跨页面草稿暂存（用于空态模板套用与任务复制跳转新建页）
@@ -831,6 +831,7 @@ fun RoutinesTabScreen(
                     28.dp + closedBottomSafe
                 }
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -1968,6 +1969,7 @@ fun RoutineDetailScreen(
 
             else -> {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

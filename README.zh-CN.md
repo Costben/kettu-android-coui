@@ -12,7 +12,7 @@
 <p>
   <a href="https://github.com/KettuAI/android/releases/latest"><img src="https://img.shields.io/github/v/release/KettuAI/android?include_prereleases&label=%E7%89%88%E6%9C%AC&style=flat-square&labelColor=3f3f46&color=fa5615" alt="最新版本"></a>
   <a href="https://github.com/KettuAI/android/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdownload.kettu.sh%2Fbadges%2Fandroid-downloads.json&label=%E4%B8%8B%E8%BD%BD%E9%87%8F&style=flat-square&labelColor=3f3f46&color=15803d" alt="总下载量"></a>
-  <a href="#安装"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Android%208.0%2B-2563eb?style=flat-square&labelColor=3f3f46" alt="Android 8.0+"></a>
+  <a href="#安装"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Android%2012%2B-2563eb?style=flat-square&labelColor=3f3f46" alt="Android 12+"></a>
   <a href="./docs/development.md"><img src="https://img.shields.io/badge/%E6%8A%80%E6%9C%AF%E6%A0%88-Kotlin%20%7C%20Compose-0f766e?style=flat-square&labelColor=3f3f46" alt="Kotlin 与 Jetpack Compose"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0-71717a?style=flat-square&labelColor=3f3f46" alt="AGPL-3.0 开源许可证"></a>
 </p>
@@ -55,7 +55,7 @@ Kettu Android 版开源免费，内置应用内在线更新。局域网或 VPN �
 
 | 获取渠道        | 系统要求                                                  | 下载地址                                                                                                                                         |
 | :-------------- | :-------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **直接下载 APK** | Android 8.0（API 26）及以上 · 官方签名，支持应用内更新    | [**直接下载 `Kettu.apk`**](https://download.kettu.sh/android/latest/download/Kettu.apk) · [GitHub Releases](https://github.com/KettuAI/android/releases/latest) |
+| **直接下载 APK** | Android 12（API 31）及以上 · 官方签名，支持应用内更新    | [**直接下载 `Kettu.apk`**](https://download.kettu.sh/android/latest/download/Kettu.apk) · [GitHub Releases](https://github.com/KettuAI/android/releases/latest) |
 
 需配合电脑端 [Kettu 桌面应用](https://github.com/KettuAI/Kettu/releases/latest)（macOS、Windows、Linux）或服务器无头 Daemon 使用。在电脑端打开 **设置 › 远程访问 › 添加设备**，手机扫码即可快速配对。
 
@@ -100,7 +100,7 @@ Kettu Android 版开源免费，内置应用内在线更新。局域网或 VPN �
 | :-------------------------------------------------------------- | :------------------------------------------------------------------- |
 | [**KettuAI/Kettu**](https://github.com/KettuAI/Kettu)           | 桌面工作台（macOS、Windows、Linux）、服务端无头 Daemon 与 Web 客户端 |
 | [**KettuAI/ios**](https://github.com/KettuAI/ios)               | 原生 SwiftUI iPhone & iPad 应用（iOS 18+）                           |
-| [**KettuAI/android**](https://github.com/KettuAI/android)       | 原生 Kotlin & Jetpack Compose Android 应用（Android 8.0+）—— _本仓库_ |
+| [**KettuAI/android**](https://github.com/KettuAI/android)       | 原生 Kotlin & Jetpack Compose Android 应用（Android 12+）—— _本仓库_ |
 | [**KettuAI/harmonyos**](https://github.com/KettuAI/harmonyos)   | 社区共建纯血鸿蒙原生 ArkTS & ArkUI 应用（HarmonyOS NEXT）            |
 | [**KettuAI/relay**](https://github.com/KettuAI/relay)           | 轻量级 Go 自建中继服务（`kettu-relay`），用于端到端加密远程连接      |
 | [**KettuAI/plugins**](https://github.com/KettuAI/plugins)       | 发布于 Kettu Marketplace（`@kettu-labs`）的官方沙箱插件源码          |

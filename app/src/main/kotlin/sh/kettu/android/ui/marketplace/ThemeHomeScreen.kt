@@ -61,6 +61,7 @@ import sh.kettu.android.theme.toComposeColor
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSlider
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
@@ -836,43 +837,25 @@ private fun ThemeOptionChoiceChip(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (selected) colors.control.copy(alpha = 0.14f) else colors.subtle
-    val border = if (selected) colors.control else colors.line
-    val fg = if (selected) colors.control else colors.ink
     val swatchColor = remember(choice.swatch, mode) {
         choice.swatch?.colorFor(mode)?.let { ThemeColorRGBA.parse(it)?.toComposeColor() }
     }
-
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(bg)
-            .border(if (selected) 1.dp else 0.5.dp, border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (swatchColor != null) {
-            Box(
-                modifier = Modifier
-                    .size(11.dp)
-                    .clip(CircleShape)
-                    .background(swatchColor)
-                    .border(0.5.dp, colors.lineStrong, CircleShape),
-            )
-        }
-        Text(
-            text = choice.label.resolve(locale),
-            style = KettuType.facts.copy(
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = fg,
-            maxLines = 1,
-        )
-    }
+    KettuChipTab(
+        label = choice.label.resolve(locale),
+        selected = selected,
+        onClick = onClick,
+        leading = swatchColor?.let { swatch ->
+            {
+                Box(
+                    modifier = Modifier
+                        .size(11.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(0.5.dp, colors.lineStrong, CircleShape),
+                )
+            }
+        },
+    )
 }
 
 @Composable

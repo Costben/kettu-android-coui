@@ -105,6 +105,7 @@ import sh.kettu.kit.model.ManagedSshServer
 import sh.kettu.kit.model.Routine
 import sh.kettu.kit.model.menuAgents
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 private val DELIVERY_SECTION_REGEX = Regex("(?im)^#{1,3}\\s*(delivery|交付|交付规则)")
 
@@ -330,6 +331,7 @@ fun BotSettingsScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             state = listState,
             modifier = Modifier
                 .fillMaxSize()

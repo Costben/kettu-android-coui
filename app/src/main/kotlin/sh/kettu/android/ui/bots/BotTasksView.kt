@@ -65,6 +65,7 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
@@ -605,24 +606,11 @@ private fun BotFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) colors.primaryInk else colors.card)
-            .border(0.5.dp, if (selected) colors.primaryInk else colors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = label,
-            style = KettuType.tag.copy(fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-            color = if (selected) Color.White else colors.ink2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+    )
 }
 
 @Composable

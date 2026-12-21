@@ -151,6 +151,7 @@ import sh.kettu.android.ui.common.ImageViewerDialog
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.kettuShadow
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.common.KettuDialogTextField
 import sh.kettu.android.ui.common.KettuGlassStyle
@@ -3241,55 +3242,64 @@ private fun MessageOutlineScrubber(
         val bubbleY = (pointerY - with(density) { 26.dp.roundToPx() })
             .coerceIn(0, (trackHeightPx - with(density) { 52.dp.roundToPx() }).coerceAtLeast(0))
         val bubbleShape = RoundedCornerShape(12.dp)
-        AnimatedVisibility(
-            visible = dragging && activeEntry != null,
-            enter = fadeIn(tween(110)) + scaleIn(
-                initialScale = 0.88f,
-                transformOrigin = TransformOrigin(1f, 0.5f),
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 580f),
-            ),
-            exit = fadeOut(tween(110)) + scaleOut(
-                targetScale = 0.92f,
-                transformOrigin = TransformOrigin(1f, 0.5f),
-            ),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 26.dp)
-                .offset { IntOffset(0, bubbleY) },
-        ) {
-            shownEntry?.let { preview ->
-                Surface(
-                    shape = bubbleShape,
-                    color = colors.toast,
-                    shadowElevation = 0.dp,
-                    border = BorderStroke(0.5.dp, colors.toastInk.copy(alpha = 0.14f)),
-                    modifier = Modifier
-                        .kettuShadow(
-                            elevation = 6.dp,
-                            shape = bubbleShape,
-                            ambientAlphaLight = 0.08f,
-                            spotAlphaLight = 0.16f,
-                            ambientAlphaDark = 0.34f,
-                            spotAlphaDark = 0.56f,
-                        )
-                        .widthIn(min = 120.dp, max = 230.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+        val bubbleVisible = dragging && activeEntry != null
+        val bubbleAlpha by animateFloatAsState(
+            targetValue = if (bubbleVisible) 1f else 0f,
+            animationSpec = tween(110),
+            label = "outlineBubbleAlpha",
+        )
+        val bubbleScale by animateFloatAsState(
+            targetValue = if (bubbleVisible) 1f else 0.88f,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 580f),
+            label = "outlineBubbleScale",
+        )
+        if (bubbleAlpha > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 26.dp)
+                    .offset { IntOffset(0, bubbleY) }
+                    .unclippedAlphaLayer(
+                        alpha = bubbleAlpha,
+                        scale = bubbleScale,
+                        outsetDp = 18.dp,
+                        transformOrigin = TransformOrigin(1f, 0.5f),
+                    ),
+            ) {
+                shownEntry?.let { preview ->
+                    Surface(
+                        shape = bubbleShape,
+                        color = colors.toast,
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(0.5.dp, colors.toastInk.copy(alpha = 0.14f)),
+                        modifier = Modifier
+                            .kettuShadow(
+                                elevation = 6.dp,
+                                shape = bubbleShape,
+                                ambientAlphaLight = 0.08f,
+                                spotAlphaLight = 0.16f,
+                                ambientAlphaDark = 0.34f,
+                                spotAlphaDark = 0.56f,
+                            )
+                            .widthIn(min = 120.dp, max = 230.dp),
                     ) {
-                        Text(
-                            text = "${shownIndex + 1} / ${entries.size}",
-                            style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold).tabular,
-                            color = colors.fox,
-                        )
-                        Text(
-                            text = preview.title?.takeIf { it.isNotBlank() } ?: preview.text,
-                            style = KettuType.facts,
-                            color = colors.toastInk,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "${shownIndex + 1} / ${entries.size}",
+                                style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold).tabular,
+                                color = colors.fox,
+                            )
+                            Text(
+                                text = preview.title?.takeIf { it.isNotBlank() } ?: preview.text,
+                                style = KettuType.facts,
+                                color = colors.toastInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

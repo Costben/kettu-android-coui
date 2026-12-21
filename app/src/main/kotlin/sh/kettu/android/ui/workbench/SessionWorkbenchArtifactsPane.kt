@@ -41,6 +41,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuTag
@@ -214,27 +215,11 @@ private fun ArtifactScopeChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) colors.inkFill else colors.subtle)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            text = label,
-            style = KettuType.buttonSmall.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = if (selected) colors.onFill else colors.ink2,
-        )
-        Text(
-            text = count.toString(),
-            style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold),
-            color = if (selected) colors.onFill.copy(alpha = 0.78f) else colors.ink3,
-        )
-    }
+    KettuChipTab(
+        label = "$label  $count",
+        selected = selected,
+        onClick = onClick,
+    )
 }
 
 @Composable

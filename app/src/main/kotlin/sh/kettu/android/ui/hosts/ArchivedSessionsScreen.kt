@@ -68,6 +68,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
@@ -96,6 +97,7 @@ import sh.kettu.kit.model.ArchivedDateGroup
 import sh.kettu.kit.model.ArchivedProjectFilter
 import sh.kettu.kit.model.ArchivedSessionsModel
 import sh.kettu.kit.model.SessionSummary
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Redesigned Archived Sessions screen (1:1 parity with iOS `ArchivedSessionsView.swift` PR #122):
@@ -572,6 +574,7 @@ fun ArchivedSessionsRedesignScreen(
                 }
             } else {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -802,38 +805,26 @@ private fun ArchivedFilterChip(
     onClear: (() -> Unit)?,
 ) {
     val colors = Palette.colors
-    Surface(
-        shape = CircleShape,
-        color = if (active) colors.controlTint else colors.card,
-        border = BorderStroke(0.5.dp, if (active) colors.control.copy(alpha = 0.4f) else colors.line),
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = if (onClear != null) 6.dp else 10.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            leading()
-            Text(
-                text = label,
-                style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
-                color = if (active) colors.primaryInk else colors.ink2,
-                maxLines = 1,
-            )
-            if (onClear != null) {
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onClear),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Close, size = 11.dp, tint = colors.primaryInk)
-                }
-            } else {
-                KettuIconView(icon = KettuIcon.ChevronDown, size = 11.dp, tint = colors.ink3)
+        KettuChipTab(
+            label = label,
+            selected = active,
+            onClick = onClick,
+            leading = leading,
+        )
+        if (onClear != null) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(colors.subtle)
+                    .clickable(onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                KettuIconView(icon = KettuIcon.Close, size = 12.dp, tint = colors.ink2)
             }
         }
     }

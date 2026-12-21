@@ -74,6 +74,7 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
@@ -100,6 +101,7 @@ import sh.kettu.android.ui.common.dustAnchor
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.kettuPressScale
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberKettuHazeState
 import sh.kettu.android.ui.session.SessionBackButton
 import sh.kettu.kit.client.memoryEntries
@@ -122,6 +124,7 @@ import sh.kettu.kit.model.MemoryScope
 import sh.kettu.kit.model.SessionAttention
 import sh.kettu.kit.model.SessionSummary
 import java.util.UUID
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Bot A·V Hub matching Desktop 12-08 A·V and iOS PR #222 (`BotPage.swift`):
@@ -379,6 +382,7 @@ fun BotPageScreen(
                     .fillMaxWidth(),
             ) {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier
                         .fillMaxSize()
                         .kettuHazeSource(hazeState),
@@ -712,7 +716,10 @@ fun BotPageScreen(
                         .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .fillMaxWidth()
-                        .alpha(if (isOnline) 1f else 0.5f)
+                        .unclippedAlphaLayer(
+                            alpha = if (isOnline) 1f else 0.5f,
+                            outsetDp = 24.dp,
+                        )
                         .kettuPressScale(
                             pressedScale = 0.97f,
                             enabled = newChatEnabled,
@@ -1342,42 +1349,13 @@ private fun BotPageSearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(shape)
-            .background(colors.card)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(placeholder, style = KettuType.facts.copy(fontSize = 14.5.sp), color = colors.faint)
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = KettuType.facts.copy(fontSize = 14.5.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            KettuIconView(
-                icon = KettuIcon.XCircle,
-                size = 15.dp,
-                tint = colors.faint,
-                modifier = Modifier.clickable { onValueChange("") },
-            )
-        }
-    }
+    KettuSearchField(
+        query = value,
+        onQueryChange = onValueChange,
+        placeholder = placeholder,
+        modifier = modifier,
+        surfaceColor = Palette.colors.app,
+    )
 }
 
 /** Modal sheet listing incoming external calls held while a Bot is paused. */

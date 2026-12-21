@@ -185,6 +185,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 主机管理通用内部 UI 组件与格式化工具（同包共享）
@@ -773,6 +774,7 @@ fun HostsListScreen(
         )
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1795,6 +1797,7 @@ fun AddComputerScreen(
         )
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -3371,6 +3374,7 @@ fun PairingScreen(
         } else {
             // Paste link 模式：粘贴完整链接或裸配对片段 + 自定义本机名称
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),

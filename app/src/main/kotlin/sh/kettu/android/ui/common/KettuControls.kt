@@ -120,6 +120,9 @@ import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.progressbar.ProgressBar as CouiProgressBar
 import com.itos.coui.radiobutton.CouiRadioButtonDefaults
 import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
+import com.itos.coui.search.CouiSearchBarDefaults
+import com.itos.coui.search.SearchBar as CouiSearchBar
+import com.itos.coui.search.rememberCouiSearchBarState
 import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.slider.CouiSliderDefaults
@@ -1439,6 +1442,68 @@ fun KettuFormTextField(
                 modifier = Modifier.padding(start = 2.dp),
             )
         }
+    }
+}
+
+/**
+ * Shared COUI-Kit [CouiSearchBar]-backed search field with an attached sibling backdrop surface so
+ * the bar never self-samples scrolling lists or sheets.
+ */
+@Composable
+fun KettuSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    surfaceColor: Color = Palette.colors.app,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = Palette.colors
+    var expanded by remember { mutableStateOf(false) }
+    val searchBarState = rememberCouiSearchBarState(expanded || query.isNotEmpty())
+    val searchBackdrop = rememberCouiBackdrop()
+    val searchColors = CouiSearchBarDefaults.colors(dark = colors.isDark)
+
+    val bar: @Composable (Modifier) -> Unit = { barModifier ->
+        Box(modifier = barModifier) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .couiBackdrop(searchBackdrop)
+                    .background(surfaceColor),
+            )
+            CouiSearchBar(
+                modifier = Modifier.fillMaxWidth(),
+                state = searchBarState,
+                query = query,
+                onQueryChange = onQueryChange,
+                onExpandedChange = { next ->
+                    expanded = next
+                    if (!next && query.isNotEmpty()) {
+                        onQueryChange("")
+                    }
+                },
+                placeholder = placeholder,
+                cancelText = KettuStrings.t("Cancel"),
+                clearDescription = KettuStrings.t("Clear"),
+                dark = colors.isDark,
+                backdrop = searchBackdrop,
+                colors = searchColors,
+            )
+        }
+    }
+
+    if (trailing != null) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            bar(Modifier.weight(1f))
+            trailing()
+        }
+    } else {
+        bar(modifier.fillMaxWidth())
     }
 }
 

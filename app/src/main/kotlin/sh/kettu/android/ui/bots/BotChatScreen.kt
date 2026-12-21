@@ -312,6 +312,7 @@ import sh.kettu.kit.model.UnsentMessage
 import sh.kettu.kit.model.activeSpeed
 import sh.kettu.kit.model.shownEffortLabel
 import sh.kettu.kit.model.switches
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Contact-style Bot coordinator chat screen:
@@ -1487,6 +1488,7 @@ fun BotChatScreen(
                             )
                         }
                         LazyColumn(
+                            overscrollEffect = rememberCouiOverscrollEffect(),
                             state = listState,
                             modifier = Modifier.fillMaxSize().nestedScroll(readerScroll),
                             contentPadding = PaddingValues(top = 8.dp, bottom = threadBottomPadding),

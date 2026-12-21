@@ -16,9 +16,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -173,6 +175,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.theme.toImageVector
+import sh.kettu.android.theme.toTabImageVector
 import sh.kettu.kit.model.KettuThemeBackgroundRegion
 import sh.kettu.android.ui.board.BoardPanelScreen
 import sh.kettu.android.ui.board.ModelRequestsPanelScreen
@@ -205,6 +208,7 @@ import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.kettuShadow
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberDustCoordinator
 import sh.kettu.android.ui.common.rememberKettuHazeState
 import sh.kettu.android.ui.common.rememberKettuTopBarButtonStyle
@@ -1300,17 +1304,7 @@ private fun PhoneUnifiedTopBar(
                 modifier = Modifier.align(Alignment.CenterEnd),
             ) {
                 TopAppBarSearchAction(state = searchState) {
-                    AnimatedContent(
-                        targetState = section,
-                        transitionSpec = {
-                            val enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                                scaleIn(initialScale = 0.86f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                            val exit = fadeOut(tween(110, easing = FastOutSlowInEasing)) +
-                                scaleOut(targetScale = 0.86f, animationSpec = tween(110, easing = FastOutSlowInEasing))
-                            (enter togetherWith exit).using(androidx.compose.animation.SizeTransform(clip = false))
-                        },
-                        label = "topBarSectionAction",
-                    ) { activeSection ->
+                    UnclippedSectionActionSwap(section = section) { activeSection ->
                         when (activeSection) {
                             AppSection.Sessions -> OverviewGlassActionButton(
                                 app = app,
@@ -1375,17 +1369,7 @@ private fun PhoneUnifiedTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            AnimatedContent(
-                targetState = section,
-                transitionSpec = {
-                    val enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.86f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                    val exit = fadeOut(tween(110, easing = FastOutSlowInEasing)) +
-                        scaleOut(targetScale = 0.86f, animationSpec = tween(110, easing = FastOutSlowInEasing))
-                    (enter togetherWith exit).using(androidx.compose.animation.SizeTransform(clip = false))
-                },
-                label = "topBarSectionAction",
-            ) { activeSection ->
+            UnclippedSectionActionSwap(section = section) { activeSection ->
                 when (activeSection) {
                     AppSection.Sessions -> OverviewGlassActionButton(
                         app = app,
@@ -1418,6 +1402,67 @@ private fun PhoneUnifiedTopBar(
                 onClick = onOpenSearch,
                 iconSize = 18.dp,
             )
+        }
+    }
+}
+
+/**
+ * Cross-fades and scales the trailing top-bar action button inside an expanded offscreen layer
+ * (`120px`, matching COUI-Kit's `TopAppBarButtonGroup`), so outer drop shadows and contour glows
+ * are never square-clipped while entering or exiting.
+ */
+@Composable
+private fun UnclippedSectionActionSwap(
+    section: AppSection,
+    modifier: Modifier = Modifier,
+    content: @Composable (AppSection) -> Unit,
+) {
+    val density = LocalDensity.current
+    val outsetDp = remember(density.density) { (120f / density.density).dp }
+    val transition = updateTransition(targetState = section, label = "topBarSectionAction")
+    val activeSections = remember { androidx.compose.runtime.mutableStateListOf<AppSection>() }
+    if (section !in activeSections) {
+        activeSections.add(section)
+    }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        activeSections.forEach { active ->
+            androidx.compose.runtime.key(active) {
+                val alpha by transition.animateFloat(
+                    transitionSpec = {
+                        if (targetState == active) {
+                            tween(160, easing = FastOutSlowInEasing)
+                        } else {
+                            tween(110, easing = FastOutSlowInEasing)
+                        }
+                    },
+                    label = "topBarSectionActionAlpha",
+                ) { current -> if (current == active) 1f else 0f }
+                val scale by transition.animateFloat(
+                    transitionSpec = {
+                        if (targetState == active) {
+                            tween(180, easing = FastOutSlowInEasing)
+                        } else {
+                            tween(110, easing = FastOutSlowInEasing)
+                        }
+                    },
+                    label = "topBarSectionActionScale",
+                ) { current -> if (current == active) 1f else 0.86f }
+                Box(
+                    modifier = Modifier.unclippedAlphaLayer(
+                        alpha = alpha,
+                        scale = scale,
+                        outsetDp = outsetDp,
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    content(active)
+                }
+            }
+        }
+    }
+    LaunchedEffect(transition.currentState, transition.targetState) {
+        if (transition.currentState == transition.targetState) {
+            activeSections.removeAll { it != transition.targetState }
         }
     }
 }
@@ -1549,15 +1594,7 @@ private fun PhoneFloatingBottomBar(
                 innerGlowAlpha = 0.04f,
             )
         } else {
-            rawMaterial.copy(
-                firstColor = Color(0xDBFFFFFF),
-                firstBlendMode = android.graphics.BlendMode.SRC_OVER,
-                secondColor = Color(0x0C000000),
-                secondBlendMode = android.graphics.BlendMode.SRC_OVER,
-                blurRadius = navBlurPx,
-                edgeAlpha = 0.24f,
-                innerGlowAlpha = 0.08f,
-            )
+            rawMaterial.copy(blurRadius = navBlurPx)
         }
     }
     val rightStyle = CouiNavigationBarDefaults.coloredActionStyle(dark = dark)
@@ -1805,7 +1842,7 @@ private fun PhoneFloatingBottomBar(
                             ) {
                                 CouiIcon(
                                     modifier = Modifier.size(if (showLabels) 22.dp else 25.dp),
-                                    imageVector = remember(icon) { icon.toImageVector() },
+                                    imageVector = remember(icon, isSelected) { icon.toTabImageVector(isSelected) },
                                     contentDescription = if (showLabels) null else label,
                                     tint = itemContentColor,
                                 )

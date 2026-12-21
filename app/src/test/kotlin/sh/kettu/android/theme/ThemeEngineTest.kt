@@ -139,9 +139,9 @@ class ThemeEngineTest {
         assertEquals("Kettu", store.state.value.activeThemeName)
         assertEquals(LightKettuColors, store.state.value.resolveColors(isDark = false))
         assertEquals(DarkKettuColors, store.state.value.resolveColors(isDark = true))
-        // Built-in switches stay exact Kettu blue.
-        assertEquals(Color(0xFF3C85E9), store.state.value.resolveColors(isDark = false).switchOn)
-        assertEquals(Color(0xFF4D8DFF), store.state.value.resolveColors(isDark = true).switchOn)
+        // Built-in switches stay exact COUI Kettu blue.
+        assertEquals(Color(0xFF0A6EFF), store.state.value.resolveColors(isDark = false).switchOn)
+        assertEquals(Color(0xFF1A8CFF), store.state.value.resolveColors(isDark = true).switchOn)
     }
 
     @Test

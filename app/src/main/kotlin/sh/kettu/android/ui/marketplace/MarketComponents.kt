@@ -69,6 +69,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.ui.common.KettuRadioButton
 import sh.kettu.android.ui.common.AccountAvatar
 import sh.kettu.android.ui.common.DotMatrix
@@ -397,47 +398,12 @@ internal fun MarketSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val colors = Palette.colors
-    val fill = if (colors.isDark) colors.subtle else Color(0xFFECECEE)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(fill)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 20.dp, tint = colors.ink2)
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = KettuType.body.copy(fontSize = 15.5.sp),
-                    color = colors.ink2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = KettuType.body.copy(fontSize = 15.5.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            KettuIconView(
-                icon = KettuIcon.Close,
-                size = 18.dp,
-                tint = colors.ink3,
-                modifier = Modifier.clickable { onValueChange("") },
-            )
-        }
-    }
+    KettuSearchField(
+        query = value,
+        onQueryChange = onValueChange,
+        placeholder = placeholder,
+        surfaceColor = Palette.colors.app,
+    )
 }
 
 @Composable

@@ -44,9 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
@@ -218,16 +221,9 @@ fun rememberKettuTopBarGlassMaterial(
                 innerGlowScale = 1.0f,
             )
         } else {
-            sys.copy(
-                firstColor = Color(0x78FFFFFF),
-                firstBlendMode = BlendMode.SRC_OVER,
-                secondColor = Color(0x14000000),
-                secondBlendMode = BlendMode.SRC_OVER,
-                blurRadius = blurPx,
-                edgeAlpha = 0.24f,
-                innerGlowAlpha = 0.08f,
-                edgeWidthDp = if (capsule) 1.7f else 1.6f,
-            )
+            // Keep COUI-Kit's native light-mode ColorDodge/Luminosity recipe (white frost, no dark tint)
+            // with explicit Gaussian backdrop blur so top-bar buttons stay crisp white instead of gray.
+            sys.copy(blurRadius = blurPx)
         }
     }
 }
@@ -415,6 +411,29 @@ fun KettuGlassIconButton(
     )
 }
 
+/**
+ * Applies opacity (and optional uniform scale / translationY) inside a [graphicsLayer] whose
+ * offscreen bounds are expanded by [outsetDp] so drop shadows and COUI contour glows are never
+ * square-clipped during fade, scale, or disabled-state compositing.
+ */
+fun Modifier.unclippedAlphaLayer(
+    alpha: Float,
+    scale: Float = 1f,
+    translationY: Float = 0f,
+    outsetDp: Dp = 36.dp,
+    transformOrigin: TransformOrigin = TransformOrigin.Center,
+): Modifier = graphicsLayer {
+    this.alpha = alpha
+    this.scaleX = scale
+    this.scaleY = scale
+    this.translationY = translationY
+    this.transformOrigin = transformOrigin
+    this.clip = false
+    if (alpha < 1f || scale != 1f || translationY != 0f) {
+        this.outsets = LayerOutsets(outsetDp)
+    }
+}
+
 @Composable
 private fun KettuLegacyGlassIconButton(
     icon: KettuIcon,
@@ -469,7 +488,10 @@ private fun KettuLegacyGlassIconButton(
         Box(
             modifier = Modifier
                 .size(visualSize)
-                .alpha(if (enabled || loading) 1f else 0.45f)
+                .unclippedAlphaLayer(
+                    alpha = if (enabled || loading) 1f else 0.45f,
+                    outsetDp = 28.dp,
+                )
                 .kettuPressScale(
                     pressedScale = 0.92f,
                     enabled = interactive,

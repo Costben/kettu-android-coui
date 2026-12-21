@@ -1,8 +1,8 @@
 package sh.kettu.android.ui.live
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,6 +46,7 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.SiteIconBadge
 import sh.kettu.android.ui.common.kettuGlass
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 
 // ============================================================================
 // Shared Live Surface Building Blocks (D4 / `g6-live` & iOS LiveSurfaceParts)
@@ -294,27 +295,27 @@ fun SurfaceTapGuardBubble(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier,
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "tapGuardBubbleAlpha",
+    )
+    if (alpha <= 0.001f) return
+    Row(
+        modifier = modifier
+            .unclippedAlphaLayer(alpha = alpha, outsetDp = 20.dp)
+            .kettuGlass(shape = CircleShape, style = KettuGlassStyle.Surface)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .kettuGlass(shape = CircleShape, style = KettuGlassStyle.Surface)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            KettuIconView(icon = KettuIcon.Hand, size = 15.dp, tint = colors.control)
-            Text(
-                text = message,
-                style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
-                color = colors.ink,
-                maxLines = 2,
-            )
-        }
+        KettuIconView(icon = KettuIcon.Hand, size = 15.dp, tint = colors.control)
+        Text(
+            text = message,
+            style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
+            color = colors.ink,
+            maxLines = 2,
+        )
     }
 }
 

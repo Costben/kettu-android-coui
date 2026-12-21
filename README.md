@@ -12,7 +12,7 @@
 <p>
   <a href="https://github.com/KettuAI/android/releases/latest"><img src="https://img.shields.io/github/v/release/KettuAI/android?include_prereleases&label=release&style=flat-square&labelColor=3f3f46&color=fa5615" alt="Latest release"></a>
   <a href="https://github.com/KettuAI/android/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdownload.kettu.sh%2Fbadges%2Fandroid-downloads.json&label=downloads&style=flat-square&labelColor=3f3f46&color=15803d" alt="Downloads"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/platform-Android%208.0%2B-2563eb?style=flat-square&labelColor=3f3f46" alt="Android 8.0+"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/platform-Android%2012%2B-2563eb?style=flat-square&labelColor=3f3f46" alt="Android 12+"></a>
   <a href="./docs/development.md"><img src="https://img.shields.io/badge/built%20with-Kotlin%20%7C%20Compose-0f766e?style=flat-square&labelColor=3f3f46" alt="Built with Kotlin and Jetpack Compose"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-71717a?style=flat-square&labelColor=3f3f46" alt="AGPL-3.0 License"></a>
 </p>
@@ -55,7 +55,7 @@ Kettu for Android is free and open source, with built-in in-app updates. Everyth
 
 | Channel             | Target & Requirements                                         | Download                                                                                                                                    |
 | :------------------ | :------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Direct APK**      | Android 8.0 (API 26)+ · Signed `Kettu.apk` with auto-updates  | [**Download `Kettu.apk`**](https://download.kettu.sh/android/latest/download/Kettu.apk) · [GitHub Releases](https://github.com/KettuAI/android/releases/latest) |
+| **Direct APK**      | Android 12 (API 31)+ · Signed `Kettu.apk` with auto-updates  | [**Download `Kettu.apk`**](https://download.kettu.sh/android/latest/download/Kettu.apk) · [GitHub Releases](https://github.com/KettuAI/android/releases/latest) |
 
 Requires [Kettu on your computer](https://github.com/KettuAI/Kettu/releases/latest) (macOS, Windows, Linux desktop app, or headless daemon on a server). Open **Settings › Remote access › Add device** on your computer and scan the QR code to pair.
 
@@ -100,7 +100,7 @@ Requires **JDK 17** (`JAVA_HOME`) and the **Android SDK** (`ANDROID_HOME`). See 
 | :-------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
 | [**KettuAI/Kettu**](https://github.com/KettuAI/Kettu)           | Desktop workbench (macOS, Windows, Linux), headless daemon, and web client                     |
 | [**KettuAI/ios**](https://github.com/KettuAI/ios)               | Native SwiftUI app for iPhone and iPad (iOS 18+)                                               |
-| [**KettuAI/android**](https://github.com/KettuAI/android)       | Native Kotlin & Jetpack Compose app for Android (Android 8.0+) — _this repository_             |
+| [**KettuAI/android**](https://github.com/KettuAI/android)       | Native Kotlin & Jetpack Compose app for Android (Android 12+) — _this repository_             |
 | [**KettuAI/harmonyos**](https://github.com/KettuAI/harmonyos)   | Community-driven native ArkTS & ArkUI app for HarmonyOS NEXT (API 12+)                         |
 | [**KettuAI/relay**](https://github.com/KettuAI/relay)           | Lightweight Go self-hosted relay server (`kettu-relay`) for end-to-end encrypted remote access |
 | [**KettuAI/plugins**](https://github.com/KettuAI/plugins)       | Official sandboxed plugins published to the Kettu Marketplace (`@kettu-labs`)                  |

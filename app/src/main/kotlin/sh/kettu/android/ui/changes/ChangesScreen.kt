@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -143,6 +142,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Git Changes Panel & Unified Diff Viewer
@@ -423,6 +423,7 @@ fun ChangesPanelScreen(
                 }
                 else -> {
                     LazyColumn(
+                        overscrollEffect = rememberCouiOverscrollEffect(),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
@@ -1150,6 +1151,7 @@ fun DiffViewerScreen(
                 }
                 SelectionContainer {
                     LazyColumn(
+                        overscrollEffect = rememberCouiOverscrollEffect(),
                         modifier = Modifier
                             .fillMaxSize()
                             .background(colors.codeBlock)
@@ -2534,6 +2536,7 @@ private fun SwitchBranchModalSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxWidth().height(340.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

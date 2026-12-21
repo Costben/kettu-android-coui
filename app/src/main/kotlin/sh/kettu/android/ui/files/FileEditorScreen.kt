@@ -64,6 +64,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuGlassStyle
@@ -952,27 +953,11 @@ private fun EditorOptionChip(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(if (active) colors.primaryBg else colors.subtle)
-            .border(
-                width = 0.5.dp,
-                color = if (active) colors.control.copy(alpha = 0.45f) else colors.line,
-                shape = RoundedCornerShape(7.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = label,
-            fontFamily = KettuMonoFont,
-            fontSize = 11.5.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (active) colors.primaryInk else colors.ink2,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = active,
+        onClick = onClick,
+    )
 }
 
 @Composable

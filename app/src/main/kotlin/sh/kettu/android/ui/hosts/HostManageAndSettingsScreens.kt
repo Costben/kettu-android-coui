@@ -37,7 +37,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
@@ -89,6 +88,8 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
@@ -5605,70 +5606,26 @@ private fun MemorySearchBar(
     placeholder: String,
     showSemanticBadge: Boolean,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(42.dp)
-            .clip(shape)
-            .background(colors.card)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = KettuType.facts,
-                    color = colors.faint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = KettuType.facts.copy(color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (showSemanticBadge) {
-            SemanticSearchBadge()
-        }
-        if (value.isNotEmpty()) {
-            KettuIconView(
-                icon = KettuIcon.XCircle,
-                size = 15.dp,
-                tint = colors.faint,
-                modifier = Modifier.clickable { onValueChange("") },
-            )
-        }
-    }
+    KettuSearchField(
+        query = value,
+        onQueryChange = onValueChange,
+        placeholder = placeholder,
+        surfaceColor = Palette.colors.app,
+        trailing = if (showSemanticBadge) {
+            { SemanticSearchBadge() }
+        } else {
+            null
+        },
+    )
 }
 
 @Composable
 private fun MemoryScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) colors.primaryBg else colors.card)
-            .border(0.5.dp, if (selected) colors.control else colors.line, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text = label,
-            style = KettuType.buttonSmall,
-            color = if (selected) colors.primaryInk else colors.ink2,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

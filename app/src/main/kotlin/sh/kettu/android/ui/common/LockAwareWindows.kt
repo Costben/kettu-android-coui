@@ -158,7 +158,7 @@ fun ModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState? = null,
-    sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
+    sheetMaxWidth: Dp = CouiSheetDefaults.maxWidth,
     shape: Shape = CouiDialogDefaults.shape,
     containerColor: Color = Palette.colors.card,
     contentColor: Color = Palette.colors.ink,
@@ -214,12 +214,7 @@ fun ModalBottomSheet(
         } else {
             Color.Black.copy(alpha = 0.06f)
         }
-        val blurSupported = Build.VERSION.SDK_INT >= 31
-        val frostedBg = if (blurSupported && containerColor.alpha > 0.96f) {
-            containerColor.copy(alpha = if (dark) 0.84f else 0.90f)
-        } else {
-            containerColor
-        }
+        val frostedBg = containerColor
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (dismissible) onDismissRequest() },
             properties = DialogProperties(
@@ -232,17 +227,16 @@ fun ModalBottomSheet(
         ) {
             val view = LocalView.current
             val density = LocalDensity.current
-            LaunchedEffect(view, blurSupported) {
-                if (blurSupported) {
-                    val window = (view.parent as? DialogWindowProvider)?.window
-                    if (window != null) {
-                        val radiusPx = with(density) { 28.dp.roundToPx() }
-                        runCatching {
-                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                            window.attributes = window.attributes.apply {
-                                blurBehindRadius = radiusPx
-                            }
+            val dimAmount = scrimColor.alpha.coerceIn(0f, 1f)
+            LaunchedEffect(view, dimAmount) {
+                val window = (view.parent as? DialogWindowProvider)?.window
+                if (window != null) {
+                    runCatching {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            window.setBackgroundBlurRadius(0)
                         }
+                        window.setDimAmount(dimAmount)
                     }
                 }
             }
@@ -272,10 +266,11 @@ fun ModalBottomSheet(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .widthIn(max = sheetMaxWidth)
-                        .graphicsLayer {
-                            translationY = slideOffsetPx
-                            alpha = progress
-                        }
+                        .unclippedAlphaLayer(
+                            alpha = progress,
+                            translationY = slideOffsetPx,
+                            outsetDp = 28.dp,
+                        )
                         .kettuShadow(
                             elevation = 20.dp,
                             shape = shape,
@@ -446,11 +441,11 @@ fun AlertDialog(
                 .fillMaxWidth()
                 .padding(horizontal = CouiDialogDefaults.horizontalMargin)
                 .widthIn(max = CouiDialogDefaults.maxWidth)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = progress
-                }
+                .unclippedAlphaLayer(
+                    alpha = progress,
+                    scale = scale,
+                    outsetDp = 28.dp,
+                )
                 .kettuShadow(
                     elevation = 20.dp,
                     shape = shape,
@@ -653,9 +648,9 @@ fun DropdownMenu(
                 )
             } else {
                 CouiFloatingMaterial(
-                    firstColor = Color(0xDCFFFFFF),
+                    firstColor = Color(0xEBFFFFFF),
                     firstBlendMode = android.graphics.BlendMode.SRC_OVER,
-                    secondColor = Color(0x0A000000),
+                    secondColor = Color.Transparent,
                     edgeAlpha = 0.22f,
                     innerGlowAlpha = 0.08f,
                     secondBlendMode = android.graphics.BlendMode.SRC_OVER,
@@ -708,12 +703,12 @@ fun DropdownMenu(
         val scale = 0.92f + 0.08f * progress
         Box(
             modifier = modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = progress
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                }
+                .unclippedAlphaLayer(
+                    alpha = progress,
+                    scale = scale,
+                    outsetDp = 28.dp,
+                    transformOrigin = TransformOrigin(0.5f, 0f),
+                )
                 .widthIn(min = 200.dp, max = 280.dp)
                 .heightIn(max = 360.dp)
                 .then(surfaceModifier),

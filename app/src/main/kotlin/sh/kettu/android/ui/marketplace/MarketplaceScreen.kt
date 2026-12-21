@@ -153,6 +153,7 @@ import sh.kettu.kit.model.PluginSource
 import sh.kettu.kit.model.SkillSource
 import sh.kettu.kit.model.SkillUpdateInfo
 import sh.kettu.kit.model.WorkflowEntry
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Device-code OAuth modal payload for reconnect from Installed. */
 private data class DeviceAuthSession(
@@ -1047,6 +1048,7 @@ fun MarketplaceScreen(
                     },
             ) {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 84.dp),

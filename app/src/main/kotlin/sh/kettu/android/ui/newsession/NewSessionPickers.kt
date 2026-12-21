@@ -56,6 +56,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.DashedFolderMark
 import sh.kettu.android.ui.common.DotMatrix
@@ -1420,49 +1421,10 @@ private fun PickerSearchField(
     onQueryChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(shape)
-            .background(colors.subtle)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-        Box(modifier = Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = KettuType.facts.copy(fontSize = 15.sp),
-                    color = colors.faint,
-                    maxLines = 1,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = KettuType.facts.copy(fontSize = 15.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(colors.card)
-                    .clickable { onQueryChange("") },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Close, size = 11.dp, tint = colors.ink3)
-            }
-        }
-    }
+    KettuSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = placeholder,
+        surfaceColor = Palette.colors.card,
+    )
 }

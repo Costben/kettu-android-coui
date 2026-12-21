@@ -103,7 +103,6 @@ dependencies {
 
     implementation(libs.coui)
     implementation(libs.coui.material3)
-    implementation(libs.coui.icons)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

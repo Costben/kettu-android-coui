@@ -37,7 +37,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -130,6 +129,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Artifact 视觉语义色与辅助格式化工具（同包内供 ArtifactViewerScreen 复用）
@@ -645,6 +645,7 @@ fun ArtifactsTabScreen(
             val closedBottomSafe = rememberClosedBottomSafeClearanceDp(minBottomWhenNoNavBar = 10.dp)
             val bottomClearance = (if (selecting) 152.dp else 86.dp) + closedBottomSafe + requestBarHeightDp.dp + 12.dp
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -2011,6 +2012,7 @@ fun SessionArtifactsPanelScreen(
             }
         } else {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 36.dp),
             ) {

@@ -1,4 +1,11 @@
 package sh.kettu.android.ui.usage
+import android.os.Build
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.chip.ChipTabButton
+import com.itos.coui.chip.ChipTabRow
+import com.itos.coui.chip.CouiChipTabItem
+import com.itos.coui.effect.CouiFloatingRenderer
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import androidx.compose.foundation.BorderStroke
@@ -166,6 +173,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 跨主机套餐限额卡片聚合模型（1:1 对照 UsageLimits.swift）
@@ -662,6 +670,7 @@ fun UsageTabScreen(
                 28.dp + closedBottomSafe
             }
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -712,13 +721,11 @@ fun UsageTabScreen(
                     }
                 }
 
-                // 2. Full-width 6-segment range bar (Today · 7d · 30d · 90d · 1y · All) + calendar + filter
+                // 2. COUI ChipTabRow range selector (Today · 7d · 30d · 90d · 1y · All) + ChipTabButton calendar/filter
                 if (activeSnapshot != null || anyOnline) {
                     item(key = "range_controls") {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             UsageSixSegmentRangeRow(
@@ -733,7 +740,7 @@ fun UsageTabScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
+                                    .padding(horizontal = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -1227,8 +1234,9 @@ private fun PlanLimitsHeaderRow(
 }
 
 /**
- * Full-width 6-segment range bar (`Today · 7d · 30d · 90d · 1y · All`) with balanced slot weights
- * so neither English nor Chinese labels wrap or crowd, paired with Calendar and Filter buttons.
+ * Range chip selector (`Today · 7d · 30d · 90d · 1y · All`) backed by COUI-Kit's [ChipTabRow],
+ * paired with [ChipTabButton] Calendar and Filter actions on API 34+. Uses a dedicated opaque
+ * sibling backdrop so chips never self-sample inside the scrolling [LazyColumn].
  */
 @Composable
 private fun UsageSixSegmentRangeRow(
@@ -1243,63 +1251,168 @@ private fun UsageSixSegmentRangeRow(
     val segments = UsageRange.segments
     val isOtherRange = selectedRange !in segments
 
+    if (Build.VERSION.SDK_INT >= 34) {
+        val chipBackdrop = rememberCouiBackdrop()
+        val calendarRenderer = remember(chipBackdrop) {
+            runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
+        }
+        val filterRenderer = remember(chipBackdrop) {
+            runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
+        }
+        if (calendarRenderer != null && filterRenderer != null) {
+            val chipItems = remember(segments, LocalLanguageVersion.current) {
+                segments.map { range ->
+                    CouiChipTabItem(
+                        key = range,
+                        label = usageRangeShortLabel(range),
+                    )
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Spacer(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .couiBackdrop(chipBackdrop)
+                        .background(colors.app),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ChipTabRow(
+                        modifier = Modifier.weight(1f),
+                        items = chipItems,
+                        selectedKey = if (isOtherRange) null else selectedRange,
+                        onSelectedKeyChange = { key ->
+                            val picked = key as? UsageRange ?: return@ChipTabRow
+                            if (selectedRange != picked) {
+                                haptics.segmentTick()
+                                onSelectRange(picked)
+                            }
+                        },
+                        backdrop = chipBackdrop,
+                        dark = colors.isDark,
+                        itemSpacing = 6.dp,
+                        contentColor = colors.ink2,
+                        selectedColor = colors.inkFill,
+                        selectedContentColor = colors.onFill,
+                    )
+
+                    // Calendar (Time range sheet) button
+                    Box {
+                        ChipTabButton(
+                            onClick = onOpenRangeSheet,
+                            contentDescription = KettuStrings.t("Time range"),
+                            backdrop = chipBackdrop,
+                            dark = colors.isDark,
+                            contentColor = if (isOtherRange) colors.control else colors.ink2,
+                            renderer = calendarRenderer,
+                        ) {
+                            KettuIconView(
+                                icon = KettuIcon.Calendar,
+                                size = 17.dp,
+                                tint = if (isOtherRange) colors.control else colors.ink2,
+                            )
+                        }
+                        if (isOtherRange) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = (-1).dp, y = (-1).dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.control)
+                                    .border(1.5.dp, colors.app, CircleShape),
+                            )
+                        }
+                    }
+
+                    // Filter button with numeric badge
+                    Box {
+                        ChipTabButton(
+                            onClick = onOpenFilterSheet,
+                            contentDescription = KettuStrings.t("Filters"),
+                            backdrop = chipBackdrop,
+                            dark = colors.isDark,
+                            contentColor = if (activeFilterCount > 0) colors.control else colors.ink2,
+                            renderer = filterRenderer,
+                        ) {
+                            KettuIconView(
+                                icon = KettuIcon.Filter,
+                                size = 17.dp,
+                                tint = if (activeFilterCount > 0) colors.control else colors.ink2,
+                            )
+                        }
+                        if (activeFilterCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 3.dp, y = (-4).dp)
+                                    .widthIn(min = 16.dp)
+                                    .height(16.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.control)
+                                    .border(1.5.dp, colors.app, CircleShape)
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = activeFilterCount.toString(),
+                                    style = KettuType.tag.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold).tabular,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+    }
+
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // 6-segment equal/balanced bar
+        // Fallback scrollable pill row for API 31-33
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.subtle)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             segments.forEach { range ->
                 val selected = !isOtherRange && selectedRange == range
-                val weight = when (range) {
-                    UsageRange.Days(1) -> 1.24f
-                    UsageRange.Days(30), UsageRange.Days(90) -> 1.0f
-                    else -> 0.92f
-                }
-                val label = usageRangeShortLabel(range)
                 Box(
                     modifier = Modifier
-                        .weight(weight)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(9.dp))
-                        .then(
-                            if (selected) {
-                                Modifier
-                                    .background(colors.card, RoundedCornerShape(9.dp))
-                                    .border(0.5.dp, colors.lineSubtle, RoundedCornerShape(9.dp))
-                            } else {
-                                Modifier
-                            },
-                        )
+                        .height(32.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) colors.inkFill else colors.subtle)
                         .clickable {
                             if (selectedRange != range) {
                                 haptics.segmentTick()
                                 onSelectRange(range)
                             }
                         }
-                        .padding(horizontal = 2.dp),
+                        .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = label,
+                        text = usageRangeShortLabel(range),
                         style = KettuType.tag.copy(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         ).tabular,
-                        color = if (selected) colors.ink else colors.ink2,
+                        color = if (selected) colors.onFill else colors.ink2,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Clip,
                     )
                 }
             }
@@ -1308,32 +1421,32 @@ private fun UsageSixSegmentRangeRow(
         // Calendar (Time range sheet) button
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(32.dp)
+                .clip(CircleShape)
                 .background(if (isOtherRange) colors.primaryBg else colors.subtle)
                 .clickable(onClick = onOpenRangeSheet),
             contentAlignment = Alignment.Center,
         ) {
             KettuIconView(
                 icon = KettuIcon.Calendar,
-                size = 18.dp,
+                size = 17.dp,
                 tint = if (isOtherRange) colors.primaryInk else colors.ink2,
             )
         }
 
         // Filter button with numeric badge
-        Box(modifier = Modifier.size(40.dp)) {
+        Box(modifier = Modifier.size(32.dp)) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(CircleShape)
                     .background(if (activeFilterCount > 0) colors.primaryBg else colors.subtle)
                     .clickable(onClick = onOpenFilterSheet),
                 contentAlignment = Alignment.Center,
             ) {
                 KettuIconView(
                     icon = KettuIcon.Filter,
-                    size = 18.dp,
+                    size = 17.dp,
                     tint = if (activeFilterCount > 0) colors.primaryInk else colors.ink2,
                 )
             }
@@ -1342,8 +1455,8 @@ private fun UsageSixSegmentRangeRow(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 3.dp, y = (-3).dp)
-                        .widthIn(min = 17.dp)
-                        .height(17.dp)
+                        .widthIn(min = 16.dp)
+                        .height(16.dp)
                         .clip(CircleShape)
                         .background(colors.control)
                         .border(1.5.dp, colors.app, CircleShape)
@@ -1352,7 +1465,7 @@ private fun UsageSixSegmentRangeRow(
                 ) {
                     Text(
                         text = activeFilterCount.toString(),
-                        style = KettuType.tag.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold).tabular,
+                        style = KettuType.tag.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold).tabular,
                         color = Color.White,
                     )
                 }

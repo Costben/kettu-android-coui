@@ -47,6 +47,7 @@ import sh.kettu.kit.model.groupResolvedByDay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * View 3 · Resolved history (centered 820dp single column on wide screens):
@@ -104,6 +105,7 @@ internal fun OverviewResolvedView(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 820.dp),

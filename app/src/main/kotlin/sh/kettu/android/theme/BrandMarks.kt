@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -59,6 +60,64 @@ import kotlin.math.min
 
 /** 缓存构建好的 Compose ImageVector，避免列表滚动重复解析 SVG 路径。 */
 private val iconVectorCache = ConcurrentHashMap<KettuIcon, ImageVector>()
+private val filledTabIconVectorCache = ConcurrentHashMap<KettuIcon, ImageVector>()
+
+/**
+ * Hand-tuned filled (`面性`) counterparts for the 4 primary navigation icons so selected tabs
+ * switch cleanly between outlined and solid silhouettes in the exact 24×24 Hugeicons viewport.
+ */
+private fun KettuIcon.filledTabPaths(): List<Pair<String, PathFillType>>? = when (this) {
+    KettuIcon.Sessions -> listOf(
+        // Solid rounded inbox squircle with upper cavity cutout matching the outlined notch.
+        ("M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z " +
+            "M4.5 12.2V10.5C4.5 7.2 4.5 5.8 5.35 4.95C6.2 4.1 7.6 4.1 10.9 4.1H13.1C16.4 4.1 17.8 4.1 18.65 4.95C19.5 5.8 19.5 7.2 19.5 10.5V12.2H16.57C15.52 12.2 14.66 12.82 14.23 13.7C13.81 14.56 13.1 15.25 12 15.25C10.9 15.25 10.19 14.56 9.77 13.7C9.34 12.82 8.48 12.2 7.43 12.2H4.5Z") to PathFillType.EvenOdd,
+    )
+    KettuIcon.Artifacts -> listOf(
+        "M5.20 2.80H8.30A2.40 2.40 0 0 1 10.70 5.20V10.30A2.40 2.40 0 0 1 8.30 12.70H5.20A2.40 2.40 0 0 1 2.80 10.30V5.20A2.40 2.40 0 0 1 5.20 2.80Z" to PathFillType.NonZero,
+        "M4.90 15.10H8.60A2.10 2.10 0 0 1 10.70 17.20V19.10A2.10 2.10 0 0 1 8.60 21.20H4.90A2.10 2.10 0 0 1 2.80 19.10V17.20A2.10 2.10 0 0 1 4.90 15.10Z" to PathFillType.NonZero,
+        "M15.70 11.30H18.80A2.40 2.40 0 0 1 21.20 13.70V18.80A2.40 2.40 0 0 1 18.80 21.20H15.70A2.40 2.40 0 0 1 13.30 18.80V13.70A2.40 2.40 0 0 1 15.70 11.30Z" to PathFillType.NonZero,
+        "M15.40 2.80H19.10A2.10 2.10 0 0 1 21.20 4.90V6.80A2.10 2.10 0 0 1 19.10 8.90H15.40A2.10 2.10 0 0 1 13.30 6.80V4.90A2.10 2.10 0 0 1 15.40 2.80Z" to PathFillType.NonZero,
+    )
+    KettuIcon.Routines -> listOf(
+        // Notched clock disc with knocked-out hands, paired with the solid play badge.
+        ("M14.618 21.651A10 10 0 1 1 21.651 14.618A5.0 5.0 0 0 0 14.618 21.651Z " +
+            "M11.1 7.6A0.9 0.9 0 0 1 12.9 7.6V11.54L14.99 13.11A0.9 0.9 0 1 1 13.91 14.55L11.46 12.72A0.9 0.9 0 0 1 11.1 12.0Z") to PathFillType.EvenOdd,
+        "M19.5454 16.4534C21.1818 17.337 22 17.7789 22 18.5C22 19.2211 21.1818 19.663 19.5454 20.5466L18.4311 21.1484C17.1744 21.827 16.5461 22.1663 16.2439 21.9196C15.504 21.3154 16.6567 19.7561 16.9403 19.2037C17.2277 18.644 17.2225 18.3459 16.9403 17.7963C16.6567 17.2439 15.504 15.6846 16.2439 15.0804C16.5461 14.8337 17.1744 15.173 18.4311 15.8516L19.5454 16.4534Z" to PathFillType.NonZero,
+    )
+    KettuIcon.Usage -> listOf(
+        "M9.8 2.94A9.43 9.43 0 1 0 21.02 14.2H12.0C10.5 14.2 9.8 13.5 9.8 12.0Z" to PathFillType.NonZero,
+        "M17.6831 12.5C19.5708 12.5 20.5146 12.5 21.1241 11.655C21.1469 11.6234 21.1848 11.5667 21.2052 11.5336C21.7527 10.6471 21.4705 9.966 20.9063 8.60378C20.3946 7.36853 19.6447 6.24615 18.6993 5.30073C17.7538 4.35531 16.6315 3.60536 15.3962 3.0937C14.034 2.52946 13.3529 2.24733 12.4664 2.79477C12.4333 2.81523 12.3766 2.85309 12.345 2.87587C11.5 3.4854 11.5 4.42922 11.5 6.31686V8.42748C11.5 10.3473 11.5 11.3072 12.0964 11.9036C12.6928 12.5 13.6527 12.5 15.5725 12.5H17.6831Z" to PathFillType.NonZero,
+    )
+    else -> null
+}
+
+/** Returns the filled (`面性`) ImageVector for primary navigation tabs when selected, else outlined. */
+fun KettuIcon.toTabImageVector(selected: Boolean): ImageVector {
+    if (!selected) return toImageVector()
+    val filledSpecs = filledTabPaths() ?: return toImageVector()
+    return filledTabIconVectorCache.getOrPut(this) {
+        ImageVector.Builder(
+            name = "${key}_filled",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            for ((d, fillType) in filledSpecs) {
+                val nodes = try {
+                    ComposePathParser().parsePathString(d).toNodes()
+                } catch (_: Throwable) {
+                    continue
+                }
+                addPath(
+                    pathData = nodes,
+                    pathFillType = fillType,
+                    fill = SolidColor(Color.Black),
+                )
+            }
+        }.build()
+    }
+}
 
 /** 将 KettuIcon 转换为 24dp 视口的 Compose ImageVector（线宽 1.8，与桌面端 Hugeicons 保持一致）。 */
 fun KettuIcon.toImageVector(): ImageVector = iconVectorCache.getOrPut(this) {

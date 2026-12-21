@@ -54,6 +54,7 @@ import sh.kettu.android.ui.requests.NeedItemMark
 import sh.kettu.android.ui.requests.formatCompactRelativeMs
 import sh.kettu.kit.model.OverviewDecisionGroup
 import sh.kettu.kit.model.OverviewDecisionGroups
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * View 1 · Needs review queue:
@@ -175,6 +176,7 @@ internal fun OverviewReviewQueuePane(
                 }
             } else {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),

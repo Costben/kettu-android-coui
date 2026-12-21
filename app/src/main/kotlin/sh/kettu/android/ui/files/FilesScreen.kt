@@ -45,7 +45,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import sh.kettu.android.ui.common.KettuProgressBar
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -156,6 +155,7 @@ import sh.kettu.kit.model.PathFilter
 import sh.kettu.kit.model.TextLines
 import java.io.File
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Project File Browser (with CRUD) & Syntax-Highlighted File Viewer / Editor
@@ -605,6 +605,7 @@ fun FilesPanelScreen(
                     }
                     else -> {
                         LazyColumn(
+                            overscrollEffect = rememberCouiOverscrollEffect(),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 24.dp),
                         ) {
@@ -686,6 +687,7 @@ fun FilesPanelScreen(
                     }
                 } else {
                     LazyColumn(
+                        overscrollEffect = rememberCouiOverscrollEffect(),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
@@ -746,6 +748,7 @@ fun FilesPanelScreen(
             }
             scopeTab == FilesScopeTab.Changes && changedPaths.isNotEmpty() -> {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
@@ -845,6 +848,7 @@ fun FilesPanelScreen(
                     }
                 }
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
@@ -2375,6 +2379,7 @@ private fun HighlightedCodeScroller(
 
     SelectionContainer {
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             state = listState,
             modifier = modifier
                 .background(colors.codeBlock)

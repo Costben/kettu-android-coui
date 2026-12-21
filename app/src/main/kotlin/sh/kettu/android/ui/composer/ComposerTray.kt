@@ -51,7 +51,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -127,6 +126,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
@@ -4609,42 +4609,12 @@ private fun SheetSearchBar(
     onValueChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(shape)
-            .background(colors.subtle)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 16.dp, tint = colors.faint)
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(placeholder, style = KettuType.body.copy(fontSize = 15.sp), color = colors.faint)
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = KettuType.body.copy(fontSize = 15.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            KettuIconView(
-                icon = KettuIcon.XCircle,
-                size = 16.dp,
-                tint = colors.faint,
-                modifier = Modifier.clickable { onValueChange("") },
-            )
-        }
-    }
+    KettuSearchField(
+        query = value,
+        onQueryChange = onValueChange,
+        placeholder = placeholder,
+        surfaceColor = Palette.colors.card,
+    )
 }
 
 // ============================================================================

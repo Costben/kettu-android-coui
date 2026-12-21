@@ -77,6 +77,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.bots.resolveBotWorkApprovalSubRequest
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.KettuButton
@@ -3379,25 +3380,11 @@ private fun SelectableFormChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    Box(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
-            .clip(shape)
-            .background(if (selected) colors.attTint else colors.subtle)
-            .border(if (selected) 1.dp else 0.8.dp, if (selected) colors.fox else colors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = KettuType.facts.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-            color = if (selected) colors.ink else colors.ink2,
-            softWrap = true,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+    )
 }
 
 private fun supportsReplyInstead(request: ThreadRequest): Boolean = when (request) {

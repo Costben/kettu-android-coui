@@ -183,6 +183,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Workflow 任务编排主屏幕与文档审阅屏幕（1:1 复刻 iOS TaskScreen / TaskDocumentScreen）
@@ -1618,6 +1619,7 @@ private fun TaskTimelineContent(
     CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
     Box(modifier = modifier.fillMaxWidth()) {
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             state = listState,
             modifier = Modifier
                 .fillMaxSize()

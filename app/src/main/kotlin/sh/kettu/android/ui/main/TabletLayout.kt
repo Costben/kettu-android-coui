@@ -85,8 +85,11 @@ import sh.kettu.android.app.SessionRef
 import sh.kettu.android.theme.KettuBrandIcon
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
+import sh.kettu.android.theme.toTabImageVector
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotPanelSection
 import sh.kettu.android.ui.common.KettuButton
@@ -950,10 +953,11 @@ fun TabletSidebarSectionRows(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                KettuIconView(
-                    icon = icon,
-                    size = 18.dp,
+                androidx.compose.material3.Icon(
+                    imageVector = remember(icon, active) { icon.toTabImageVector(active) },
+                    contentDescription = null,
                     tint = if (active) colors.ink else colors.iconInk,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = label,
@@ -2092,50 +2096,12 @@ private fun ShortcutsSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(shape)
-            .background(colors.card)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 16.dp, tint = colors.ink3)
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) {
-                Text(
-                    text = KettuStrings.t("Search"),
-                    style = KettuType.body.copy(fontSize = 15.sp),
-                    color = colors.ink3,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = KettuType.body.copy(fontSize = 15.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(colors.subtle)
-                    .clickable { onQueryChange("") },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Close, size = 12.dp, tint = colors.ink2)
-            }
-        }
-    }
+    KettuSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = KettuStrings.t("Search"),
+        surfaceColor = Palette.colors.desk,
+    )
 }
 
 @Composable
@@ -2176,29 +2142,11 @@ private fun ShortcutCategoryChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(if (selected) colors.primaryBg else colors.card)
-            .border(
-                width = 0.5.dp,
-                color = if (selected) colors.control.copy(alpha = 0.35f) else colors.line,
-                shape = RoundedCornerShape(17.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = KettuType.pill.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = if (selected) colors.primaryInk else colors.ink2,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+    )
 }
 
 @Composable

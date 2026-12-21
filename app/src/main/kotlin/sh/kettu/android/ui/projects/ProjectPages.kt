@@ -39,8 +39,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -88,6 +86,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
 import sh.kettu.android.ui.common.AlertDialog
@@ -104,9 +103,6 @@ import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
-import com.itos.coui.search.CouiSearchBarDefaults
-import com.itos.coui.search.SearchBar as CouiSearchBar
-import com.itos.coui.search.rememberCouiSearchBarState
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.common.KettuButton
@@ -143,6 +139,7 @@ import sh.kettu.android.ui.common.dustAnchor
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.kettuPressScale
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberKettuHazeState
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
 import sh.kettu.android.ui.common.rememberTopSafeInsetDp
@@ -2033,39 +2030,13 @@ private fun ProjectSearchBar(
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Palette.colors
-    var expanded by remember { mutableStateOf(false) }
-    val searchBarState = rememberCouiSearchBarState(expanded || query.isNotEmpty())
-    val searchBackdrop = rememberCouiBackdrop()
-    val searchColors = CouiSearchBarDefaults.colors(dark = colors.isDark)
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        // Dedicated sibling surface backdrop so the COUI SearchBar never self-samples the LazyColumn.
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .couiBackdrop(searchBackdrop)
-                .background(colors.app),
-        )
-        CouiSearchBar(
-            modifier = Modifier.fillMaxWidth(),
-            state = searchBarState,
-            query = query,
-            onQueryChange = onQueryChange,
-            onExpandedChange = { next ->
-                expanded = next
-                if (!next && query.isNotEmpty()) {
-                    onQueryChange("")
-                }
-            },
-            placeholder = placeholder,
-            cancelText = KettuStrings.t("Cancel"),
-            clearDescription = KettuStrings.t("Clear"),
-            dark = colors.isDark,
-            backdrop = searchBackdrop,
-            colors = searchColors,
-        )
-    }
+    KettuSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = placeholder,
+        modifier = modifier,
+        surfaceColor = Palette.colors.app,
+    )
 }
 
 @Composable
@@ -2120,7 +2091,10 @@ private fun ProjectNewSessionBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.5f)
+            .unclippedAlphaLayer(
+                alpha = if (enabled) 1f else 0.5f,
+                outsetDp = 24.dp,
+            )
             .kettuPressScale(
                 pressedScale = 0.97f,
                 enabled = enabled,

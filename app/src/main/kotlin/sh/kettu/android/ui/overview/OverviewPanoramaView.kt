@@ -99,6 +99,7 @@ import sh.kettu.kit.model.PlanLimitLevel
 import sh.kettu.kit.model.Routine
 import sh.kettu.kit.model.pickFullestPlanLimit
 import kotlin.math.roundToInt
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * View 2 · Panorama (2×2 pulse grid on phone; centered 1040dp single column with 4-column pulse grid on wide):
@@ -290,6 +291,7 @@ internal fun OverviewPanoramaView(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             state = listState,
             modifier = Modifier
                 .fillMaxSize()

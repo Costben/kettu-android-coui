@@ -45,7 +45,6 @@ stream-webrtc-android = { module = "io.getstream:stream-webrtc-android", version
 # COUI-Kit (Maven Central)
 coui = { module = "io.github.itoseo:coui", version.ref = "couiKit" }
 coui-material3 = { module = "io.github.itoseo:coui-material3", version.ref = "couiKit" }
-coui-icons = { module = "io.github.itoseo:coui-icons", version.ref = "couiKit" }
 
 # AndroidX core and Compose
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

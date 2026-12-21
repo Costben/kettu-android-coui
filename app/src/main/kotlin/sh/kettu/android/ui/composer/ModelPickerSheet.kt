@@ -110,6 +110,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.ConcentricLimitRings
 import sh.kettu.android.ui.common.ContextPie
@@ -2267,44 +2268,13 @@ private fun PickerSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp)
-            .padding(bottom = 4.dp)
-            .height(36.dp)
-            .clip(shape)
-            .background(colors.hover)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(placeholder, style = KettuType.body.copy(fontSize = 15.sp), color = colors.faint)
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = KettuType.body.copy(fontSize = 15.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            KettuIconView(
-                icon = KettuIcon.XCircle,
-                size = 15.dp,
-                tint = colors.faint,
-                modifier = Modifier.clickable { onValueChange("") },
-            )
-        }
-    }
+    KettuSearchField(
+        query = value,
+        onQueryChange = onValueChange,
+        placeholder = placeholder,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        surfaceColor = Palette.colors.card,
+    )
 }
 
 // ============================================================================

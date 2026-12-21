@@ -131,6 +131,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 4. HostDashboardScreen：单台电脑主机仪表盘（实时负载 4 格卡 + 完整管理入口）
@@ -314,6 +315,7 @@ fun HostDashboardScreen(
         )
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1362,6 +1364,7 @@ fun HostLoadScreen(
         )
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1833,6 +1836,7 @@ fun HostProjectsScreen(
         )
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2122,7 +2126,10 @@ private fun AddProjectPathBrowserSheet(
                     )
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    overscrollEffect = rememberCouiOverscrollEffect(),
+                ) {
                     items(folders, key = { it.name }) { entry ->
                         val base = (completion?.folder ?: typed).trimEnd('/', '\\')
                         val nextPath = if (base.isEmpty()) "/${entry.name}/" else "$base/${entry.name}/"
@@ -2268,6 +2275,7 @@ fun ProjectDetailScreen(
         )
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -2761,6 +2769,7 @@ fun HostSessionsScreen(
             }
         } else {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

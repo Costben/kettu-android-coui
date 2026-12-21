@@ -59,6 +59,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.kit.model.DEFAULT_SWARM_CHANNEL
@@ -364,34 +365,12 @@ private fun SwarmFilterChip(
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (selected) colors.selected else colors.card
-    val borderColor = if (selected) colors.lineStrong else colors.lineSubtle
-    val ink = if (selected) colors.ink else colors.ink2
-
-    Row(
-        modifier = Modifier
-            .height(28.dp)
-            .clip(shape)
-            .background(bg)
-            .border(0.5.dp, borderColor, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        if (leading != null) leading()
-        Text(
-            text = label,
-            style = KettuType.tag.copy(
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = ink,
-            maxLines = 1,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        leading = leading,
+    )
 }
 
 @Composable
