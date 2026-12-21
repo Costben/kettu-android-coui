@@ -1131,6 +1131,52 @@ internal fun joinPlanAndTier(plan: String, tier: String?): String {
 fun List<AgentStatus>.planAgents(used: List<String>): List<AgentStatus> =
     filter { it.limits.isNotEmpty() || it.id in used }
 
+/** 计算用于跨主机归并的 `(harness, email)` 基础键；无邮箱账号返回 null。 */
+private fun AgentStatus.accountBaseKey(): String? {
+    val acc = account ?: return null
+    if (acc.kind != "account") return null
+    val email = acc.email?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    val harness = harnessId ?: id.substringBefore('~')
+    return listOf(harness, email).joinToString("\n")
+}
+
+/** 非空套餐签名 `(label, tier)`；两者均为空白时返回 null。 */
+private fun AgentStatus.nonBlankPlanSignature(): Pair<String, String>? {
+    val acc = account ?: return null
+    val label = acc.label.trim()
+    val tier = acc.tier?.trim().orEmpty()
+    if (label.isEmpty() && tier.isEmpty()) return null
+    return label to tier
+}
+
+/**
+ * 为跨主机展示计算归并后的账号键：
+ * - 若同一 `(harness, email)` 下最多只有一种非空 `(label, tier)`，把单端暂时为空的读数合并到同一账号卡片；
+ * - 若存在多种不同的非空 `(label, tier)`（例如同邮箱下的 Pro 与 Team），仍按完整 `accountKey` 区分，避免误合并。
+ */
+private fun resolveEffectiveAccountKeys(
+    hosts: List<Pair<String, List<AgentStatus>>>,
+): Map<Pair<String, String>, String> {
+    val distinctPlansByBase = LinkedHashMap<String, MutableSet<Pair<String, String>>>()
+    for ((_, agents) in hosts) {
+        for (agent in agents) {
+            val base = agent.accountBaseKey() ?: continue
+            val sig = agent.nonBlankPlanSignature() ?: continue
+            distinctPlansByBase.getOrPut(base) { linkedSetOf() }.add(sig)
+        }
+    }
+    val resolved = LinkedHashMap<Pair<String, String>, String>()
+    for ((hostId, agents) in hosts) {
+        for (agent in agents) {
+            val base = agent.accountBaseKey() ?: continue
+            val distinctPlans = distinctPlansByBase[base].orEmpty()
+            val key = if (distinctPlans.size <= 1) base else agent.accountKey ?: base
+            resolved[hostId to agent.id] = key
+        }
+    }
+    return resolved
+}
+
 /** 跨多台主机按账号归并最新的完整限额读数（整组替换，避免新旧窗口混用）。 */
 class PlanReadings(hosts: List<Pair<String, List<AgentStatus>>>) {
     data class Reading(
@@ -1140,13 +1186,14 @@ class PlanReadings(hosts: List<Pair<String, List<AgentStatus>>>) {
         val readAt: Double,
     )
 
+    private val effectiveKeys: Map<Pair<String, String>, String> = resolveEffectiveAccountKeys(hosts)
     private val byAccount: Map<String, Reading>
 
     init {
         val map = linkedMapOf<String, Reading>()
         for ((hostId, agents) in hosts) {
             for (agent in agents) {
-                val key = agent.accountKey ?: continue
+                val key = effectiveKeys[hostId to agent.id] ?: agent.accountKey ?: continue
                 val readAt = agent.limitsReadAt ?: continue
                 val kept = map[key]
                 if (kept != null && kept.readAt >= readAt) continue
@@ -1156,11 +1203,18 @@ class PlanReadings(hosts: List<Pair<String, List<AgentStatus>>>) {
         byAccount = map
     }
 
+    fun accountKeyOf(hostId: String, agent: AgentStatus): String? =
+        effectiveKeys[hostId to agent.id] ?: agent.accountKey
+
     fun reading(accountKey: String): Reading? = byAccount[accountKey]
 
     /** 返回该 Agent 所属账号在全网最新采集的限额列表，无法识别账号时回退至自身限额。 */
     fun limitsOf(agent: AgentStatus): List<PlanLimit> =
         agent.accountKey?.let { byAccount[it]?.limits } ?: agent.limits
+
+    /** 按主机与 Agent 查找全网最新采集的限额列表（支持单端 label 为空时与有 label 的端对齐）。 */
+    fun limitsOf(hostId: String, agent: AgentStatus): List<PlanLimit> =
+        accountKeyOf(hostId, agent)?.let { byAccount[it]?.limits } ?: agent.limits
 }
 
 /** 参与套餐限额汇总的单台主机智能体快照。 */
@@ -1217,10 +1271,14 @@ fun summarizePlanLimitSources(
 
     for ((hostId, listed) in listedHosts) {
         for (agent in listed) {
-            val accKey = agent.accountKey
-            val resolvedLimits = readings.limitsOf(agent)
+            val accKey = readings.accountKeyOf(hostId, agent)
+            val resolvedLimits = readings.limitsOf(hostId, agent)
             val resolvedResets = AccountResets.from(agent, hostId)
             val resolvedBalances = agent.balances.orEmpty().ifEmpty { agent.balance?.balances.orEmpty() }
+            val candidatePlanTier = agent.account?.planTier ?: agent.account?.tier?.takeIf { it.isNotBlank() }
+            val candidateSubtitle = agent.account?.email?.takeIf { it.isNotBlank() }
+                ?: agent.account?.label?.takeIf { it.isNotBlank() && it != agent.name }
+            val candidatePreviewLabel = agent.account?.tier?.takeIf { it.isNotBlank() } ?: agent.name
 
             // 1. 常规 Agent（带限额、余额或 Reset Credits）
             if (resolvedLimits.isNotEmpty() || resolvedBalances.isNotEmpty() || resolvedResets != null) {
@@ -1235,7 +1293,17 @@ fun summarizePlanLimitSources(
                     }
                     val newerRead = maxOf(existing.readAt ?: 0.0, agent.limitsReadAt ?: 0.0)
                     val primary = readings.reading(accKey.orEmpty())?.hostId ?: existing.primaryHostId
+                    val mergedPlanTier = existing.planTier?.takeIf { it.isNotBlank() } ?: candidatePlanTier
+                    val mergedSubtitle = existing.subtitle?.takeIf { it.isNotBlank() } ?: candidateSubtitle
+                    val mergedPreviewLabel = if (agent.account?.tier?.isNotBlank() == true && existing.previewLabel == existing.title) {
+                        candidatePreviewLabel
+                    } else {
+                        existing.previewLabel
+                    }
                     byKey[cardKey] = existing.copy(
+                        previewLabel = mergedPreviewLabel,
+                        subtitle = mergedSubtitle,
+                        planTier = mergedPlanTier,
                         limits = if (resolvedLimits.isNotEmpty()) resolvedLimits else existing.limits,
                         balances = existing.balances.ifEmpty { resolvedBalances },
                         resets = AccountResets.newer(existing.resets, resolvedResets),
@@ -1245,14 +1313,13 @@ fun summarizePlanLimitSources(
                     )
                 } else {
                     val reading = accKey?.let { readings.reading(it) }
-                    val previewLabel = agent.account?.tier?.takeIf { it.isNotBlank() } ?: agent.name
                     byKey[cardKey] = PlanLimitSource(
                         cardKey = cardKey,
                         agentId = reading?.agentId ?: agent.id,
                         title = agent.name,
-                        previewLabel = previewLabel,
-                        subtitle = agent.account?.email ?: agent.account?.label?.takeIf { it != agent.name },
-                        planTier = agent.account?.planTier ?: agent.account?.tier,
+                        previewLabel = candidatePreviewLabel,
+                        subtitle = candidateSubtitle,
+                        planTier = candidatePlanTier,
                         limits = resolvedLimits,
                         balances = resolvedBalances,
                         resets = resolvedResets,

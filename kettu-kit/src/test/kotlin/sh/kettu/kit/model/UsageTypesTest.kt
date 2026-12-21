@@ -511,4 +511,81 @@ class UsageTypesTest {
         assertEquals(5, status.scanning?.doneFiles)
         assertEquals(250L, status.logs.single().rows)
     }
+
+    @Test
+    fun summarizePlanLimitSourcesMergesBlankLabelWithLabeledAccountRegardlessOfOrder() {
+        val olderLimit = PlanLimit(window = "five_hour", label = "5-hour", usedPercent = 10.0, observedAt = 1000.0)
+        val newerLimit = PlanLimit(window = "five_hour", label = "5-hour", usedPercent = 25.0, observedAt = 2000.0)
+
+        val winPro2 = AgentStatus(
+            id = "antigravity~pro2",
+            name = "pro2",
+            state = "ready",
+            harnessId = "antigravity",
+            account = AgentAccount(kind = "account", label = "", email = "user@example.com"),
+            limits = listOf(newerLimit),
+        )
+        val macPro2 = AgentStatus(
+            id = "antigravity~pro2",
+            name = "pro2",
+            state = "ready",
+            harnessId = "antigravity",
+            account = AgentAccount(kind = "account", label = "Google AI Pro", email = "USER@example.com"),
+            limits = listOf(olderLimit),
+        )
+
+        // Windows first (blank label) then Mac (labeled)
+        val winFirst = summarizePlanLimitSources(
+            listOf(
+                HostPlanSnapshot("win", listOf(winPro2)),
+                HostPlanSnapshot("mac", listOf(macPro2)),
+            ),
+        )
+        assertEquals(1, winFirst.size)
+        assertEquals("AI Pro", winFirst.single().planTier)
+        assertEquals(25.0, winFirst.single().limits.single().usedPercent)
+        assertEquals("win", winFirst.single().primaryHostId)
+        assertEquals(listOf("win" to "antigravity~pro2", "mac" to "antigravity~pro2"), winFirst.single().hostAgentRefs)
+
+        // Mac first (labeled) then Windows (blank label)
+        val macFirst = summarizePlanLimitSources(
+            listOf(
+                HostPlanSnapshot("mac", listOf(macPro2)),
+                HostPlanSnapshot("win", listOf(winPro2)),
+            ),
+        )
+        assertEquals(1, macFirst.size)
+        assertEquals("AI Pro", macFirst.single().planTier)
+        assertEquals(25.0, macFirst.single().limits.single().usedPercent)
+        assertEquals("win", macFirst.single().primaryHostId)
+    }
+
+    @Test
+    fun summarizePlanLimitSourcesPreservesDistinctNonBlankPlansUnderSameEmail() {
+        val pro = AgentStatus(
+            id = "claude-code",
+            name = "Claude Pro",
+            state = "ready",
+            harnessId = "claude-code",
+            account = AgentAccount(kind = "account", label = "Claude Pro", email = "dev@example.com"),
+            limits = listOf(PlanLimit(window = "five_hour", label = "5-hour", usedPercent = 30.0, observedAt = 1000.0)),
+        )
+        val team = AgentStatus(
+            id = "claude-code~team",
+            name = "Claude Team",
+            state = "ready",
+            harnessId = "claude-code",
+            account = AgentAccount(kind = "account", label = "Claude Team", email = "dev@example.com"),
+            limits = listOf(PlanLimit(window = "five_hour", label = "5-hour", usedPercent = 60.0, observedAt = 1000.0)),
+        )
+
+        val sources = summarizePlanLimitSources(
+            listOf(
+                HostPlanSnapshot("mac", listOf(pro)),
+                HostPlanSnapshot("win", listOf(team)),
+            ),
+        )
+        assertEquals(2, sources.size)
+        assertEquals(setOf("Pro", "Team"), sources.mapNotNull { it.planTier }.toSet())
+    }
 }
