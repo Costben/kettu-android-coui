@@ -219,7 +219,10 @@ fun BrowserLiveScreen(
                 subtitle = subtitle,
                 onBack = onBack,
                 trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         if (tabs.isNotEmpty()) {
                             Box(
                                 modifier = Modifier
@@ -242,7 +245,6 @@ fun BrowserLiveScreen(
                             icon = KettuIcon.Plus,
                             contentDescription = KettuStrings.t("New tab"),
                             onClick = { runBrowserRpc { host.client.browserNewTab(sessionRef.sessionId) } },
-                            visualSize = 36.dp,
                             touchSize = 40.dp,
                             iconSize = 17.dp,
                             tint = colors.ink,
@@ -255,7 +257,6 @@ fun BrowserLiveScreen(
                                     contentDescription = KettuStrings.t("More"),
                                     onClick = { moreMenuOpen = true },
                                     modifier = Modifier.couiMenuAnchor(moreAnchor),
-                                    visualSize = 36.dp,
                                     touchSize = 40.dp,
                                     iconSize = 17.dp,
                                     tint = colors.ink,

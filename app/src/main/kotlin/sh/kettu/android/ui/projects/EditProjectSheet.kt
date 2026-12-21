@@ -245,17 +245,16 @@ fun EditProjectSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(if (colors.isDark) colors.subtle else colors.card)
-                        .clickable(enabled = !saving, onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Close, size = 14.dp, tint = colors.ink2)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Close,
+                    contentDescription = KettuStrings.t("Close"),
+                    enabled = !saving,
+                    onClick = onDismiss,
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
 
                 Column(
                     modifier = Modifier

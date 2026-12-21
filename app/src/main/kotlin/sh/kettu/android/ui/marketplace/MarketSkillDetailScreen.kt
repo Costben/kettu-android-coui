@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import sh.kettu.android.ui.common.KettuCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +56,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.kit.client.addSkill
@@ -140,17 +139,11 @@ fun MarketSkillDetailScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = "",
-            onBack = onBack,
-            showDivider = false,
-            trailing = {
+    MarketBlurredPage(
+        title = "",
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
                 val moreAnchor = rememberCouiMenuAnchor()
                 Box {
                     MarketIconButton(
@@ -261,12 +254,11 @@ fun MarketSkillDetailScreen(
                         anchor = moreAnchor,
                     )
                 }
-            },
-        )
-
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 6.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -707,32 +699,25 @@ fun MarketSkillDetailScreen(
     }
 
     if (confirmUninstall && skill != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmUninstall = false },
-            title = { Text(KettuStrings.tf("Uninstall %@?", skill.name)) },
-            text = { Text(KettuStrings.tf("Removes it from every agent on %@.", hostUi.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUninstall = false
-                        scope.launch {
-                            busy = true
-                            runCatching {
-                                host.client.setMarketSkills(settings.skills.filterNot { it.id == skill.id })
-                                host.marketplaceState.markInstalledDirty()
-                                app.showToast(KettuStrings.t("Skill uninstalled"))
-                                onBack()
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Uninstall"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUninstall = false }) {
-                    Text(KettuStrings.t("Cancel"))
+            title = KettuStrings.tf("Uninstall %@?", skill.name),
+            message = KettuStrings.tf("Removes it from every agent on %@.", hostUi.name),
+            confirmLabel = KettuStrings.t("Uninstall"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmUninstall = false },
+            onConfirm = {
+                confirmUninstall = false
+                scope.launch {
+                    busy = true
+                    runCatching {
+                        host.client.setMarketSkills(settings.skills.filterNot { it.id == skill.id })
+                        host.marketplaceState.markInstalledDirty()
+                        app.showToast(KettuStrings.t("Skill uninstalled"))
+                        onBack()
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
         )

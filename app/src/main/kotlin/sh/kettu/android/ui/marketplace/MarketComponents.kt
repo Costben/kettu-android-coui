@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -34,9 +36,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,6 +52,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -77,11 +85,23 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuChipTab
+import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.SiteIconBadge
+import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuPressScale
+import sh.kettu.android.ui.common.rememberKettuTopBarGlassMaterial
+import sh.kettu.android.ui.common.rememberKettuTopBarGlassShadow
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.shape.CouiShape
 import sh.kettu.android.ui.main.ComputerDot
 import sh.kettu.kit.model.InstalledKettuPlugin
 import sh.kettu.kit.model.ListingVisibility
@@ -137,13 +157,12 @@ internal fun MarketTopBar(
     trailing: (@Composable () -> Unit)? = null,
     alignTitleStart: Boolean = false,
     showDivider: Boolean = true,
+    useOwnBackdrop: Boolean = true,
+    modifier: Modifier = Modifier,
+    surfaceColor: Color = Palette.colors.app,
 ) {
     val colors = Palette.colors
-    KettuBlurredTopBarContainer(
-        modifier = Modifier.fillMaxWidth(),
-        surfaceColor = colors.app,
-        backgroundAlpha = 0.86f,
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -193,6 +212,77 @@ internal fun MarketTopBar(
             if (trailing != null) {
                 trailing()
             }
+        }
+    }
+    if (useOwnBackdrop) {
+        KettuBlurredTopBarContainer(
+            modifier = modifier.fillMaxWidth(),
+            surfaceColor = surfaceColor,
+            backgroundAlpha = 0.84f,
+            content = rowContent,
+        )
+    } else {
+        rowContent()
+    }
+}
+
+/**
+ * Marketplace detail-page scaffold overlaying [MarketTopBar] above scrolling content so COUI-Kit's
+ * progressive blur genuinely blurs cards passing underneath the top bar.
+ */
+@Composable
+internal fun MarketBlurredPage(
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit,
+    hostSwitcher: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    alignTitleStart: Boolean = false,
+    surfaceColor: Color = Palette.colors.desk,
+    content: @Composable (topOverlayPadding: Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    val couiBackdrop = rememberCouiBackdrop()
+    val statusTop = rememberTopSafeInsetDp()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = if (topBarHeightPx > 0) {
+        with(density) { topBarHeightPx.toDp() }
+    } else {
+        statusTop + 54.dp
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaceColor)
+            .navigationBarsPadding(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .couiBackdrop(couiBackdrop)
+                .background(surfaceColor),
+        ) {
+            content(topBarHeightDp)
+        }
+        CompositionLocalProvider(
+            LocalCouiContentBackdrop provides couiBackdrop,
+            LocalInsideCouiTopAppBarSurface provides true,
+        ) {
+            MarketTopBar(
+                title = title,
+                subtitle = subtitle,
+                onBack = onBack,
+                hostSwitcher = hostSwitcher,
+                trailing = trailing,
+                alignTitleStart = alignTitleStart,
+                showDivider = false,
+                useOwnBackdrop = true,
+                surfaceColor = surfaceColor,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { topBarHeightPx = it.height },
+            )
         }
     }
 }
@@ -262,7 +352,9 @@ internal fun MarketAvatarButton(
     }
 }
 
-/** 顶栏显性主机切换胶囊（配对 ≥2 台主机时展示，点击切换市场目标主机）。 */
+/**
+ * Top-bar computer switch capsule matching Home's `ComputerScopeCapsule` ("All") glass style 1:1.
+ */
 @Composable
 internal fun MarketHostSwitchCapsule(
     host: HostModel,
@@ -270,27 +362,54 @@ internal fun MarketHostSwitchCapsule(
 ) {
     val colors = Palette.colors
     val hostUi by host.state.collectAsState()
-    Row(
-        modifier = Modifier
-            .height(32.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(colors.card)
-            .border(0.5.dp, colors.line, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ComputerDot(hostState = hostUi, size = 7.dp)
-        Text(
-            text = hostUi.name,
-            style = KettuType.tag.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-            color = colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 104.dp),
+    val couiBackdrop = LocalCouiContentBackdrop.current
+    val couiRenderer = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null) {
+        remember(couiBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
+    val capsuleSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null && couiRenderer != null) {
+        val capsuleMat = rememberKettuTopBarGlassMaterial(dark = colors.isDark, capsule = true)
+        val capsuleShadow = rememberKettuTopBarGlassShadow(dark = colors.isDark, capsule = true)
+        Modifier.couiGlassPanel(
+            backdrop = couiBackdrop,
+            renderer = couiRenderer,
+            dark = colors.isDark,
+            shape = CouiShape(19.dp, 2f),
+            material = capsuleMat,
+            shadow = capsuleShadow,
         )
-        KettuIconView(icon = KettuIcon.ChevronDown, size = 12.dp, tint = colors.ink3)
+    } else {
+        Modifier.kettuGlass(
+            shape = CircleShape,
+            style = KettuGlassStyle.Surface,
+            shadowElevation = 4.dp,
+        )
+    }
+    Box(
+        modifier = Modifier
+            .kettuPressScale(pressedScale = 0.95f)
+            .then(capsuleSurfaceModifier)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .height(38.dp)
+                .padding(start = 11.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ComputerDot(hostState = hostUi, size = 7.dp)
+            Text(
+                text = hostUi.name,
+                style = KettuType.buttonSmall.copy(fontSize = 14.5.sp),
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 112.dp),
+            )
+            KettuIconView(icon = KettuIcon.ChevronDown, size = 13.dp, tint = colors.ink3)
+        }
     }
 }
 
@@ -377,7 +496,7 @@ internal fun MarketIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color = Palette.colors.ink,
-    size: Dp = 38.dp,
+    size: Dp = 40.dp,
 ) {
     KettuTopBarIconButton(
         icon = icon,
@@ -402,7 +521,7 @@ internal fun MarketSearchField(
         query = value,
         onQueryChange = onValueChange,
         placeholder = placeholder,
-        surfaceColor = Palette.colors.app,
+        surfaceColor = Palette.colors.desk,
     )
 }
 
@@ -1402,18 +1521,15 @@ internal fun MarketSheetHeader(
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .height(if (subtitleContent != null) 54.dp else 44.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(colors.card)
-                .border(0.5.dp, colors.line, CircleShape)
-                .clickable(onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            KettuIconView(icon = KettuIcon.Close, size = 16.dp, tint = colors.ink)
-        }
+        KettuTopBarIconButton(
+            icon = KettuIcon.Close,
+            contentDescription = KettuStrings.t("Close"),
+            onClick = onClose,
+            touchSize = 40.dp,
+            iconSize = 16.dp,
+            tint = colors.ink,
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.Center)

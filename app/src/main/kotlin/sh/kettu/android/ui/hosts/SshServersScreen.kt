@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +58,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -261,44 +260,43 @@ fun SshServersScreen(
                 leases.flatMap { it.serverIds }.toSet()
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.desk)
-                    .navigationBarsPadding(),
-            ) {
-                HostPageTopBar(
-                    title = KettuStrings.t("SSH servers"),
-                    subtitle = hostUi.name,
-                    subtitlePlatform = hostUi.platform,
-                    onBack = onBack,
-                    trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (probing) {
-                                Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                                    DotMatrix(size = 14.dp, color = colors.control)
-                                }
-                            } else if (activeServers.isNotEmpty()) {
-                                HostTopBarIconButton(
-                                    icon = KettuIcon.ShieldCheck,
-                                    enabled = host.isOnline,
-                                    onClick = { probeServers(activeServers.map { it.id }) },
-                                    contentDescription = KettuStrings.t("Verify host keys"),
-                                )
+            HostBlurredPage(
+                title = KettuStrings.t("SSH servers"),
+                subtitle = hostUi.name,
+                subtitlePlatform = hostUi.platform,
+                onBack = onBack,
+                surfaceColor = colors.desk,
+                trailing = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (probing) {
+                            Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                DotMatrix(size = 14.dp, color = colors.control)
                             }
+                        } else if (activeServers.isNotEmpty()) {
                             HostTopBarIconButton(
-                                icon = KettuIcon.Plus,
+                                icon = KettuIcon.ShieldCheck,
                                 enabled = host.isOnline,
-                                onClick = { showAddServer = true },
-                                contentDescription = KettuStrings.t("Add server"),
+                                onClick = { probeServers(activeServers.map { it.id }) },
+                                contentDescription = KettuStrings.t("Verify host keys"),
                             )
                         }
-                    },
-                )
-
+                        HostTopBarIconButton(
+                            icon = KettuIcon.Plus,
+                            enabled = host.isOnline,
+                            onClick = { showAddServer = true },
+                            contentDescription = KettuStrings.t("Add server"),
+                        )
+                    }
+                },
+            ) { topOverlayPadding ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topOverlayPadding + 16.dp,
+                        bottom = 16.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     if (!error.isNullOrBlank()) {
@@ -633,27 +631,22 @@ fun SshServersScreen(
     }
 
     if (confirmRevokeAll) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmRevokeAll = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Revoke all SSH leases?"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("All active SSH sessions granted to agents on this computer will be terminated immediately."), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRevokeAll = false
-                        scope.launch {
-                            runCatching {
-                                host.client.revokeSshLease(all = true)
-                                app.showToast(KettuStrings.t("All leases revoked"))
-                                reload()
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                ) { Text(KettuStrings.t("Revoke all"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRevokeAll = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.t("Revoke all SSH leases?"),
+            message = KettuStrings.t("All active SSH sessions granted to agents on this computer will be terminated immediately."),
+            confirmLabel = KettuStrings.t("Revoke all"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmRevokeAll = false
+                scope.launch {
+                    runCatching {
+                        host.client.revokeSshLease(all = true)
+                        app.showToast(KettuStrings.t("All leases revoked"))
+                        reload()
+                    }.onFailure { error = it.message }
+                }
             },
         )
     }
@@ -710,31 +703,30 @@ fun SshServerDetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = server?.alias?.ifBlank { server.host } ?: KettuStrings.t("Server"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = if (server != null) {
-                {
-                    HostTopBarIconButton(
-                        icon = KettuIcon.Edit,
-                        onClick = onEdit,
-                        contentDescription = KettuStrings.t("Edit"),
-                    )
-                }
-            } else null,
-        )
-
+    HostBlurredPage(
+        title = server?.alias?.ifBlank { server.host } ?: KettuStrings.t("Server"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = if (server != null) {
+            {
+                HostTopBarIconButton(
+                    icon = KettuIcon.Edit,
+                    onClick = onEdit,
+                    contentDescription = KettuStrings.t("Edit"),
+                )
+            }
+        } else null,
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -878,27 +870,22 @@ fun SshServerDetailScreen(
     }
 
     if (confirmDelete && server != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmDelete = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Delete %@?", server.alias.ifBlank { server.host }), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("This removes the server and its pinned host key from this computer."), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        scope.launch {
-                            runCatching {
-                                host.client.deleteSshServers(listOf(server.id))
-                                app.showToast(KettuStrings.t("Server deleted"))
-                                onDeleted()
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                ) { Text(KettuStrings.t("Delete"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.tf("Delete %@?", server.alias.ifBlank { server.host }),
+            message = KettuStrings.t("This removes the server and its pinned host key from this computer."),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmDelete = false
+                scope.launch {
+                    runCatching {
+                        host.client.deleteSshServers(listOf(server.id))
+                        app.showToast(KettuStrings.t("Server deleted"))
+                        onDeleted()
+                    }.onFailure { error = it.message }
+                }
             },
         )
     }
@@ -1237,32 +1224,31 @@ private fun SshCredentialsSubPage(
     var confirmDelete by remember { mutableStateOf<SshCredentialMeta?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("SSH credentials"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.Plus,
-                    onClick = {
-                        editingCred = null
-                        showEditor = true
-                    },
-                    contentDescription = KettuStrings.t("Add credential"),
-                )
-            },
-        )
-
+    HostBlurredPage(
+        title = KettuStrings.t("SSH credentials"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.Plus,
+                onClick = {
+                    editingCred = null
+                    showEditor = true
+                },
+                contentDescription = KettuStrings.t("Add credential"),
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -1489,27 +1475,22 @@ private fun SshCredentialsSubPage(
     }
 
     confirmDelete?.let { cred ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmDelete = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Delete %@?", cred.name), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("Servers referencing this credential will need another credential assigned."), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = null
-                        scope.launch {
-                            runCatching {
-                                host.client.deleteSshCredential(cred.id)
-                                app.showToast(KettuStrings.t("Credential deleted"))
-                                onChanged()
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                ) { Text(KettuStrings.t("Delete"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.tf("Delete %@?", cred.name),
+            message = KettuStrings.t("Servers referencing this credential will need another credential assigned."),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmDelete = null
+                scope.launch {
+                    runCatching {
+                        host.client.deleteSshCredential(cred.id)
+                        app.showToast(KettuStrings.t("Credential deleted"))
+                        onChanged()
+                    }.onFailure { error = it.message }
+                }
             },
         )
     }
@@ -1549,42 +1530,41 @@ private fun SshAuditLogSubPage(
 
     LaunchedEffect(host.id, actionFilter) { reload() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("SSH audit log"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.Share,
-                    onClick = {
-                        scope.launch {
-                            runCatching {
-                                val jsonl = host.client.exportSshAudit()
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Kettu SSH Audit (${hostUi.name})")
-                                    putExtra(Intent.EXTRA_TEXT, jsonl)
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(Intent.createChooser(intent, KettuStrings.t("Export audit log")))
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                    contentDescription = KettuStrings.t("Export"),
-                )
-            },
-        )
-
+    HostBlurredPage(
+        title = KettuStrings.t("SSH audit log"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.Share,
+                onClick = {
+                    scope.launch {
+                        runCatching {
+                            val jsonl = host.client.exportSshAudit()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Kettu SSH Audit (${hostUi.name})")
+                                putExtra(Intent.EXTRA_TEXT, jsonl)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(Intent.createChooser(intent, KettuStrings.t("Export audit log")))
+                        }.onFailure { error = it.message }
+                    }
+                },
+                contentDescription = KettuStrings.t("Export"),
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "audit_controls") {

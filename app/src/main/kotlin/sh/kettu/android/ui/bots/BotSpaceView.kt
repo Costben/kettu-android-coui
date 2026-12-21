@@ -62,7 +62,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.ImageViewerDialog
@@ -346,39 +346,24 @@ fun BotSpaceView(
     }
 
     if (confirmCleanTemp) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmCleanTemp = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Clean temporary files?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.t("Deletes all scratch files in Temp. Notes and uploaded files stay untouched."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmCleanTemp = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmCleanTemp = false
-                        cleaning = true
-                        scope.launch {
-                            host.botWorkspaceClean(bot.id, path = "tmp")
-                                .onSuccess { removed ->
-                                    app.showToast(KettuStrings.tf("Cleaned %lld files", removed.toLong()))
-                                    reload()
-                                }
-                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Clean failed")) }
-                            cleaning = false
+            title = KettuStrings.t("Clean temporary files?"),
+            message = KettuStrings.t("Deletes all scratch files in Temp. Notes and uploaded files stay untouched."),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Clean"),
+            confirmDestructive = true,
+            onConfirm = {
+                confirmCleanTemp = false
+                cleaning = true
+                scope.launch {
+                    host.botWorkspaceClean(bot.id, path = "tmp")
+                        .onSuccess { removed ->
+                            app.showToast(KettuStrings.tf("Cleaned %lld files", removed.toLong()))
+                            reload()
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Clean"), color = colors.dangerStrong)
+                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Clean failed")) }
+                    cleaning = false
                 }
             },
         )

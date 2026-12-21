@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,10 +59,10 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuGlassStyle
@@ -268,7 +267,10 @@ fun PluginPanelScreen(
                 subtitle = subtitle,
                 onBack = ::navigateBack,
                 trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         sh.kettu.android.ui.common.KettuTopBarIconButton(
                             icon = KettuIcon.Refresh,
                             contentDescription = KettuStrings.t("Refresh"),
@@ -379,34 +381,23 @@ fun PluginPanelScreen(
 
     val confirm = pendingConfirm
     if (confirm != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { pendingConfirm = null },
-            containerColor = colors.card,
-            title = { Text(confirm.action.label, style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(confirm.action.confirm.orEmpty(), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingConfirm = null
-                        executeAction(
-                            action = confirm.action,
-                            rowId = confirm.rowId,
-                            formValues = confirm.formValues,
-                            confirmed = true,
-                        )
-                    },
-                ) {
-                    Text(
-                        text = confirm.action.label,
-                        color = if (confirm.action.destructive) colors.dangerStrong else colors.control,
-                    )
-                }
+            title = confirm.action.label,
+            message = confirm.action.confirm.orEmpty(),
+            confirmLabel = confirm.action.label,
+            confirmDestructive = confirm.action.destructive,
+            onConfirm = {
+                pendingConfirm = null
+                executeAction(
+                    action = confirm.action,
+                    rowId = confirm.rowId,
+                    formValues = confirm.formValues,
+                    confirmed = true,
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { pendingConfirm = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { pendingConfirm = null },
         )
     }
 }

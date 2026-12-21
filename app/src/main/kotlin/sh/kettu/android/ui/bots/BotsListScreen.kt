@@ -224,7 +224,7 @@ fun BotsListScreen(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
@@ -251,37 +251,28 @@ fun BotsListScreen(
                     BotSortMenuButton(
                         sortMode = appState.botSortMode,
                         onSelectSortMode = app::setBotSortMode,
-                        circularButtonSize = 34.dp,
+                        circularButtonSize = 40.dp,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable(onClick = ::refreshVisibleHosts),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Refresh, size = 15.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    onClick = ::refreshVisibleHosts,
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
                 if (scopedHostPairs.isNotEmpty()) {
                     val newBotLabel = KettuStrings.t("New Bot")
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .alpha(if (canCreate) 1f else 0.45f)
-                            .semantics {
-                                contentDescription = newBotLabel
-                                role = Role.Button
-                            }
-                            .clip(CircleShape)
-                            .background(colors.control)
-                            .clickable { openNewBot(template = null) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = Color.White)
-                    }
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Plus,
+                        contentDescription = newBotLabel,
+                        onClick = { openNewBot(template = null) },
+                        enabled = canCreate,
+                        touchSize = 40.dp,
+                        iconSize = 18.dp,
+                        tint = colors.control,
+                    )
                 }
             }
         } else {
@@ -298,37 +289,28 @@ fun BotsListScreen(
                             BotSortMenuButton(
                                 sortMode = appState.botSortMode,
                                 onSelectSortMode = app::setBotSortMode,
-                                circularButtonSize = 38.dp,
+                                circularButtonSize = 40.dp,
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(colors.card)
-                                .border(0.5.dp, colors.line, CircleShape)
-                                .clickable(onClick = ::refreshVisibleHosts),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink)
-                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Refresh,
+                            contentDescription = KettuStrings.t("Refresh"),
+                            onClick = ::refreshVisibleHosts,
+                            touchSize = 40.dp,
+                            iconSize = 16.dp,
+                            tint = colors.ink,
+                        )
                         if (scopedHostPairs.isNotEmpty()) {
                             val newBotLabel = KettuStrings.t("New Bot")
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .alpha(if (canCreate) 1f else 0.45f)
-                                    .semantics {
-                                        contentDescription = newBotLabel
-                                        role = Role.Button
-                                    }
-                                    .clip(CircleShape)
-                                    .background(colors.control)
-                                    .clickable { openNewBot(template = null) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                KettuIconView(icon = KettuIcon.Plus, size = 17.dp, tint = Color.White)
-                            }
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                icon = KettuIcon.Plus,
+                                contentDescription = newBotLabel,
+                                onClick = { openNewBot(template = null) },
+                                enabled = canCreate,
+                                touchSize = 40.dp,
+                                iconSize = 18.dp,
+                                tint = colors.control,
+                            )
                         }
                     }
                 },

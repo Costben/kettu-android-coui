@@ -42,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
@@ -105,14 +104,13 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.deliverableFileDisplayName
 import sh.kettu.android.ui.common.openDeliverableFile
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
-import sh.kettu.android.ui.common.KettuDialogTextField
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSectionHeader
@@ -653,38 +651,24 @@ fun TaskScreen(
         }
     }
 
-    // 重命名任务弹窗
+    // 重命名任务弹窗（原生 COUI-Kit 底部输入弹窗）
     if (showRenameDialog && currentView != null) {
-        AlertDialog(
+        sh.kettu.android.ui.common.KettuCouiInputDialog(
+            initialValue = renameDraft,
             onDismissRequest = { showRenameDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename task"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuDialogTextField(
-                    value = renameDraft,
-                    onValueChange = { renameDraft = it },
-                    placeholder = KettuStrings.t("Title"),
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val trimmed = renameDraft.trim().take(120)
-                        showRenameDialog = false
-                        if (trimmed.isNotEmpty() && trimmed != currentView.title) {
-                            runTaskAction(successToast = KettuStrings.t("Renamed")) {
-                                host.client.updateTask(currentView.id, title = trimmed)
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Rename"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.t("Rename task"),
+            placeholder = KettuStrings.t("Title"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Rename"),
+            allowEmpty = false,
+            maxLength = 120,
+            onConfirm = { next ->
+                val trimmed = next.trim().take(120)
+                showRenameDialog = false
+                if (trimmed.isNotEmpty() && trimmed != currentView.title) {
+                    runTaskAction(successToast = KettuStrings.t("Renamed")) {
+                        host.client.updateTask(currentView.id, title = trimmed)
+                    }
                 }
             },
         )
@@ -692,109 +676,67 @@ fun TaskScreen(
 
     // 取消任务确认弹窗
     if (showCancelConfirm && currentView != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showCancelConfirm = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Cancel “%@”?", currentView.title),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = KettuStrings.tf("Cancel “%@”?", currentView.title),
+            message = if (currentView.summary.branch == null) {
+                KettuStrings.t("The steps at work stop. Their sessions stay, so you can read what was done.")
+            } else {
+                KettuStrings.t("The steps at work stop. Their sessions, the task's worktree and its branch stay.")
             },
-            text = {
-                Text(
-                    text = if (currentView.summary.branch == null) {
-                        KettuStrings.t("The steps at work stop. Their sessions stay, so you can read what was done.")
-                    } else {
-                        KettuStrings.t("The steps at work stop. Their sessions, the task's worktree and its branch stay.")
-                    },
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showCancelConfirm = false
-                        runTaskAction(successToast = KettuStrings.t("Task cancelled")) {
-                            host.client.cancelTask(currentView.id)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Cancel task"), color = colors.dangerStrong)
+            confirmLabel = KettuStrings.t("Cancel task"),
+            confirmDestructive = true,
+            onConfirm = {
+                showCancelConfirm = false
+                runTaskAction(successToast = KettuStrings.t("Task cancelled")) {
+                    host.client.cancelTask(currentView.id)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showCancelConfirm = false }) {
-                    Text(KettuStrings.t("Keep running"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Keep running"),
+            onDismissAction = { showCancelConfirm = false },
         )
     }
 
     // 删除任务确认弹窗
     if (showDeleteConfirm && currentView != null) {
-        AlertDialog(
+        val branch = currentView.summary.branch
+        KettuCouiDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete “%@”?", currentView.title),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = KettuStrings.tf("Delete “%@”?", currentView.title),
+            message = if (branch != null) {
+                KettuStrings.tf("The task and its steps' sessions can't be restored. The branch %@ and its worktree stay.", branch)
+            } else {
+                KettuStrings.t("The task and its steps' sessions can't be restored. Archive keeps them.")
             },
-            text = {
-                val branch = currentView.summary.branch
-                Text(
-                    text = if (branch != null) {
-                        KettuStrings.tf("The task and its steps' sessions can't be restored. The branch %@ and its worktree stay.", branch)
-                    } else {
-                        KettuStrings.t("The task and its steps' sessions can't be restored. Archive keeps them.")
-                    },
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        runTaskAction(
-                            successToast = KettuStrings.t("Task deleted"),
-                            afterSuccess = onBack,
-                        ) {
-                            host.client.deleteTask(currentView.id)
-                            taskDeleted = true
-                            app.taskScreenState.removeTask(taskRef)
-                            null
-                        }
-                    },
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                runTaskAction(
+                    successToast = KettuStrings.t("Task deleted"),
+                    afterSuccess = onBack,
                 ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                    host.client.deleteTask(currentView.id)
+                    taskDeleted = true
+                    app.taskScreenState.removeTask(taskRef)
+                    null
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showDeleteConfirm = false },
         )
     }
 
     // 操作错误弹窗
     if (actionError != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { actionError = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Something went wrong"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(actionError.orEmpty(), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { actionError = null }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
+            title = KettuStrings.t("Something went wrong"),
+            message = actionError.orEmpty(),
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { actionError = null },
+            dismissLabel = null,
+            onDismissAction = null,
         )
     }
 
@@ -940,7 +882,8 @@ fun TaskDocumentScreen(
                 if (currentDoc != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        // 40.dp circles inside 48.dp touch slots (4.dp inset/side): 0.dp yields 8.dp visual gap.
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         if (currentDoc.version > 1) {
                             KettuGlassIconButton(
@@ -1421,7 +1364,7 @@ private fun TaskTopBar(
                         add(
                             sh.kettu.android.ui.common.KettuCouiMenuItem(
                                 id = "rename",
-                                label = KettuStrings.t("Rename…"),
+                                label = KettuStrings.t("Rename"),
                                 icon = KettuIcon.Edit,
                             ) { onRename() },
                         )

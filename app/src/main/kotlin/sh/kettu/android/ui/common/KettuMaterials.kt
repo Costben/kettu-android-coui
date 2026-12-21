@@ -291,6 +291,15 @@ fun rememberKettuTopBarButtonStyle(
 const val PHONE_TOP_BAR_HEIGHT_DP = 54
 
 /**
+ * Canonical visual edge-to-edge gap between adjacent `40.dp` circular top-bar action buttons
+ * (aligned with COUI-Kit's `CouiTopAppBarDefaults.titleGap = 8.dp`).
+ *
+ * When buttons use `touchSize = 48.dp` around a `40.dp` circle (`4.dp` transparent inset per side),
+ * adjust the layout `spacedBy` accordingly so the visible gap between circles stays `8.dp`.
+ */
+val KETTU_TOP_BAR_ACTION_GAP: Dp = 8.dp
+
+/**
  * Top inset (status bar + floating top bar height) provided by [PhoneMainShell] so primary tabs
  * reserve top clearance while still letting their lists scroll smoothly behind the floating glass
  * top bar. Defaults to `0.dp` on tablet or pushed routes.
@@ -351,7 +360,7 @@ fun KettuGlassIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
-    visualSize: Dp = 38.dp,
+    visualSize: Dp = 40.dp,
     touchSize: Dp = 48.dp,
     iconSize: Dp = 18.dp,
     tint: Color = Color.Unspecified,
@@ -442,7 +451,7 @@ private fun KettuLegacyGlassIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
-    visualSize: Dp = 38.dp,
+    visualSize: Dp = 40.dp,
     touchSize: Dp = 48.dp,
     iconSize: Dp = 18.dp,
     tint: Color = Color.Unspecified,

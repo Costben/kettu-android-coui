@@ -110,60 +110,50 @@ fun BotPanelScreen(
 
                 when (section) {
                     BotPanelSection.Tasks -> {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable { onNavigate(AppRoute.BotWorkRecord(host.id, botId)) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(icon = KettuIcon.History, size = 19.dp, tint = colors.ink2)
-                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.History,
+                            contentDescription = KettuStrings.t("Work record"),
+                            onClick = { onNavigate(AppRoute.BotWorkRecord(host.id, botId)) },
+                            touchSize = 40.dp,
+                            iconSize = 18.dp,
+                            tint = colors.ink,
+                        )
                     }
 
                     BotPanelSection.Memory -> {
                         val canTapAdd = isOnline && canAddMemory
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = canTapAdd) { addMemoryTrigger++ },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(
-                                icon = KettuIcon.Plus,
-                                size = 19.dp,
-                                tint = if (canTapAdd) colors.ink2 else colors.faint,
-                            )
-                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Plus,
+                            contentDescription = KettuStrings.t("Add"),
+                            enabled = canTapAdd,
+                            onClick = { addMemoryTrigger++ },
+                            touchSize = 40.dp,
+                            iconSize = 18.dp,
+                            tint = if (canTapAdd) colors.ink else colors.disabled,
+                        )
                     }
 
                     BotPanelSection.Space -> {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = isOnline) { uploadSpaceTrigger++ },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(
-                                icon = KettuIcon.Plus,
-                                size = 19.dp,
-                                tint = if (isOnline) colors.ink2 else colors.faint,
-                            )
-                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Plus,
+                            contentDescription = KettuStrings.t("Upload"),
+                            enabled = isOnline,
+                            onClick = { uploadSpaceTrigger++ },
+                            touchSize = 40.dp,
+                            iconSize = 18.dp,
+                            tint = if (isOnline) colors.ink else colors.disabled,
+                        )
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable { onNavigate(AppRoute.BotSettings(host.id, botId, BotSettingsTab.Brain)) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Settings, size = 19.dp, tint = colors.ink2)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Settings,
+                    contentDescription = KettuStrings.t("Settings"),
+                    onClick = { onNavigate(AppRoute.BotSettings(host.id, botId, BotSettingsTab.Brain)) },
+                    touchSize = 40.dp,
+                    iconSize = 18.dp,
+                    tint = colors.ink,
+                )
             }
             HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
         }

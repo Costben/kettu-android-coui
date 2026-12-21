@@ -62,7 +62,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCheckbox
@@ -299,17 +299,11 @@ fun McpServerDetailScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = "",
-            onBack = onBack,
-            showDivider = false,
-            trailing = {
+    MarketBlurredPage(
+        title = "",
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
                 val moreAnchor = rememberCouiMenuAnchor()
                 Box {
                     MarketIconButton(
@@ -465,12 +459,11 @@ fun McpServerDetailScreen(
                         anchor = moreAnchor,
                     )
                 }
-            },
-        )
-
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -1429,28 +1422,24 @@ fun McpServerDetailScreen(
     }
 
     if (confirmRemove && server != null && !server.isFromPlugin) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmRemove = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Uninstall %@?", server.title.ifBlank { server.name }), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("This MCP server and its stored secrets/tokens will be removed from this computer."), style = KettuType.facts, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        scope.launch {
-                            runCatching {
-                                host.client.editMarketServers(remove = listOf(server.id), kept = settings.mcp)
-                                host.marketplaceState.markInstalledDirty()
-                                app.showToast(KettuStrings.t("Server removed"))
-                                onBack()
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                ) { Text(KettuStrings.t("Uninstall"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.tf("Uninstall %@?", server.title.ifBlank { server.name }),
+            message = KettuStrings.t("This MCP server and its stored secrets/tokens will be removed from this computer."),
+            confirmLabel = KettuStrings.t("Uninstall"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmRemove = false },
+            onConfirm = {
+                confirmRemove = false
+                scope.launch {
+                    runCatching {
+                        host.client.editMarketServers(remove = listOf(server.id), kept = settings.mcp)
+                        host.marketplaceState.markInstalledDirty()
+                        app.showToast(KettuStrings.t("Server removed"))
+                        onBack()
+                    }.onFailure { error = it.message }
+                }
             },
         )
     }

@@ -52,7 +52,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -128,7 +127,7 @@ import sh.kettu.android.app.resolveBotComposerOptions
 import sh.kettu.android.app.resolveBotModeOption
 import sh.kettu.android.app.resolvePendingSwitchOptions
 import sh.kettu.android.app.waitingRequests
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.composer.ComposerActionControls
 import sh.kettu.android.ui.composer.ComposerFooterMetric
 import sh.kettu.android.ui.composer.ComposerFooterMetricsRow
@@ -2667,39 +2666,24 @@ fun BotChatScreen(
         )
     }
 
-    // Rename chat dialog
+    // Rename chat dialog (native COUI-Kit bottom InputDialog)
     if (renamingOpen && currentChat != null) {
-        AlertDialog(
+        sh.kettu.android.ui.common.KettuCouiInputDialog(
+            initialValue = renameText,
             onDismissRequest = { renamingOpen = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename chat"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuDialogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    placeholder = KettuStrings.t("Chat title"),
-                    singleLine = true,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { renamingOpen = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val clean = renameText.trim()
-                        renamingOpen = false
-                        if (clean.isNotEmpty()) {
-                            scope.launch {
-                                host.renameBotChat(bot.id, currentChat.id, clean)
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Rename failed")) }
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Save"), color = colors.control)
+            title = KettuStrings.t("Rename chat"),
+            placeholder = KettuStrings.t("Chat title"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Save"),
+            allowEmpty = false,
+            onConfirm = { next ->
+                val clean = next.trim()
+                renamingOpen = false
+                if (clean.isNotEmpty()) {
+                    scope.launch {
+                        host.renameBotChat(bot.id, currentChat.id, clean)
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Rename failed")) }
+                    }
                 }
             },
         )
@@ -2707,38 +2691,23 @@ fun BotChatScreen(
 
     // Delete chat confirmation
     if (deleteChatConfirm && currentChat != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deleteChatConfirm = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete chat?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("This permanently deletes “%@”.", chatTitle),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteChatConfirm = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val cid = currentChat.id
-                        deleteChatConfirm = false
-                        scope.launch {
-                            host.deleteBotChat(bot.id, cid)
-                                .onSuccess {
-                                    app.showToast(KettuStrings.t("Chat deleted"))
-                                    onBack()
-                                }
-                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
+            title = KettuStrings.t("Delete chat?"),
+            message = KettuStrings.tf("This permanently deletes “%@”.", chatTitle),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val cid = currentChat.id
+                deleteChatConfirm = false
+                scope.launch {
+                    host.deleteBotChat(bot.id, cid)
+                        .onSuccess {
+                            app.showToast(KettuStrings.t("Chat deleted"))
+                            onBack()
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
                 }
             },
         )

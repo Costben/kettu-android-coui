@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,14 +52,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import sh.kettu.android.ui.common.Dialog
-import androidx.compose.ui.window.DialogProperties
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
@@ -489,7 +486,6 @@ internal fun SwarmLanesCard(
                 agent = activeAgent,
                 task = activeTask,
                 now = windowEnd,
-                tokens = tokens,
                 onDismiss = { onSelectTask(null) },
                 onShowMessages = {
                     onSelectTask(null)
@@ -872,10 +868,10 @@ private fun SwarmTaskTooltipDialog(
     agent: SwarmLaneAgent,
     task: SwarmLaneTask,
     now: Long,
-    tokens: SwarmVisualTokens,
     onDismiss: () -> Unit,
     onShowMessages: () -> Unit,
 ) {
+    val colors = Palette.colors
     val stateLabel = when (task.status) {
         SwarmLaneTaskStatus.DONE -> KettuStrings.t("Done")
         SwarmLaneTaskStatus.RUNNING -> KettuStrings.t("Running")
@@ -884,85 +880,58 @@ private fun SwarmTaskTooltipDialog(
     }
     val durationText = formatBlockDuration((task.end ?: now) - task.start)
 
-    Dialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        confirmLabel = KettuStrings.t("Show messages"),
+        onConfirm = onShowMessages,
+        dismissLabel = KettuStrings.t("Close"),
+        onDismissAction = onDismiss,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(onClick = onDismiss)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 240.dp, max = 340.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(tokens.tooltipBg)
-                    .border(0.5.dp, tokens.tooltipBorder, RoundedCornerShape(12.dp))
-                    .clickable(enabled = false) {}
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    SwarmMemberMark(
-                        name = agent.name,
-                        colorKey = agent.colorKey,
-                        size = 18.dp,
-                    )
-                    Text(
-                        text = "${agent.name} · $stateLabel · $durationText",
-                        style = KettuType.tag.tabular.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                        color = tokens.tooltipMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Text(
-                    text = task.title,
-                    style = KettuType.facts.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
-                    color = tokens.tooltipInk,
+                SwarmMemberMark(
+                    name = agent.name,
+                    colorKey = agent.colorKey,
+                    size = 18.dp,
                 )
+                Text(
+                    text = "${agent.name} · $stateLabel · $durationText",
+                    style = KettuType.tag.tabular.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                    color = colors.ink3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
-                if (task.summary.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        task.summary.take(3).forEach { line ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Text(
-                                    text = "•",
-                                    style = KettuType.tag.copy(fontSize = 12.sp),
-                                    color = tokens.tooltipMuted,
-                                )
-                                Text(
-                                    text = line,
-                                    style = KettuType.tag.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                                    color = tokens.tooltipMuted,
-                                )
-                            }
+            Text(
+                text = task.title,
+                style = KettuType.rowTitle.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                color = colors.ink,
+            )
+
+            if (task.summary.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    task.summary.take(3).forEach { line ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Text(
+                                text = "•",
+                                style = KettuType.tag.copy(fontSize = 12.sp),
+                                color = colors.ink3,
+                            )
+                            Text(
+                                text = line,
+                                style = KettuType.tag.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                color = colors.ink2,
+                            )
                         }
                     }
                 }
-
-                Text(
-                    text = KettuStrings.t("Show messages"),
-                    style = KettuType.tag.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                    color = tokens.tooltipInk,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clickable(onClick = onShowMessages),
-                )
             }
         }
     }
@@ -980,121 +949,68 @@ private fun SwarmApprovalPopoverDialog(
 ) {
     val colors = Palette.colors
 
-    Dialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        confirmLabel = KettuStrings.t("Approve"),
+        onConfirm = onApprove,
+        dismissLabel = KettuStrings.t("Reject"),
+        onDismissAction = onReject,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(onClick = onDismiss)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 260.dp, max = 360.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.raised)
-                    .border(1.dp, colors.line, RoundedCornerShape(14.dp))
-                    .clickable(enabled = false) {}
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SwarmMemberMark(
-                        name = agent.name,
-                        colorKey = agent.colorKey,
-                        size = 20.dp,
-                    )
-                    Text(
-                        text = agent.name,
-                        style = KettuType.facts.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(tokens.waitingBg)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = KettuStrings.t("Needs you (swarm)"),
-                            style = KettuType.tag.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
-                            color = tokens.waitingFg,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                Text(
-                    text = approval.title.ifBlank { task.title },
-                    style = KettuType.rowTitle.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
-                    color = colors.ink,
+                SwarmMemberMark(
+                    name = agent.name,
+                    colorKey = agent.colorKey,
+                    size = 20.dp,
                 )
-
-                val detail = approval.ask?.takeIf { it.isNotBlank() } ?: task.ask?.takeIf { it.isNotBlank() }
-                if (detail != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.subtle)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            text = detail,
-                            style = KettuType.code.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                            color = colors.ink2,
-                            maxLines = 6,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                Text(
+                    text = agent.name,
+                    style = KettuType.facts.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(tokens.waitingBg)
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = KettuStrings.t("Needs you (swarm)"),
+                        style = KettuType.tag.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                        color = tokens.waitingFg,
+                        maxLines = 1,
+                    )
                 }
+            }
 
-                Row(
+            Text(
+                text = approval.title.ifBlank { task.title },
+                style = KettuType.rowTitle.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                color = colors.ink,
+            )
+
+            val detail = approval.ask?.takeIf { it.isNotBlank() } ?: task.ask?.takeIf { it.isNotBlank() }
+            if (detail != null) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.subtle)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.subtle)
-                            .border(0.5.dp, colors.line, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onReject)
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = KettuStrings.t("Reject"),
-                            style = KettuType.buttonSmall,
-                            color = colors.ink,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.control)
-                            .clickable(onClick = onApprove)
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = KettuStrings.t("Approve"),
-                            style = KettuType.buttonSmall,
-                            color = Color.White,
-                        )
-                    }
+                    Text(
+                        text = detail,
+                        style = KettuType.code.copy(fontSize = 12.sp, lineHeight = 17.sp),
+                        color = colors.ink2,
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

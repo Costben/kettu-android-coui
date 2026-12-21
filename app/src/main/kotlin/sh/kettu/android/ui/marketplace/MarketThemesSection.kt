@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,7 +65,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemePreviewColors
 import sh.kettu.android.theme.ThemeStore
 import sh.kettu.android.theme.ThemeStoreState
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -1220,38 +1219,19 @@ internal fun ThemeConflictDialog(
     onDismiss: () -> Unit,
 ) {
     KettuProtectedSurface {
-        val colors = Palette.colors
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = onDismiss,
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("Replace existing theme?"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "A theme named \"%@\" is already installed. Replace it with \"%@\"?",
-                        conflict.installedName,
-                        conflict.name,
-                    ),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = onConfirmReplace) {
-                    Text(KettuStrings.t("Replace"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            title = KettuStrings.t("Replace existing theme?"),
+            message = KettuStrings.tf(
+                "A theme named \"%@\" is already installed. Replace it with \"%@\"?",
+                conflict.installedName,
+                conflict.name,
+            ),
+            confirmLabel = KettuStrings.t("Replace"),
+            confirmDestructive = true,
+            onConfirm = onConfirmReplace,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = onDismiss,
         )
     }
 }
@@ -1265,37 +1245,18 @@ internal fun ThemeRemoveDialog(
     onDismiss: () -> Unit,
 ) {
     KettuProtectedSurface {
-        val colors = Palette.colors
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = onDismiss,
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Remove \"%@\"?", theme.theme.name),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "This removes the theme from %@. Any device using it switches back to Kettu.",
-                        hostName,
-                    ),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = onConfirmRemove) {
-                    Text(KettuStrings.t("Remove"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            title = KettuStrings.tf("Remove \"%@\"?", theme.theme.name),
+            message = KettuStrings.tf(
+                "This removes the theme from %@. Any device using it switches back to Kettu.",
+                hostName,
+            ),
+            confirmLabel = KettuStrings.t("Remove"),
+            confirmDestructive = true,
+            onConfirm = onConfirmRemove,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = onDismiss,
         )
     }
 }

@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
@@ -54,7 +54,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuCouiMenuItem
@@ -1921,55 +1921,35 @@ fun BotWorkReadOnlyBar(
     }
 
     if (showCopyDialog) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { if (!copying) showCopyDialog = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("Copy as my session?"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "Creates a regular session you own with the conversation so far. %@ keeps its original record untouched.",
-                        botDisplayName,
-                    ),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(enabled = !copying, onClick = { showCopyDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !copying,
-                    onClick = {
-                        copying = true
-                        scope.launch {
-                            host.copyBotWorkAsMySession(sessionId)
-                                .onSuccess { res ->
-                                    copying = false
-                                    showCopyDialog = false
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    onToast(KettuStrings.t("Copied to your sessions"))
-                                    val destHostId = res.hostId ?: host.id
-                                    onNavigate(AppRoute.Session(SessionRef(destHostId, res.session.id)))
-                                }
-                                .onFailure { err ->
-                                    copying = false
-                                    showCopyDialog = false
-                                    onToast(err.message ?: KettuStrings.t("Copy failed"))
-                                }
+            title = KettuStrings.t("Copy as my session?"),
+            message = KettuStrings.tf(
+                "Creates a regular session you own with the conversation so far. %@ keeps its original record untouched.",
+                botDisplayName,
+            ),
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { if (!copying) showCopyDialog = false },
+            confirmLabel = KettuStrings.t("Copy"),
+            confirmEnabled = !copying,
+            properties = DialogProperties(dismissOnBackPress = !copying, dismissOnClickOutside = !copying),
+            onConfirm = {
+                copying = true
+                scope.launch {
+                    host.copyBotWorkAsMySession(sessionId)
+                        .onSuccess { res ->
+                            copying = false
+                            showCopyDialog = false
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onToast(KettuStrings.t("Copied to your sessions"))
+                            val destHostId = res.hostId ?: host.id
+                            onNavigate(AppRoute.Session(SessionRef(destHostId, res.session.id)))
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Copy"), color = colors.control)
+                        .onFailure { err ->
+                            copying = false
+                            showCopyDialog = false
+                            onToast(err.message ?: KettuStrings.t("Copy failed"))
+                        }
                 }
             },
         )
@@ -2132,55 +2112,35 @@ fun BotWorkEscalatedApprovalBar(
     }
 
     if (showCopyDialog) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { if (!copying) showCopyDialog = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("Copy as my session?"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "Creates a regular session you own with the conversation so far. %@ keeps its original record untouched.",
-                        botDisplayName,
-                    ),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(enabled = !copying, onClick = { showCopyDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !copying,
-                    onClick = {
-                        copying = true
-                        scope.launch {
-                            host.copyBotWorkAsMySession(sessionId)
-                                .onSuccess { res ->
-                                    copying = false
-                                    showCopyDialog = false
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    onToast(KettuStrings.t("Copied to your sessions"))
-                                    val destHostId = res.hostId ?: host.id
-                                    onNavigate(AppRoute.Session(SessionRef(destHostId, res.session.id)))
-                                }
-                                .onFailure { err ->
-                                    copying = false
-                                    showCopyDialog = false
-                                    onToast(err.message ?: KettuStrings.t("Copy failed"))
-                                }
+            title = KettuStrings.t("Copy as my session?"),
+            message = KettuStrings.tf(
+                "Creates a regular session you own with the conversation so far. %@ keeps its original record untouched.",
+                botDisplayName,
+            ),
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { if (!copying) showCopyDialog = false },
+            confirmLabel = KettuStrings.t("Copy"),
+            confirmEnabled = !copying,
+            properties = DialogProperties(dismissOnBackPress = !copying, dismissOnClickOutside = !copying),
+            onConfirm = {
+                copying = true
+                scope.launch {
+                    host.copyBotWorkAsMySession(sessionId)
+                        .onSuccess { res ->
+                            copying = false
+                            showCopyDialog = false
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onToast(KettuStrings.t("Copied to your sessions"))
+                            val destHostId = res.hostId ?: host.id
+                            onNavigate(AppRoute.Session(SessionRef(destHostId, res.session.id)))
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Copy"), color = colors.control)
+                        .onFailure { err ->
+                            copying = false
+                            showCopyDialog = false
+                            onToast(err.message ?: KettuStrings.t("Copy failed"))
+                        }
                 }
             },
         )

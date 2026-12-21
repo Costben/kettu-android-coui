@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,8 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -20,7 +23,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sh.kettu.android.app.KettuStrings
@@ -95,28 +109,44 @@ internal fun LazyListScope.discoverSectionItems(
         null
     }
 
-    // 1. Search bar + single row of M3 FilterChips
+    // 1. Search bar (bleed out so CouiSearchBar's built-in 16dp margin aligns flush with the segmented bar)
+    //    + full-bleed chip row with unclipped drop shadows and soft horizontal edge fades.
     item(key = "discover_controls") {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MarketSearchField(
-                value = searchQuery,
-                onValueChange = {
-                    if (expandedSection != null) onExpandSection(null)
-                    onSearchQueryChange(it)
-                },
-                placeholder = when {
-                    kindFilter == DiscoverKindFilter.Workflows && query.isEmpty() ->
-                        KettuStrings.t("Search workflows")
-                    kindFilter == DiscoverKindFilter.Themes && query.isEmpty() ->
-                        KettuStrings.t("Search themes")
-                    else ->
-                        KettuStrings.t("Search the Marketplace")
-                },
-            )
+        val chipScrollState = rememberScrollState()
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bleedHorizontal(16.dp),
+            ) {
+                MarketSearchField(
+                    value = searchQuery,
+                    onValueChange = {
+                        if (expandedSection != null) onExpandSection(null)
+                        onSearchQueryChange(it)
+                    },
+                    placeholder = when {
+                        kindFilter == DiscoverKindFilter.Workflows && query.isEmpty() ->
+                            KettuStrings.t("Search workflows")
+                        kindFilter == DiscoverKindFilter.Themes && query.isEmpty() ->
+                            KettuStrings.t("Search themes")
+                        else ->
+                            KettuStrings.t("Search the Marketplace")
+                    },
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .bleedHorizontal(16.dp)
+                    .bleedVertical(6.dp)
+                    .horizontalEdgeFade(
+                        fadeStart = chipScrollState.value > 0,
+                        fadeEnd = chipScrollState.value < chipScrollState.maxValue,
+                        fadeWidth = 22.dp,
+                    )
+                    .horizontalScroll(chipScrollState)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val chipOrder = listOf(
@@ -791,16 +821,109 @@ private fun DiscoverCatalogErrorCard(
     message: String,
     onRetry: () -> Unit,
 ) {
-    MarketGroupedCard(padding = PaddingValues(16.dp)) {
-        SelectionContainer {
-            Text(text = message, style = KettuType.facts, color = Palette.colors.ink2)
+    val colors = Palette.colors
+    MarketGroupedCard(padding = PaddingValues(horizontal = 24.dp, vertical = 28.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.subtle),
+                contentAlignment = Alignment.Center,
+            ) {
+                KettuIconView(icon = KettuIcon.Marketplace, size = 22.dp, tint = colors.ink3)
+            }
+            SelectionContainer {
+                Text(
+                    text = message,
+                    style = KettuType.facts.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    color = colors.ink2,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            KettuButton(
+                text = KettuStrings.t("Try again"),
+                icon = KettuIcon.Refresh,
+                style = KettuButtonStyle.Subtle,
+                compact = true,
+                onClick = onRetry,
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        KettuButton(
-            text = KettuStrings.t("Try again"),
-            style = KettuButtonStyle.Subtle,
-            compact = true,
-            onClick = onRetry,
-        )
+    }
+}
+
+/** Expands a child past its parent's horizontal padding so edge-to-edge scrolling and internal margins align cleanly. */
+internal fun Modifier.bleedHorizontal(padding: Dp): Modifier = this.layout { measurable, constraints ->
+    val padPx = padding.roundToPx()
+    val widened = constraints.copy(
+        minWidth = (constraints.minWidth + padPx * 2).coerceAtLeast(0),
+        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + padPx * 2 else constraints.maxWidth,
+    )
+    val placeable = measurable.measure(widened)
+    layout(placeable.width - padPx * 2, placeable.height) {
+        placeable.place(-padPx, 0)
+    }
+}
+
+/** Expands a child past its parent's vertical layout height so floating chip drop shadows never clip. */
+internal fun Modifier.bleedVertical(padding: Dp): Modifier = this.layout { measurable, constraints ->
+    val padPx = padding.roundToPx()
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, (placeable.height - padPx * 2).coerceAtLeast(0)) {
+        placeable.place(0, -padPx)
+    }
+}
+
+/**
+ * Applies soft alpha fade masks to overflowing horizontal edges of a scrollable chip strip.
+ *
+ * Uses a vertically expanded `saveLayer` (`100.dp`, matching COUI-Kit's `ChipShadowExpansion`)
+ * so downward-biased floating chip shadows are never hard-clipped above or below the row.
+ */
+internal fun Modifier.horizontalEdgeFade(
+    fadeStart: Boolean,
+    fadeEnd: Boolean,
+    fadeWidth: Dp = 20.dp,
+    shadowExpansion: Dp = 100.dp,
+): Modifier = if (!fadeStart && !fadeEnd) {
+    this
+} else {
+    this.drawWithContent {
+        val w = fadeWidth.toPx().coerceAtMost(size.width / 2f)
+        val exp = shadowExpansion.toPx()
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            val checkpoint = native.saveLayer(0f, -exp, size.width, size.height + exp, null)
+            drawContent()
+            if (fadeStart && w > 0f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, Color.Black),
+                        startX = 0f,
+                        endX = w,
+                    ),
+                    topLeft = Offset(0f, -exp),
+                    size = Size(w, size.height + exp * 2f),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (fadeEnd && w > 0f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Black, Color.Transparent),
+                        startX = size.width - w,
+                        endX = size.width,
+                    ),
+                    topLeft = Offset(size.width - w, -exp),
+                    size = Size(w, size.height + exp * 2f),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            native.restoreToCount(checkpoint)
+        }
     }
 }

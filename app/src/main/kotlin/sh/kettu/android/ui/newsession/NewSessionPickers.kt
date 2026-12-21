@@ -1402,16 +1402,14 @@ private fun SheetHeaderRow(
                 maxLines = 1,
             )
         }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(colors.subtle)
-                .clickable(onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            KettuIconView(icon = KettuIcon.Close, size = 15.dp, tint = colors.ink2)
-        }
+        sh.kettu.android.ui.common.KettuTopBarIconButton(
+            icon = KettuIcon.Close,
+            contentDescription = KettuStrings.t("Close"),
+            onClick = onClose,
+            touchSize = 40.dp,
+            iconSize = 16.dp,
+            tint = colors.ink,
+        )
     }
 }
 

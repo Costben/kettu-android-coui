@@ -208,16 +208,11 @@ fun ThemeHomeScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = installed?.theme?.name ?: KettuStrings.t("Theme"),
-            onBack = onBack,
-            trailing = {
+    MarketBlurredPage(
+        title = installed?.theme?.name ?: KettuStrings.t("Theme"),
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
                 if (installed != null) {
                     val moreAnchor = rememberCouiMenuAnchor()
                     Box {
@@ -284,12 +279,13 @@ fun ThemeHomeScreen(
                         )
                     }
                 }
-            },
-        )
-
+        },
+    ) { topOverlayPadding ->
         if (installed == null) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 24.dp, end = 24.dp, top = topOverlayPadding + 24.dp, bottom = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -298,7 +294,7 @@ fun ThemeHomeScreen(
                     color = colors.ink3,
                 )
             }
-            return@Column
+            return@MarketBlurredPage
         }
 
         val initialPreviewMode = installed.theme.pinnedMode
@@ -321,7 +317,7 @@ fun ThemeHomeScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {

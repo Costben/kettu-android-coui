@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.SnackbarHost
@@ -35,6 +37,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,10 +83,11 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuGlassIconButton
-import sh.kettu.android.ui.common.KettuSegmentedControl
+import sh.kettu.android.ui.common.KettuPagerSegmentedControl
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
+import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.topSafeInsetPadding
 import sh.kettu.android.ui.main.LocalTabletSidebarOpen
 import sh.kettu.android.ui.main.LocalTabletSidebarToggle
@@ -454,6 +460,31 @@ fun OverviewScreen(
                 KettuStrings.t("Needs review (overview)")
             }
 
+            val overviewTabs = remember { OverviewTab.entries }
+            val pagerState = rememberPagerState(
+                initialPage = tab.ordinal,
+                pageCount = { overviewTabs.size },
+            )
+            LaunchedEffect(tab) {
+                if (pagerState.currentPage != tab.ordinal) {
+                    pagerState.animateScrollToPage(tab.ordinal)
+                }
+            }
+            LaunchedEffect(pagerState) {
+                snapshotFlow { pagerState.currentPage }.collect { page ->
+                    val current = overviewTabs.getOrNull(page) ?: return@collect
+                    if (current != tab) {
+                        tab = current
+                        tabLocked = true
+                        if (current != OverviewTab.REVIEW) {
+                            selecting = false
+                            selectedBatchIds = emptySet()
+                            phoneStageOpen = false
+                        }
+                    }
+                }
+            }
+
             Box(modifier = Modifier.fillMaxSize()) {
                 // Sibling 1: live content viewport recorded for COUI-Kit TopAppBarSurface progressive blur
                 Box(
@@ -462,7 +493,12 @@ fun OverviewScreen(
                         .couiBackdrop(couiBackdrop)
                         .background(colors.desk),
                 ) {
-                    when (tab) {
+                    HorizontalPager(
+                        state = pagerState,
+                        userScrollEnabled = !selecting,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        when (overviewTabs[page]) {
                         OverviewTab.REVIEW -> {
                             if (isWide) {
                                 Row(modifier = Modifier.fillMaxSize()) {
@@ -648,6 +684,7 @@ fun OverviewScreen(
                             },
                             topPadding = topChromeHeightDp,
                         )
+                        }
                     }
                 }
 
@@ -663,7 +700,7 @@ fun OverviewScreen(
                             .onSizeChanged { topChromeHeightPx = it.height },
                         backdrop = couiBackdrop,
                         gradientColor = colors.desk,
-                        backgroundAlpha = 0.96f,
+                        backgroundAlpha = 0.86f,
                         dark = colors.isDark,
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -718,29 +755,32 @@ fun OverviewScreen(
                                 },
                             )
 
-                            Box(
+                            KettuPagerSegmentedControl(
+                                options = listOf(
+                                    OverviewTab.REVIEW to reviewTabLabel,
+                                    OverviewTab.PANORAMA to KettuStrings.t("Panorama"),
+                                    OverviewTab.DONE to KettuStrings.t("Resolved"),
+                                ),
+                                position = {
+                                    (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                        .coerceIn(0f, (overviewTabs.size - 1).toFloat())
+                                },
+                                small = false,
+                                backdrop = couiBackdrop,
+                                onSelect = { idx, next ->
+                                    tab = next
+                                    tabLocked = true
+                                    if (next != OverviewTab.REVIEW) {
+                                        selecting = false
+                                        selectedBatchIds = emptySet()
+                                        phoneStageOpen = false
+                                    }
+                                    scope.launch { pagerState.animateScrollToPage(idx) }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                            ) {
-                                KettuSegmentedControl(
-                                    options = listOf(
-                                        OverviewTab.REVIEW to reviewTabLabel,
-                                        OverviewTab.PANORAMA to KettuStrings.t("Panorama"),
-                                        OverviewTab.DONE to KettuStrings.t("Resolved"),
-                                    ),
-                                    selected = tab,
-                                    onSelect = { next ->
-                                        tab = next
-                                        tabLocked = true
-                                        if (next != OverviewTab.REVIEW) {
-                                            selecting = false
-                                            selectedBatchIds = emptySet()
-                                            phoneStageOpen = false
-                                        }
-                                    },
-                                )
-                            }
+                            )
 
                             OverviewAlertStrip(
                                 scopedHosts = scopedHostPairs,

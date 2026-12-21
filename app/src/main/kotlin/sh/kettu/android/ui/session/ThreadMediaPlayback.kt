@@ -1045,16 +1045,14 @@ internal fun RemoteMediaPlayerDialog(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Close, size = 15.dp, tint = colors.ink2)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Close,
+                    contentDescription = KettuStrings.t("Close"),
+                    onClick = onDismiss,
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 InlineMediaPlayer(

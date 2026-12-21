@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,12 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -77,7 +73,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -586,61 +582,34 @@ private fun PanoramaCancelWorkflowDialog(
     onConfirm: () -> Unit,
 ) {
     val colors = Palette.colors
-    val keepRunningFocusRequester = remember { FocusRequester() }
     val displayTitle = pending.title.ifBlank { KettuStrings.t("Workflow") }
 
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
+        title = KettuStrings.tf("Cancel “%@”?", displayTitle),
+        confirmLabel = KettuStrings.t("Cancel task"),
+        confirmDestructive = true,
+        onConfirm = onConfirm,
+        dismissLabel = KettuStrings.t("Keep running"),
+        onDismissAction = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = KettuStrings.tf("Cancel “%@”?", displayTitle),
-                style = KettuType.navTitle,
-                color = colors.ink,
+                text = KettuStrings.t("Cancelling permanently ends this workflow task and can't be resumed."),
+                style = KettuType.body,
+                color = colors.ink2,
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = KettuStrings.t("Cancelling permanently ends this workflow task and can't be resumed."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-                Text(
-                    text = if (pending.hasBranch) {
-                        KettuStrings.t("The steps at work stop. Their sessions, the task's worktree and its branch stay.")
-                    } else {
-                        KettuStrings.t("The steps at work stop. Their sessions stay, so you can read what was done.")
-                    },
-                    style = KettuType.body,
-                    color = colors.ink3,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = KettuStrings.t("Cancel task"),
-                    color = colors.dangerStrong,
-                )
-            }
-        },
-        dismissButton = {
-            LaunchedEffect(pending.jobId) {
-                withFrameNanos { }
-                runCatching { keepRunningFocusRequester.requestFocus() }
-            }
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.focusRequester(keepRunningFocusRequester),
-            ) {
-                Text(
-                    text = KettuStrings.t("Keep running"),
-                    color = colors.ink,
-                )
-            }
-        },
-    )
+            Text(
+                text = if (pending.hasBranch) {
+                    KettuStrings.t("The steps at work stop. Their sessions, the task's worktree and its branch stay.")
+                } else {
+                    KettuStrings.t("The steps at work stop. Their sessions stay, so you can read what was done.")
+                },
+                style = KettuType.body,
+                color = colors.ink3,
+            )
+        }
+    }
 }
 
 // ============================================================================

@@ -1211,6 +1211,7 @@ internal fun Modifier.inPlaceHoldDragProject(
     onLongPressMenu: () -> Unit,
     onCommit: (fromIndex: Int, toIndex: Int, initial: List<String>, final: List<String>) -> Unit,
     onAccessibilityStep: ((delta: Int) -> Unit)? = null,
+    applyVisualLift: Boolean = true,
 ): Modifier = composed {
     val colors = Palette.colors
     val density = LocalDensity.current
@@ -1326,16 +1327,14 @@ internal fun Modifier.inPlaceHoldDragProject(
                 }
             }
         }
-        .graphicsLayer {
-            if (isDragging) {
-                translationY = reorderState.dragOffsetY
-                scaleX = 1.015f
-                scaleY = 1.015f
-            }
-        }
         .then(
-            if (isDragging) {
+            if (applyVisualLift && isDragging) {
                 Modifier
+                    .graphicsLayer {
+                        translationY = reorderState.dragOffsetY
+                        scaleX = 1.015f
+                        scaleY = 1.015f
+                    }
                     .padding(horizontal = 8.dp)
                     .kettuShadow(
                         elevation = 8.dp,

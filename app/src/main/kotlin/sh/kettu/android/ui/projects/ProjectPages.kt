@@ -89,7 +89,6 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.ChildRowMenuKind
 import sh.kettu.android.ui.common.DotMatrix
@@ -108,6 +107,8 @@ import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuDialogTextField
@@ -805,69 +806,38 @@ fun ProjectPageScreen(
         )
     }
 
-    // Rename session dialog
+    // Rename session dialog (native COUI-Kit bottom InputDialog)
     renamingSession?.let { target ->
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = renameText,
             onDismissRequest = { renamingSession = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename session"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuDialogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    placeholder = KettuStrings.t("Session name"),
-                    singleLine = true,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { renamingSession = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        host.renameSession(target.id, renameText)
-                        renamingSession = null
-                    },
-                ) {
-                    Text(KettuStrings.t("Save"), color = colors.control)
-                }
+            title = KettuStrings.t("Rename session"),
+            placeholder = KettuStrings.t("Session name"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Save"),
+            onConfirm = { next ->
+                host.renameSession(target.id, next)
+                renamingSession = null
             },
         )
     }
 
-    // Delete session confirmation triggering RowDust dissolve
+    // Delete session confirmation triggering RowDust dissolve (native COUI-Kit bottom Dialog)
     pendingDeleteSession?.let { target ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { pendingDeleteSession = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete session?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("This permanently deletes \"%@\".", target.displayTitle),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteSession = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val sid = target.id
-                        pendingDeleteSession = null
-                        if (dustCoordinator != null) {
-                            dustCoordinator.deleteSession(host, sid, context)
-                        } else {
-                            host.deleteSession(sid)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
+            title = KettuStrings.t("Delete session?"),
+            message = KettuStrings.tf("This permanently deletes \"%@\".", target.displayTitle),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val sid = target.id
+                pendingDeleteSession = null
+                if (dustCoordinator != null) {
+                    dustCoordinator.deleteSession(host, sid, context)
+                } else {
+                    host.deleteSession(sid)
                 }
             },
         )
@@ -875,35 +845,21 @@ fun ProjectPageScreen(
 
     // Delete task confirmation triggering RowDust dissolve
     pendingDeleteTask?.let { target ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { pendingDeleteTask = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete task?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("This permanently deletes \"%@\".", target.title),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteTask = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val tid = target.id
-                        pendingDeleteTask = null
-                        if (dustCoordinator != null) {
-                            dustCoordinator.deleteTask(host, tid, context)
-                        } else {
-                            host.deleteTask(tid)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
+            title = KettuStrings.t("Delete task?"),
+            message = KettuStrings.tf("This permanently deletes \"%@\".", target.title),
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { pendingDeleteTask = null },
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val tid = target.id
+                pendingDeleteTask = null
+                if (dustCoordinator != null) {
+                    dustCoordinator.deleteTask(host, tid, context)
+                } else {
+                    host.deleteTask(tid)
                 }
             },
         )

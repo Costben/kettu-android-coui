@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +54,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
@@ -160,17 +159,12 @@ fun PluginHomeScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = current?.contents?.shownTitle(locale) ?: KettuStrings.t("Plugin"),
-            subtitle = hostUi.name,
-            onBack = onBack,
-            trailing = {
+    MarketBlurredPage(
+        title = current?.contents?.shownTitle(locale) ?: KettuStrings.t("Plugin"),
+        subtitle = hostUi.name,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
                 if (current != null) {
                     val kettuListingId = (current.source as? PluginSource.Kettu)?.id
                     val moreAnchor = rememberCouiMenuAnchor()
@@ -275,12 +269,11 @@ fun PluginHomeScreen(
                         )
                     }
                 }
-            },
-        )
-
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -1133,56 +1126,45 @@ fun PluginHomeScreen(
 
     if (confirmUninstall && current != null) {
         val activeLayers = current.activeMemoryLayers.orEmpty()
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmUninstall = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    KettuStrings.tf("Uninstall %@?", current.contents.shownTitle(locale)),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        KettuStrings.t("This plugin and every MCP server, skill, command, role, and workflow it brought will be removed from this computer."),
-                        style = KettuType.facts,
-                        color = colors.ink2,
-                    )
-                    if (activeLayers.isNotEmpty()) {
-                        Text(
-                            KettuStrings.tf(
-                                "Active memory layers using this plugin: %@. After uninstalling, these layers will automatically fall back to Kettu built-in (Markdown). Your local Markdown files and external provider data will not be deleted.",
-                                formatMemoryLayersList(activeLayers),
-                            ),
-                            style = KettuType.facts,
-                            color = colors.warning,
-                        )
-                    }
+            title = KettuStrings.tf("Uninstall %@?", current.contents.shownTitle(locale)),
+            confirmLabel = KettuStrings.t("Uninstall"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmUninstall = false },
+            onConfirm = {
+                confirmUninstall = false
+                busy = true
+                scope.launch {
+                    runCatching {
+                        host.client.uninstallPlugin(current.id)
+                        host.marketplaceState.markInstalledDirty()
+                        app.showToast(KettuStrings.t("Plugin uninstalled"))
+                        onBack()
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUninstall = false
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                host.client.uninstallPlugin(current.id)
-                                host.marketplaceState.markInstalledDirty()
-                                app.showToast(KettuStrings.t("Plugin uninstalled"))
-                                onBack()
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Uninstall"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUninstall = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-            },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    KettuStrings.t("This plugin and every MCP server, skill, command, role, and workflow it brought will be removed from this computer."),
+                    style = KettuType.facts,
+                    color = colors.ink2,
+                )
+                if (activeLayers.isNotEmpty()) {
+                    Text(
+                        KettuStrings.tf(
+                            "Active memory layers using this plugin: %@. After uninstalling, these layers will automatically fall back to Kettu built-in (Markdown). Your local Markdown files and external provider data will not be deleted.",
+                            formatMemoryLayersList(activeLayers),
+                        ),
+                        style = KettuType.facts,
+                        color = colors.warning,
+                    )
+                }
+            }
+        }
     }
 }
 

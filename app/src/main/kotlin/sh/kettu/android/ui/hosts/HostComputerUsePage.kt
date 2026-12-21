@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -142,29 +141,28 @@ internal fun HostComputerUsePage(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Computer use"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.Refresh,
-                    enabled = !loading && host.isOnline,
-                    onClick = { scope.launch { reload() } },
-                )
-            },
-        )
-
+    HostBlurredPage(
+        title = KettuStrings.t("Computer use"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.Refresh,
+                enabled = !loading && host.isOnline,
+                onClick = { scope.launch { reload() } },
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (support) {

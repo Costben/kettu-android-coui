@@ -76,7 +76,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
@@ -783,39 +783,24 @@ fun BotPageScreen(
         }
     }
 
-    // Rename chat dialog
+    // Rename chat dialog (native COUI-Kit bottom InputDialog)
     renamingChat?.let { target ->
-        AlertDialog(
+        sh.kettu.android.ui.common.KettuCouiInputDialog(
+            initialValue = renameText,
             onDismissRequest = { renamingChat = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename chat"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuDialogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    placeholder = KettuStrings.t("Chat title"),
-                    singleLine = true,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { renamingChat = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val clean = renameText.trim()
-                        renamingChat = null
-                        if (clean.isNotEmpty()) {
-                            scope.launch {
-                                host.renameBotChat(bot.id, target.id, clean)
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Rename failed")) }
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Save"), color = colors.control)
+            title = KettuStrings.t("Rename chat"),
+            placeholder = KettuStrings.t("Chat title"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Save"),
+            allowEmpty = false,
+            onConfirm = { next ->
+                val clean = next.trim()
+                renamingChat = null
+                if (clean.isNotEmpty()) {
+                    scope.launch {
+                        host.renameBotChat(bot.id, target.id, clean)
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Rename failed")) }
+                    }
                 }
             },
         )
@@ -824,45 +809,30 @@ fun BotPageScreen(
     // Delete chat confirmation with RowDust dissolve
     deletingChat?.let { target ->
         val displayTitle = chatDisplayTitle(target, bot, sessionsById)
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deletingChat = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete chat?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("This permanently deletes “%@”.", displayTitle),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingChat = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val cid = target.id
-                        deletingChat = null
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (dustCoordinator != null) {
-                            dustCoordinator.deleteBotChat(
-                                host = host,
-                                botId = bot.id,
-                                chatId = cid,
-                                context = context,
-                                onError = { app.showToast(it) },
-                            )
-                        } else {
-                            scope.launch {
-                                host.deleteBotChat(bot.id, cid)
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+            title = KettuStrings.t("Delete chat?"),
+            message = KettuStrings.tf("This permanently deletes “%@”.", displayTitle),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val cid = target.id
+                deletingChat = null
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (dustCoordinator != null) {
+                    dustCoordinator.deleteBotChat(
+                        host = host,
+                        botId = bot.id,
+                        chatId = cid,
+                        context = context,
+                        onError = { app.showToast(it) },
+                    )
+                } else {
+                    scope.launch {
+                        host.deleteBotChat(bot.id, cid)
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
+                    }
                 }
             },
         )
@@ -922,7 +892,8 @@ private fun BotPageTopBar(
                 .height(54.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            // 40.dp circles inside 48.dp touch slots (4.dp inset/side): 0.dp yields 8.dp visual gap.
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             SessionBackButton(otherWaitingCount = 0, onClick = onBack)
 

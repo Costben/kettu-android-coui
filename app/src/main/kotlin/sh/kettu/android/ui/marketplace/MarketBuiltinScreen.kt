@@ -97,21 +97,15 @@ fun MarketBuiltinScreen(
     val builtinServer = mcpStatus?.servers?.firstOrNull { it.builtIn }
     val offSet = settings.builtInSkillsOff.orEmpty().toSet()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = KettuStrings.t("Built into Kettu"),
-            subtitle = hostUi.name,
-            onBack = onBack,
-        )
-
+    MarketBlurredPage(
+        title = KettuStrings.t("Built into Kettu"),
+        subtitle = hostUi.name,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {

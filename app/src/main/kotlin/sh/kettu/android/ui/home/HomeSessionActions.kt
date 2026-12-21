@@ -25,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +57,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.bots.BotAvatarView
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
@@ -194,7 +193,7 @@ internal fun rememberHomeSessionContextMenuItems(
         add(
             KettuCouiMenuItem(
                 id = "rename",
-                label = KettuStrings.t("Rename…"),
+                label = KettuStrings.t("Rename"),
                 icon = KettuIcon.Edit,
                 enabled = online,
                 onClick = onRename,
@@ -763,69 +762,43 @@ internal fun ArchiveProjectConfirmDialog(
     onDismiss: () -> Unit,
     onArchived: () -> Unit = {},
 ) {
-    val colors = Palette.colors
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = { if (!working) onDismiss() },
-        containerColor = colors.card,
-        title = {
-            Text(
-                text = KettuStrings.tf("Archive “%@”?", project.name),
-                style = KettuType.navTitle,
-                color = colors.ink,
-            )
-        },
-        text = {
-            Text(
-                text = KettuStrings.t("Hides the project and its sessions from Home. Your files on disk stay untouched."),
-                style = KettuType.body,
-                color = colors.ink2,
-            )
-        },
-        dismissButton = {
-            TextButton(enabled = !working, onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !working,
-                onClick = {
-                    working = true
-                    scope.launch {
-                        ProjectRpcActions.archiveProject(host, project.path)
-                            .onSuccess {
-                                working = false
-                                onDismiss()
-                                onArchived()
-                                app.showAsyncToast(
-                                    message = KettuStrings.t("Project archived"),
-                                    actionLabel = KettuStrings.t("Undo"),
-                                    onAction = {
-                                        ProjectRpcActions.unarchiveProject(host, project.path)
-                                            .onFailure { err ->
-                                                app.showToast(
-                                                    err.message?.takeIf { it.isNotBlank() }
-                                                        ?: KettuStrings.t("Undo failed"),
-                                                )
-                                            }
-                                    },
-                                )
-                            }
-                            .onFailure { err ->
-                                working = false
-                                host.reportActionError(err.message)
-                            }
+        title = KettuStrings.tf("Archive “%@”?", project.name),
+        message = KettuStrings.t("Hides the project and its sessions from Home. Your files on disk stay untouched."),
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = { if (!working) onDismiss() },
+        confirmLabel = KettuStrings.t("Archive"),
+        confirmEnabled = !working,
+        onConfirm = {
+            working = true
+            scope.launch {
+                ProjectRpcActions.archiveProject(host, project.path)
+                    .onSuccess {
+                        working = false
+                        onDismiss()
+                        onArchived()
+                        app.showAsyncToast(
+                            message = KettuStrings.t("Project archived"),
+                            actionLabel = KettuStrings.t("Undo"),
+                            onAction = {
+                                ProjectRpcActions.unarchiveProject(host, project.path)
+                                    .onFailure { err ->
+                                        app.showToast(
+                                            err.message?.takeIf { it.isNotBlank() }
+                                                ?: KettuStrings.t("Undo failed"),
+                                        )
+                                    }
+                            },
+                        )
                     }
-                },
-            ) {
-                if (working) {
-                    DotMatrix(size = 13.dp, color = colors.control, animated = true)
-                } else {
-                    Text(KettuStrings.t("Archive"), color = colors.control)
-                }
+                    .onFailure { err ->
+                        working = false
+                        host.reportActionError(err.message)
+                    }
             }
         },
     )

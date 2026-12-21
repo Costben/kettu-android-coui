@@ -37,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -106,7 +105,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -2408,47 +2407,35 @@ private fun ReplyAnnotationDialog(
     var quote by remember { mutableStateOf(defaultQuote) }
     var note by remember { mutableStateOf("") }
 
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
-            Text(KettuStrings.t("Reply with note"), style = KettuType.navTitle, color = colors.ink)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                KettuFormTextField(
-                    value = quote,
-                    onValueChange = { quote = it },
-                    label = KettuStrings.t("Quoted excerpt"),
-                    singleLine = false,
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                KettuFormTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = KettuStrings.t("Your note"),
-                    placeholder = KettuStrings.t("Add comment to include in next message…"),
-                    singleLine = false,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = note.isNotBlank(),
-                onClick = { onSubmit(quote.trim(), note.trim()) },
-            ) {
-                Text(KettuStrings.t("Add to composer"), color = colors.control)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
-    )
+        title = KettuStrings.t("Reply with note"),
+        confirmLabel = KettuStrings.t("Add to composer"),
+        confirmEnabled = note.isNotBlank(),
+        onConfirm = { onSubmit(quote.trim(), note.trim()) },
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            KettuFormTextField(
+                value = quote,
+                onValueChange = { quote = it },
+                label = KettuStrings.t("Quoted excerpt"),
+                singleLine = false,
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            KettuFormTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = KettuStrings.t("Your note"),
+                placeholder = KettuStrings.t("Add comment to include in next message…"),
+                singleLine = false,
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 /** 轻量 GitHub PR / Issue 引用卡片（按需调用主机 `git.issue` 拉取实时状态与标题）。 */

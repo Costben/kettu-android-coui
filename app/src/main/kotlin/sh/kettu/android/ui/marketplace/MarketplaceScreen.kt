@@ -25,22 +25,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -79,10 +83,18 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeStore
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
-import sh.kettu.android.ui.common.KettuSegmentedControl
+import sh.kettu.android.ui.common.KettuPagerSegmentedControl
+import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import sh.kettu.android.ui.common.LinkConfirmationDialog
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.isSystemAnimationEnabled
+import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.kit.client.addCommunityWorkflow
 import sh.kettu.kit.client.addSkill
 import sh.kettu.kit.client.applyPluginUpdate
@@ -945,120 +957,80 @@ fun MarketplaceScreen(
         )
     }
 
+    val couiBackdrop = rememberCouiBackdrop()
+    val statusBarTop = rememberTopSafeInsetDp()
+    var topChromeHeightPx by remember { mutableIntStateOf(0) }
+    val topChromeHeightDp = if (topChromeHeightPx > 0) {
+        with(density) { topChromeHeightPx.toDp() }
+    } else {
+        statusBarTop + 114.dp
+    }
+    val topBarScrolled by rememberLazyListScrolledState(listState)
+    val installedListState = rememberLazyListState()
+    val installedScrolled by rememberLazyListScrolledState(installedListState)
+    val pagerState = rememberPagerState(
+        initialPage = if (selectedTab == MarketTabKind.Installed) 1 else 0,
+        pageCount = { 2 },
+    )
+    LaunchedEffect(selectedTab) {
+        val target = if (selectedTab == MarketTabKind.Installed) 1 else 0
+        if (pagerState.currentPage != target) {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            val next = if (page == 1) MarketTabKind.Installed else MarketTabKind.Discover
+            if (next != selectedTab) {
+                marketStore.saveScrollPosition(
+                    tab = selectedTab,
+                    index = (if (selectedTab == MarketTabKind.Installed) installedListState else listState).firstVisibleItemIndex,
+                    offset = (if (selectedTab == MarketTabKind.Installed) installedListState else listState).firstVisibleItemScrollOffset,
+                )
+                marketStore.setSelectedTab(next)
+            }
+        }
+    }
+    val activeHeaderScrolled = if (selectedTab == MarketTabKind.Installed) installedScrolled else topBarScrolled
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.desk)
             .navigationBarsPadding(),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MarketTopBar(
-                title = KettuStrings.t("Marketplace"),
-                onBack = onBack,
-                alignTitleStart = true,
-                showDivider = false,
-                hostSwitcher = {
-                    MarketHostSwitchCapsule(
-                        host = activeHost,
-                        onClick = { modals.showHostPicker = true },
-                    )
-                },
-                trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AnimatedVisibility(
-                            visible = selectedTab == MarketTabKind.Installed,
-                            enter = fadeIn(tween(if (animationsEnabled) 180 else 0)) +
-                                expandHorizontally(
-                                    animationSpec = tween(if (animationsEnabled) 180 else 0),
-                                    expandFrom = Alignment.End,
-                                ),
-                            exit = fadeOut(tween(if (animationsEnabled) 140 else 0)) +
-                                shrinkHorizontally(
-                                    animationSpec = tween(if (animationsEnabled) 140 else 0),
-                                    shrinkTowards = Alignment.End,
-                                ),
-                        ) {
-                            MarketplaceTopAddMenu(
-                                expanded = modals.showAddMenu,
-                                onExpandedChange = { modals.showAddMenu = it },
-                                hostName = hostUi.name,
-                                externalCandidates = externalCandidates,
-                                onAddMcp = { modals.addSheetMode = "mcp" },
-                                onAddGitHub = { modals.addSheetMode = "skill" },
-                                onAddFolder = { modals.showFolderAddSheet = true },
-                                onImportThemeFile = launchThemeImport,
-                                onImportAgents = { modals.showImportAgentsSheet = true },
-                            )
-                        }
-                        MarketAvatarButton(
-                            signedIn = isSignedInForYou,
-                            displayName = avatarDisplayName,
-                            avatarUrl = phoneProfile?.avatarUrl,
-                            showDot = yourPageAttentionCount > 0,
-                            onClick = { navigateFromMarketplace(AppRoute.MarketYou(activeHost.id)) },
-                        )
-                    }
-                },
-            )
-
-            // 顶部分段固定条：仅保留发现 / 已安装两段
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.app)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                KettuSegmentedControl(
-                    options = listOf(
-                        MarketTabKind.Discover to KettuStrings.t("Discover"),
-                        MarketTabKind.Installed to installedLabel,
-                    ),
-                    selected = selectedTab,
-                    onSelect = { nextTab ->
-                        marketStore.saveScrollPosition(
-                            tab = selectedTab,
-                            index = listState.firstVisibleItemIndex,
-                            offset = listState.firstVisibleItemScrollOffset,
-                        )
-                        marketStore.setSelectedTab(nextTab)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-
-            PullToRefreshBox(
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .couiBackdrop(couiBackdrop)
+                .background(colors.desk),
+        ) { page ->
+            val pageTab = if (page == 1) MarketTabKind.Installed else MarketTabKind.Discover
+            val pageListState = if (page == 1) installedListState else listState
+            KettuPullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = { scope.launch { reloadCore(refreshRemote = true) } },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val progress = spaceReveal.value
-                        alpha = progress
-                        translationY = with(density) { (1f - progress) * 4.dp.toPx() }
-                        renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && progress < 0.999f) {
-                            val blurPx = with(density) { ((1f - progress) * 2.dp.toPx()).coerceAtLeast(0.5f) }
-                            RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
-                        } else {
-                            null
-                        }
-                    },
+                indicatorTopPadding = topChromeHeightDp,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 LazyColumn(
                     overscrollEffect = rememberCouiOverscrollEffect(),
-                    state = listState,
+                    state = pageListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 84.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topChromeHeightDp + 10.dp,
+                        bottom = 84.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (!error.isNullOrBlank()) {
                         item(key = "market_error_banner") { MarketBanner(text = error!!, tone = "danger") }
                     }
 
-                    when (selectedTab) {
+                    when (pageTab) {
                         MarketTabKind.Discover -> {
                             discoverSectionItems(
                                 locale = locale,
@@ -1374,6 +1346,106 @@ fun MarketplaceScreen(
             }
         }
 
+        // Overlaid COUI progressive-blur top chrome (navigation bar + Discover/Installed segment)
+        CompositionLocalProvider(
+            LocalCouiContentBackdrop provides couiBackdrop,
+            LocalInsideCouiTopAppBarSurface provides true,
+        ) {
+            TopAppBarSurface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { topChromeHeightPx = it.height },
+                backdrop = couiBackdrop,
+                gradientColor = colors.desk,
+                backgroundAlpha = if (activeHeaderScrolled) 0.90f else 0.78f,
+                dark = colors.isDark,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    MarketTopBar(
+                        title = KettuStrings.t("Marketplace"),
+                        onBack = onBack,
+                        alignTitleStart = true,
+                        showDivider = false,
+                        useOwnBackdrop = false,
+                        hostSwitcher = {
+                            MarketHostSwitchCapsule(
+                                host = activeHost,
+                                onClick = { modals.showHostPicker = true },
+                            )
+                        },
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                AnimatedVisibility(
+                                    visible = selectedTab == MarketTabKind.Installed,
+                                    enter = fadeIn(tween(if (animationsEnabled) 180 else 0)) +
+                                        expandHorizontally(
+                                            animationSpec = tween(if (animationsEnabled) 180 else 0),
+                                            expandFrom = Alignment.End,
+                                        ),
+                                    exit = fadeOut(tween(if (animationsEnabled) 140 else 0)) +
+                                        shrinkHorizontally(
+                                            animationSpec = tween(if (animationsEnabled) 140 else 0),
+                                            shrinkTowards = Alignment.End,
+                                        ),
+                                ) {
+                                    MarketplaceTopAddMenu(
+                                        expanded = modals.showAddMenu,
+                                        onExpandedChange = { modals.showAddMenu = it },
+                                        hostName = hostUi.name,
+                                        externalCandidates = externalCandidates,
+                                        onAddMcp = { modals.addSheetMode = "mcp" },
+                                        onAddGitHub = { modals.addSheetMode = "skill" },
+                                        onAddFolder = { modals.showFolderAddSheet = true },
+                                        onImportThemeFile = launchThemeImport,
+                                        onImportAgents = { modals.showImportAgentsSheet = true },
+                                    )
+                                }
+                                MarketAvatarButton(
+                                    signedIn = isSignedInForYou,
+                                    displayName = avatarDisplayName,
+                                    avatarUrl = phoneProfile?.avatarUrl,
+                                    showDot = yourPageAttentionCount > 0,
+                                    onClick = { navigateFromMarketplace(AppRoute.MarketYou(activeHost.id)) },
+                                )
+                            }
+                        },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
+                    ) {
+                        KettuPagerSegmentedControl(
+                            options = listOf(
+                                MarketTabKind.Discover to KettuStrings.t("Discover"),
+                                MarketTabKind.Installed to installedLabel,
+                            ),
+                            position = {
+                                (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                    .coerceIn(0f, 1f)
+                            },
+                            small = false,
+                            backdrop = couiBackdrop,
+                            onSelect = { idx, nextTab ->
+                                marketStore.saveScrollPosition(
+                                    tab = selectedTab,
+                                    index = (if (selectedTab == MarketTabKind.Installed) installedListState else listState).firstVisibleItemIndex,
+                                    offset = (if (selectedTab == MarketTabKind.Installed) installedListState else listState).firstVisibleItemScrollOffset,
+                                )
+                                marketStore.setSelectedTab(nextTab)
+                                scope.launch { pagerState.animateScrollToPage(idx) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+
         // Bottom Snackbar after one-tap Skill/Workflow install
         modals.snackbarState?.let { (msg, onAction) ->
             MarketSnackbarBar(
@@ -1447,42 +1519,33 @@ private fun MarketplaceTopAddMenu(
                 KettuCouiMenuItem(
                     id = "mcp",
                     label = KettuStrings.t("An MCP server"),
-                    subtitle = KettuStrings.tf("A URL, or a command on %@", hostName),
                     icon = KettuIcon.Link,
                     onClick = onAddMcp,
                 ),
                 KettuCouiMenuItem(
                     id = "github",
                     label = KettuStrings.t("From a GitHub repository"),
-                    subtitle = KettuStrings.t("Skills or a plugin, by its link"),
                     icon = KettuIcon.Github,
                     onClick = onAddGitHub,
                 ),
                 KettuCouiMenuItem(
                     id = "folder",
                     label = KettuStrings.tf("From a folder on %@", hostName),
-                    subtitle = KettuStrings.t("A skill, plugin, workflow or .mcpb file"),
                     icon = KettuIcon.Folder,
                     onClick = onAddFolder,
                 ),
                 KettuCouiMenuItem(
                     id = "theme",
                     label = KettuStrings.t("A theme file"),
-                    subtitle = KettuStrings.t("A .json or .zip theme package"),
                     icon = KettuIcon.Appearance,
                     onClick = onImportThemeFile,
                 ),
                 KettuCouiMenuItem(
                     id = "import_agents",
-                    label = KettuStrings.t("Import what your agents set up"),
-                    subtitle = if (externalCandidates.isNotEmpty()) {
-                        KettuStrings.tf(
-                            "%lld found in %@",
-                            externalCandidates.size,
-                            formatExternalAgentsSummary(externalCandidates),
-                        )
+                    label = if (externalCandidates.isNotEmpty()) {
+                        "${KettuStrings.t("Import what your agents set up")} (${externalCandidates.size})"
                     } else {
-                        KettuStrings.t("Check your agents' configs")
+                        KettuStrings.t("Import what your agents set up")
                     },
                     icon = KettuIcon.Search,
                     dividerBefore = true,

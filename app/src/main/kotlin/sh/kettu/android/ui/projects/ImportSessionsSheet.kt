@@ -168,16 +168,15 @@ fun ImportSessionsSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(enabled = !running, onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Close, size = 15.dp, tint = colors.ink2)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Close,
+                    contentDescription = KettuStrings.t("Close"),
+                    enabled = !running,
+                    onClick = onDismiss,
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = KettuStrings.t("Import sessions"),

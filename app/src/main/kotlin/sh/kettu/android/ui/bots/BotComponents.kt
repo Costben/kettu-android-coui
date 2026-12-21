@@ -1065,25 +1065,14 @@ fun BotSortMenuButton(
 
     Box(modifier = modifier) {
         if (circularButtonSize != null) {
-            Box(
-                modifier = Modifier
-                    .size(circularButtonSize)
-                    .semantics {
-                        contentDescription = sortLabel
-                        role = Role.Button
-                    }
-                    .clip(CircleShape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
-                    .clickable { expanded = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(
-                    icon = KettuIcon.Sort,
-                    size = if (circularButtonSize >= 38.dp) 16.dp else 15.dp,
-                    tint = if (highlight) colors.control else colors.ink,
-                )
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Sort,
+                contentDescription = sortLabel,
+                onClick = { expanded = true },
+                touchSize = circularButtonSize.coerceAtLeast(40.dp),
+                iconSize = 17.dp,
+                tint = if (highlight) colors.control else colors.ink,
+            )
         } else {
             Box(
                 modifier = Modifier

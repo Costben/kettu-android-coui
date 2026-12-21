@@ -38,10 +38,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,12 +85,12 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
-import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
@@ -616,29 +613,18 @@ fun ArtifactsTabScreen(
     LaunchedEffect(topBarScrolled, reportTopBarScrolled) {
         reportTopBarScrolled?.invoke(topBarScrolled)
     }
-    val pullState = rememberPullToRefreshState()
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app),
     ) {
-        PullToRefreshBox(
+        KettuPullToRefreshBox(
             isRefreshing = refreshing,
-            state = pullState,
             onRefresh = {
                 refreshing = true
                 refreshTick++
             },
-            indicator = {
-                PullToRefreshDefaults.Indicator(
-                    state = pullState,
-                    isRefreshing = refreshing,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = topBarOverlayPad),
-                )
-            },
+            indicatorTopPadding = topBarOverlayPad,
             modifier = Modifier.fillMaxSize(),
         ) {
             val requestBarHeightDp by app.requests.state.collectSliceAsState { it.barHeightDp }
@@ -1553,7 +1539,7 @@ fun ArtifactsTabScreen(
                     )
                     SheetActionRow(
                         icon = KettuIcon.Rename,
-                        title = KettuStrings.t("Rename…"),
+                        title = KettuStrings.t("Rename"),
                         onClick = {
                             actionTarget = null
                             renameDraft = item.artifact.title
@@ -1634,120 +1620,90 @@ fun ArtifactsTabScreen(
         } else {
             KettuStrings.t("They move to Recently deleted and stay there for 30 days before being removed for good.")
         }
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmMultiDelete = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = if (targets.size == 1) {
-                        KettuStrings.tf("Delete “%@”?", targets.first().artifact.title)
-                    } else {
-                        KettuStrings.tf("Delete %lld artifacts?", targets.size)
-                    },
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = if (targets.size == 1) {
+                KettuStrings.tf("Delete “%@”?", targets.first().artifact.title)
+            } else {
+                KettuStrings.tf("Delete %lld artifacts?", targets.size)
             },
-            text = {
-                Text(text = messageText, style = KettuType.body, color = colors.ink2)
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmMultiDelete = false
-                        if (targets.isEmpty()) return@TextButton
-                        deletingBatch = true
-                        scope.launch {
-                            val deleted = ArrayList<GalleryArtifactItem>()
-                            for (t in targets) {
-                                val ok = runCatching { t.host.client.deleteArtifact(t.artifact.id, permanently = false) }.isSuccess
-                                if (ok) deleted.add(t)
-                            }
-                            deleted.map { it.host }.distinctBy { it.id }.forEach { loadHost(it) }
-                            deletingBatch = false
-                            selecting = false
-                            selectedKeys = emptySet()
-                            if (deleted.isNotEmpty()) {
-                                val toastMsg = if (deleted.size == 1) {
-                                    KettuStrings.tf("Moved “%@” to Recently deleted", deleted.first().artifact.title)
-                                } else {
-                                    if (KettuStrings.isChinese()) {
-                                        "已将 ${deleted.size} 个产物移到最近删除"
-                                    } else {
-                                        "Moved ${deleted.size} artifacts to Recently deleted"
-                                    }
-                                }
-                                app.showAsyncToast(
-                                    message = toastMsg,
-                                    actionLabel = KettuStrings.t("Undo"),
-                                    onAction = {
-                                        var firstError: Throwable? = null
-                                        deleted.forEach { d ->
-                                            runCatching { d.host.client.undeleteArtifact(d.artifact.id) }
-                                                .onFailure { err ->
-                                                    if (err is kotlinx.coroutines.CancellationException) throw err
-                                                    if (firstError == null) firstError = err
-                                                }
-                                        }
-                                        scope.launch {
-                                            deleted.map { it.host }.distinctBy { it.id }.forEach { loadHost(it) }
-                                        }
-                                        firstError?.let { err ->
-                                            app.showToast(
-                                                err.message?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Undo failed"),
-                                            )
-                                        }
-                                    },
-                                )
+            message = messageText,
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                confirmMultiDelete = false
+                if (targets.isEmpty()) return@KettuCouiDialog
+                deletingBatch = true
+                scope.launch {
+                    val deleted = ArrayList<GalleryArtifactItem>()
+                    for (t in targets) {
+                        val ok = runCatching { t.host.client.deleteArtifact(t.artifact.id, permanently = false) }.isSuccess
+                        if (ok) deleted.add(t)
+                    }
+                    deleted.map { it.host }.distinctBy { it.id }.forEach { loadHost(it) }
+                    deletingBatch = false
+                    selecting = false
+                    selectedKeys = emptySet()
+                    if (deleted.isNotEmpty()) {
+                        val toastMsg = if (deleted.size == 1) {
+                            KettuStrings.tf("Moved “%@” to Recently deleted", deleted.first().artifact.title)
+                        } else {
+                            if (KettuStrings.isChinese()) {
+                                "已将 ${deleted.size} 个产物移到最近删除"
+                            } else {
+                                "Moved ${deleted.size} artifacts to Recently deleted"
                             }
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                        app.showAsyncToast(
+                            message = toastMsg,
+                            actionLabel = KettuStrings.t("Undo"),
+                            onAction = {
+                                var firstError: Throwable? = null
+                                deleted.forEach { d ->
+                                    runCatching { d.host.client.undeleteArtifact(d.artifact.id) }
+                                        .onFailure { err ->
+                                            if (err is kotlinx.coroutines.CancellationException) throw err
+                                            if (firstError == null) firstError = err
+                                        }
+                                }
+                                scope.launch {
+                                    deleted.map { it.host }.distinctBy { it.id }.forEach { loadHost(it) }
+                                }
+                                firstError?.let { err ->
+                                    app.showToast(
+                                        err.message?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Undo failed"),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmMultiDelete = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmMultiDelete = false },
         )
     }
 
     // 重命名对话框
     renameTarget?.let { item ->
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = renameDraft,
             onDismissRequest = { renameTarget = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename artifact"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuFormTextField(
-                    value = renameDraft,
-                    onValueChange = { if (it.length <= Artifacts.TITLE_CHARS) renameDraft = it },
-                    singleLine = true,
-                    placeholder = KettuStrings.t("Title"),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = renameDraft.trim().isNotEmpty(),
-                    onClick = {
-                        val trimmed = renameDraft.trim()
-                        renameTarget = null
-                        scope.launch {
-                            runCatching { item.host.client.renameArtifact(item.artifact.id, trimmed) }
-                                .onSuccess { loadHost(item.host) }
-                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Rename"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { renameTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.t("Rename artifact"),
+            placeholder = KettuStrings.t("Title"),
+            confirmLabel = KettuStrings.t("Rename"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            allowEmpty = false,
+            maxLength = Artifacts.TITLE_CHARS,
+            onConfirm = { next ->
+                val trimmed = next.trim()
+                if (trimmed.isNotEmpty()) {
+                    renameTarget = null
+                    scope.launch {
+                        runCatching { item.host.client.renameArtifact(item.artifact.id, trimmed) }
+                            .onSuccess { loadHost(item.host) }
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                    }
                 }
             },
         )
@@ -1755,39 +1711,25 @@ fun ArtifactsTabScreen(
 
     // 永久删除二次确认对话框
     permanentDeleteTarget?.let { item ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { permanentDeleteTarget = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete permanently?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("“%@” and all of its versions will be permanently deleted. This can't be undone.", item.artifact.title),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        permanentDeleteTarget = null
-                        scope.launch {
-                            runCatching { item.host.client.deleteArtifact(item.artifact.id, permanently = true) }
-                                .onSuccess {
-                                    loadHost(item.host)
-                                    app.showToast(KettuStrings.t("Deleted"))
-                                }
-                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+            title = KettuStrings.t("Delete permanently?"),
+            message = KettuStrings.tf("“%@” and all of its versions will be permanently deleted. This can't be undone.", item.artifact.title),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                permanentDeleteTarget = null
+                scope.launch {
+                    runCatching { item.host.client.deleteArtifact(item.artifact.id, permanently = true) }
+                        .onSuccess {
+                            loadHost(item.host)
+                            app.showToast(KettuStrings.t("Deleted"))
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { permanentDeleteTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { permanentDeleteTarget = null },
         )
     }
 }
@@ -2730,7 +2672,6 @@ private fun RoundToolIconButton(
         icon = icon,
         contentDescription = contentDescription,
         onClick = onClick,
-        visualSize = 36.dp,
         touchSize = 40.dp,
         iconSize = 17.dp,
         tint = if (active) colors.control else colors.ink2,

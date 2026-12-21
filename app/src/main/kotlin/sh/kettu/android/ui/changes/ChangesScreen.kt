@@ -33,8 +33,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,10 +77,12 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuCouiActionDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.LazyListKeyUtils
@@ -744,142 +748,97 @@ fun ChangesPanelScreen(
 
     // Push to default branch confirmation
     if (showPushDefaultConfirm && currentStatus != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showPushDefaultConfirm = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Push to %@?", currentStatus.head.branch.orEmpty()),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.t("This is the repository's default branch. The commits go straight to it on the remote."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPushDefaultConfirm = false
-                        val target = currentStatus.pushTarget
-                        if (target?.remote != null && target.branch != null) {
-                            performGitAction("push", KettuStrings.t("Pushed")) {
-                                host.client.gitPush(projectPath, target.remote!!, target.branch!!)
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Push"), color = colors.control)
+            title = KettuStrings.tf("Push to %@?", currentStatus.head.branch.orEmpty()),
+            message = KettuStrings.t("This is the repository's default branch. The commits go straight to it on the remote."),
+            confirmLabel = KettuStrings.t("Push"),
+            onConfirm = {
+                showPushDefaultConfirm = false
+                val target = currentStatus.pushTarget
+                if (target?.remote != null && target.branch != null) {
+                    performGitAction("push", KettuStrings.t("Pushed")) {
+                        host.client.gitPush(projectPath, target.remote!!, target.branch!!)
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showPushDefaultConfirm = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showPushDefaultConfirm = false },
         )
     }
 
     // Publish branch confirmation
     if (showPublishBranchConfirm && currentStatus != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showPublishBranchConfirm = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Publish %@?", currentStatus.head.branch.orEmpty()),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "This branch isn’t on a remote yet. Kettu will push it to %@ and track it.",
-                        currentStatus.push?.remote.orEmpty(),
-                    ),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPublishBranchConfirm = false
-                        val remote = currentStatus.push?.remote ?: currentStatus.remote?.name ?: "origin"
-                        performGitAction("publish", KettuStrings.t("Branch published")) {
-                            host.client.gitPublishBranch(projectPath, remote)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Publish"), color = colors.control)
+            title = KettuStrings.tf("Publish %@?", currentStatus.head.branch.orEmpty()),
+            message = KettuStrings.tf(
+                "This branch isn’t on a remote yet. Kettu will push it to %@ and track it.",
+                currentStatus.push?.remote.orEmpty(),
+            ),
+            confirmLabel = KettuStrings.t("Publish"),
+            onConfirm = {
+                showPublishBranchConfirm = false
+                val remote = currentStatus.push?.remote ?: currentStatus.remote?.name ?: "origin"
+                performGitAction("publish", KettuStrings.t("Branch published")) {
+                    host.client.gitPublishBranch(projectPath, remote)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showPublishBranchConfirm = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showPublishBranchConfirm = false },
         )
     }
 
     // Publish repository to GitHub dialog
     if (showPublishRepoDialog) {
-        AlertDialog(
+        val trimmed = publishRepoName.trim()
+        KettuCouiActionDialog(
             onDismissRequest = { showPublishRepoDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Publish to GitHub"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = KettuStrings.t("Publish creates a GitHub repository and pushes this branch."),
-                        style = KettuType.facts,
-                        color = colors.ink2,
-                    )
-                    KettuFormTextField(
-                        value = publishRepoName,
-                        onValueChange = { publishRepoName = it },
-                        singleLine = true,
-                        label = KettuStrings.t("Repository name"),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                val trimmed = publishRepoName.trim()
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(
-                        enabled = trimmed.isNotEmpty(),
+            title = KettuStrings.t("Publish to GitHub"),
+            message = KettuStrings.t("Publish creates a GitHub repository and pushes this branch."),
+            actions = listOf(
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Private"),
                         onClick = {
                             showPublishRepoDialog = false
                             performGitAction("publish", KettuStrings.t("Repository published")) {
                                 host.client.gitPublishRepository(projectPath, trimmed, isPublic = false)
                             }
                         },
-                    ) {
-                        Text(KettuStrings.t("Private"), color = colors.control)
-                    }
-                    TextButton(
                         enabled = trimmed.isNotEmpty(),
+                        style = CouiButtonStyle.Primary,
+                        colors = CouiDialogDefaults.primaryActionColors(colors.control),
+                    ),
+                    CouiDialogAction(
+                        text = KettuStrings.t("Public"),
                         onClick = {
                             showPublishRepoDialog = false
                             performGitAction("publish", KettuStrings.t("Repository published")) {
                                 host.client.gitPublishRepository(projectPath, trimmed, isPublic = true)
                             }
                         },
-                    ) {
-                        Text(KettuStrings.t("Public"), color = colors.control)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPublishRepoDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
+                        enabled = trimmed.isNotEmpty(),
+                        style = CouiButtonStyle.Primary,
+                        colors = CouiDialogDefaults.primaryActionColors(colors.control),
+                    ),
+                ),
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Cancel"),
+                        onClick = { showPublishRepoDialog = false },
+                        style = CouiButtonStyle.Secondary,
+                    ),
+                ),
+            ),
+            content = {
+                KettuFormTextField(
+                    value = publishRepoName,
+                    onValueChange = { publishRepoName = it },
+                    singleLine = true,
+                    label = KettuStrings.t("Repository name"),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             },
         )
     }
@@ -892,49 +851,33 @@ fun ChangesPanelScreen(
         } else {
             KettuStrings.tf("Discard the changes to %lld files?", list.size)
         }
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { discardingFiles = emptyList() },
-            containerColor = colors.card,
-            title = { Text(title, style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.t("The files go back to how the last commit has them, or are deleted if they are new. This can’t be undone."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val paths = list.map { it.path }
-                        discardingFiles = emptyList()
-                        performGitAction("discard", KettuStrings.t("Changes discarded")) {
-                            host.client.gitDiscard(projectPath, paths)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Discard"), color = colors.dangerStrong)
+            title = title,
+            message = KettuStrings.t("The files go back to how the last commit has them, or are deleted if they are new. This can’t be undone."),
+            confirmLabel = KettuStrings.t("Discard"),
+            confirmDestructive = true,
+            onConfirm = {
+                val paths = list.map { it.path }
+                discardingFiles = emptyList()
+                performGitAction("discard", KettuStrings.t("Changes discarded")) {
+                    host.client.gitDiscard(projectPath, paths)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { discardingFiles = emptyList() }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { discardingFiles = emptyList() },
         )
     }
 
     if (actionError != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { actionError = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Couldn't do that"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(actionError.orEmpty(), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { actionError = null }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
+            title = KettuStrings.t("Couldn't do that"),
+            message = actionError.orEmpty(),
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { actionError = null },
+            dismissLabel = null,
+            onDismissAction = null,
         )
     }
 
@@ -1037,43 +980,30 @@ fun DiffViewerScreen(
             onBack = onBack,
             trailing = {
                 if (allChangedFiles.size > 1 && currentIndex >= 0) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         val canPrev = currentIndex > 0
                         val canNext = currentIndex < allChangedFiles.lastIndex
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.card)
-                                .border(0.5.dp, colors.line, CircleShape)
-                                .clickable(enabled = canPrev) {
-                                    currentPath = allChangedFiles[currentIndex - 1].path
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(
-                                icon = KettuIcon.ChevronUp,
-                                size = 16.dp,
-                                tint = if (canPrev) colors.ink else colors.disabled,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.card)
-                                .border(0.5.dp, colors.line, CircleShape)
-                                .clickable(enabled = canNext) {
-                                    currentPath = allChangedFiles[currentIndex + 1].path
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(
-                                icon = KettuIcon.ChevronDown,
-                                size = 16.dp,
-                                tint = if (canNext) colors.ink else colors.disabled,
-                            )
-                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.ChevronUp,
+                            contentDescription = KettuStrings.t("Previous"),
+                            enabled = canPrev,
+                            onClick = { currentPath = allChangedFiles[currentIndex - 1].path },
+                            touchSize = 40.dp,
+                            iconSize = 16.dp,
+                            tint = if (canPrev) colors.ink else colors.disabled,
+                        )
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.ChevronDown,
+                            contentDescription = KettuStrings.t("Next"),
+                            enabled = canNext,
+                            onClick = { currentPath = allChangedFiles[currentIndex + 1].path },
+                            touchSize = 40.dp,
+                            iconSize = 16.dp,
+                            tint = if (canNext) colors.ink else colors.disabled,
+                        )
                     }
                 }
             },
@@ -2598,41 +2528,20 @@ private fun SwitchBranchModalSheet(
     }
 
     if (showNewDialog) {
-        val candidate = newName.trim()
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = newName,
             onDismissRequest = { showNewDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("New branch"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = KettuStrings.tf("Starts from %@ and switches to it; uncommitted changes come along.", currentBranch.orEmpty()),
-                        style = KettuType.facts,
-                        color = colors.ink2,
-                    )
-                    KettuFormTextField(
-                        value = newName,
-                        onValueChange = { newName = it },
-                        singleLine = true,
-                        placeholder = KettuStrings.t("Name"),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = candidate.isNotEmpty(),
-                    onClick = {
-                        showNewDialog = false
-                        onSwitch(candidate, true)
-                    },
-                ) {
-                    Text(KettuStrings.t("Create branch"), color = if (candidate.isNotEmpty()) colors.control else colors.disabled)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.t("New branch"),
+            message = KettuStrings.tf("Starts from %@ and switches to it; uncommitted changes come along.", currentBranch.orEmpty()),
+            placeholder = KettuStrings.t("Name"),
+            confirmLabel = KettuStrings.t("Create branch"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            allowEmpty = false,
+            onConfirm = { next ->
+                val candidate = next.trim()
+                if (candidate.isNotEmpty()) {
+                    showNewDialog = false
+                    onSwitch(candidate, true)
                 }
             },
         )

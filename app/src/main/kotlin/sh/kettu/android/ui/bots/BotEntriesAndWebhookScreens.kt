@@ -59,7 +59,7 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -614,34 +614,19 @@ fun BotChannelEntryScreen(
         }
 
         if (confirmDisconnect) {
-            AlertDialog(
+            KettuCouiDialog(
                 onDismissRequest = { confirmDisconnect = false },
-                containerColor = colors.card,
-                title = { Text(KettuStrings.t("Disconnect channel?"), style = KettuType.navTitle, color = colors.ink) },
-                text = {
-                    Text(
-                        text = KettuStrings.t("Removes stored credentials and stops receiving messages from this channel."),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmDisconnect = false }) {
-                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            confirmDisconnect = false
-                            scope.launch {
-                                host.disconnectBotChannel(bot.id, channel.channelKey)
-                                    .onSuccess { app.showToast(KettuStrings.t("Disconnected")) }
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
-                            }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Disconnect"), color = colors.dangerStrong)
+                title = KettuStrings.t("Disconnect channel?"),
+                message = KettuStrings.t("Removes stored credentials and stops receiving messages from this channel."),
+                dismissLabel = KettuStrings.t("Cancel"),
+                confirmLabel = KettuStrings.t("Disconnect"),
+                confirmDestructive = true,
+                onConfirm = {
+                    confirmDisconnect = false
+                    scope.launch {
+                        host.disconnectBotChannel(bot.id, channel.channelKey)
+                            .onSuccess { app.showToast(KettuStrings.t("Disconnected")) }
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
                     }
                 },
             )
@@ -1142,37 +1127,22 @@ fun BotWebhookDetailScreen(
         }
 
         if (confirmDelete) {
-            AlertDialog(
+            KettuCouiDialog(
                 onDismissRequest = { confirmDelete = false },
-                containerColor = colors.card,
-                title = { Text(KettuStrings.t("Delete webhook?"), style = KettuType.navTitle, color = colors.ink) },
-                text = {
-                    Text(
-                        text = KettuStrings.t("Incoming requests to this endpoint will stop immediately."),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmDelete = false }) {
-                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            confirmDelete = false
-                            scope.launch {
-                                host.removeBotWebhook(bot.id, webhook.id)
-                                    .onSuccess {
-                                        app.showToast(KettuStrings.t("Webhook deleted"))
-                                        onBack()
-                                    }
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
+                title = KettuStrings.t("Delete webhook?"),
+                message = KettuStrings.t("Incoming requests to this endpoint will stop immediately."),
+                dismissLabel = KettuStrings.t("Cancel"),
+                confirmLabel = KettuStrings.t("Delete"),
+                confirmDestructive = true,
+                onConfirm = {
+                    confirmDelete = false
+                    scope.launch {
+                        host.removeBotWebhook(bot.id, webhook.id)
+                            .onSuccess {
+                                app.showToast(KettuStrings.t("Webhook deleted"))
+                                onBack()
                             }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
                     }
                 },
             )

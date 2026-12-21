@@ -1084,11 +1084,12 @@ internal fun SecondaryTopBar(
                 .height(54.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                // Sidebar toggle (40.dp) + Back (48.dp with 4.dp inset): 4.dp yields 8.dp visual gap.
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (tabletSidebarToggle != null) {
                     TabletSidebarToggleButton(

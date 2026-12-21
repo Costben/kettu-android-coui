@@ -1988,17 +1988,15 @@ fun KeyboardShortcutsSheet(
                         color = colors.ink,
                         modifier = Modifier.align(Alignment.Center),
                     )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.subtle)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.Close, size = 16.dp, tint = colors.ink2)
-                    }
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Close,
+                        contentDescription = KettuStrings.t("Close"),
+                        onClick = onDismiss,
+                        touchSize = 40.dp,
+                        iconSize = 16.dp,
+                        tint = colors.ink,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
                 }
 
                 if (wideSheet) {

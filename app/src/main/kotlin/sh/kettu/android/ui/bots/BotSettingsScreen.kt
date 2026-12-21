@@ -73,7 +73,7 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
@@ -756,36 +756,21 @@ fun BotSettingsScreen(
 
         pendingFullConfirm?.let { target ->
             val grants = bot.effectiveGrants
-            AlertDialog(
+            KettuCouiDialog(
                 onDismissRequest = { pendingFullConfirm = null },
-                containerColor = colors.card,
-                title = { Text(KettuStrings.t("Grant Full access?"), style = KettuType.navTitle, color = colors.dangerStrong) },
-                text = {
-                    Text(
-                        text = KettuStrings.tf(
-                            "%@ will be able to edit files and run commands in “%@” without asking for confirmation each step.",
-                            bot.name,
-                            BotV2Labels.grantTitle(target),
-                        ),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { pendingFullConfirm = null }) {
-                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val g = target.withLevel(BotGrantLevel.FULL)
-                            pendingFullConfirm = null
-                            instantUpdate(BotChanges(grants = BotGrant.merging(grants, listOf(g))), null)
-                        },
-                    ) {
-                        Text(KettuStrings.t("Grant Full access"), color = colors.dangerStrong)
-                    }
+                title = KettuStrings.t("Grant Full access?"),
+                message = KettuStrings.tf(
+                    "%@ will be able to edit files and run commands in “%@” without asking for confirmation each step.",
+                    bot.name,
+                    BotV2Labels.grantTitle(target),
+                ),
+                dismissLabel = KettuStrings.t("Cancel"),
+                confirmLabel = KettuStrings.t("Grant Full access"),
+                confirmDestructive = true,
+                onConfirm = {
+                    val g = target.withLevel(BotGrantLevel.FULL)
+                    pendingFullConfirm = null
+                    instantUpdate(BotChanges(grants = BotGrant.merging(grants, listOf(g))), null)
                 },
             )
         }
@@ -812,86 +797,49 @@ fun BotSettingsScreen(
 
         confirmMoveHost?.let { target ->
             val targetName = target.state.value.name
-            AlertDialog(
+            KettuCouiDialog(
                 onDismissRequest = { confirmMoveHost = null },
-                containerColor = colors.card,
-                title = {
-                    Text(
-                        text = KettuStrings.tf("Move %@ to %@?", bot.name, targetName),
-                        style = KettuType.navTitle,
-                        color = colors.ink,
-                    )
-                },
-                text = {
-                    Text(
-                        text = KettuStrings.tf(
-                            "All chats, memory, files, and configuration will move to %@. Make sure no active tasks are running.",
-                            targetName,
-                        ),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmMoveHost = null }) {
-                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val targetId = target.id
-                            confirmMoveHost = null
-                            movingHome = true
-                            scope.launch {
-                                host.moveBotHome(bot.id, targetId)
-                                    .onSuccess {
-                                        movingHome = false
-                                        app.showToast(KettuStrings.tf("Moved to %@", targetName))
-                                        onDeleted()
-                                    }
-                                    .onFailure { err ->
-                                        movingHome = false
-                                        app.showToast(err.message ?: KettuStrings.t("Move failed"))
-                                    }
+                title = KettuStrings.tf("Move %@ to %@?", bot.name, targetName),
+                message = KettuStrings.tf(
+                    "All chats, memory, files, and configuration will move to %@. Make sure no active tasks are running.",
+                    targetName,
+                ),
+                dismissLabel = KettuStrings.t("Cancel"),
+                confirmLabel = KettuStrings.t("Move computer"),
+                onConfirm = {
+                    val targetId = target.id
+                    confirmMoveHost = null
+                    movingHome = true
+                    scope.launch {
+                        host.moveBotHome(bot.id, targetId)
+                            .onSuccess {
+                                movingHome = false
+                                app.showToast(KettuStrings.tf("Moved to %@", targetName))
+                                onDeleted()
                             }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Move computer"), color = colors.control)
+                            .onFailure { err ->
+                                movingHome = false
+                                app.showToast(err.message ?: KettuStrings.t("Move failed"))
+                            }
                     }
                 },
             )
         }
 
         if (confirmResetMain) {
-            AlertDialog(
+            KettuCouiDialog(
                 onDismissRequest = { confirmResetMain = false },
-                containerColor = colors.card,
-                title = { Text(KettuStrings.t("Reset default conversation?"), style = KettuType.navTitle, color = colors.ink) },
-                text = {
-                    Text(
-                        text = KettuStrings.t("Starts a fresh default conversation. ROLE.md, memory, space, and previous work sessions stay untouched."),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmResetMain = false }) {
-                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            confirmResetMain = false
-                            scope.launch {
-                                host.resetBotMain(bot.id)
-                                    .onSuccess { app.showToast(KettuStrings.t("Conversation reset")) }
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Reset failed")) }
-                            }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Reset"), color = colors.dangerStrong)
+                title = KettuStrings.t("Reset default conversation?"),
+                message = KettuStrings.t("Starts a fresh default conversation. ROLE.md, memory, space, and previous work sessions stay untouched."),
+                dismissLabel = KettuStrings.t("Cancel"),
+                confirmLabel = KettuStrings.t("Reset"),
+                confirmDestructive = true,
+                onConfirm = {
+                    confirmResetMain = false
+                    scope.launch {
+                        host.resetBotMain(bot.id)
+                            .onSuccess { app.showToast(KettuStrings.t("Conversation reset")) }
+                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Reset failed")) }
                     }
                 },
             )

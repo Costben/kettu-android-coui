@@ -725,17 +725,14 @@ fun SubSessionsPanelScreen(
             subtitle = subtitle,
             onBack = onBack,
             trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable { onNavigate(AppRoute.NewSubSession(sessionRef)) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Plus, size = 18.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Plus,
+                    contentDescription = KettuStrings.t("New sub-session"),
+                    onClick = { onNavigate(AppRoute.NewSubSession(sessionRef)) },
+                    touchSize = 40.dp,
+                    iconSize = 18.dp,
+                    tint = colors.ink,
+                )
             },
         )
 
@@ -1336,17 +1333,14 @@ fun ModelRequestsPanelScreen(
             subtitle = if (!loading && !unavailable) KettuStrings.tf("%lld requests", totalCount) else null,
             onBack = onBack,
             trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable { scope.launch { loadInitial() } },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Refresh, size = 16.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    onClick = { scope.launch { loadInitial() } },
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
             },
         )
 

@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +45,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -406,70 +405,43 @@ internal fun HostDiagnosticsSection(
     }
 
     if (confirmClearVerbose) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmClearVerbose = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete records"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.t("Delete saved detailed diagnostic records from this computer?"),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClearVerbose = false
-                        clearingVerbose = true
-                        scope.launch {
-                            runCatching {
-                                host.client.clearVerboseRecords()
-                                app.showToast(KettuStrings.t("Detailed records deleted"))
-                            }.onFailure { onError(it.message ?: KettuStrings.t("Could not delete records")) }
-                            clearingVerbose = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Delete"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClearVerbose = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.t("Delete records"),
+            message = KettuStrings.t("Delete saved detailed diagnostic records from this computer?"),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmClearVerbose = false
+                clearingVerbose = true
+                scope.launch {
+                    runCatching {
+                        host.client.clearVerboseRecords()
+                        app.showToast(KettuStrings.t("Detailed records deleted"))
+                    }.onFailure { onError(it.message ?: KettuStrings.t("Could not delete records")) }
+                    clearingVerbose = false
                 }
             },
         )
     }
 
     if (confirmRestartNormal) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmRestartNormal = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Restart normally"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("Restart Kettu on %@ without debug mode?", hostUi.name),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRestartNormal = false
-                        restarting = true
-                        scope.launch {
-                            runCatching {
-                                host.client.restartNormally()
-                                app.showToast(KettuStrings.tf("Restarting %@ normally…", hostUi.name))
-                            }.onFailure { onError(it.message ?: KettuStrings.t("Could not restart")) }
-                            restarting = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Restart normally"), color = colors.control) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRestartNormal = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.t("Restart normally"),
+            message = KettuStrings.tf("Restart Kettu on %@ without debug mode?", hostUi.name),
+            confirmLabel = KettuStrings.t("Restart normally"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmRestartNormal = false
+                restarting = true
+                scope.launch {
+                    runCatching {
+                        host.client.restartNormally()
+                        app.showToast(KettuStrings.tf("Restarting %@ normally…", hostUi.name))
+                    }.onFailure { onError(it.message ?: KettuStrings.t("Could not restart")) }
+                    restarting = false
                 }
             },
         )

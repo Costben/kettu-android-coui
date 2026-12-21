@@ -29,6 +29,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -45,18 +46,26 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
+import com.itos.coui.effect.couiGlassPanel
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -108,6 +117,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.button.Button as CouiButton
@@ -123,6 +133,7 @@ import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
 import com.itos.coui.search.CouiSearchBarDefaults
 import com.itos.coui.search.SearchBar as CouiSearchBar
 import com.itos.coui.search.rememberCouiSearchBarState
+import com.itos.coui.segmentbutton.CouiSegmentedControlDefaults
 import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.slider.CouiSliderDefaults
@@ -951,18 +962,37 @@ fun KettuProgressBar(
     )
 }
 
-/** COUI-Kit backed segmented control (filled card mode, API 31+). */
+/**
+ * COUI-Kit backed segmented control. When a [backdrop] is available (such as inside a floating
+ * `TopAppBarSurface`), uses COUI-Kit's native translucent liquid-glass surface, Kawase blur,
+ * spotlight glow, and edge highlight contour.
+ */
 @Composable
 fun <T> KettuSegmentedControl(
     options: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    small: Boolean = true,
+    backdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
+    containerColor: Color = Color.Unspecified,
+    indicatorColor: Color = Color.Unspecified,
 ) {
     if (options.isEmpty()) return
     val colors = Palette.colors
     val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val labels = remember(options) { options.map { it.second } }
+    val resolvedBackdrop = if (Build.VERSION.SDK_INT >= 33) backdrop else null
+    val resolvedContainer = when {
+        containerColor != Color.Unspecified -> containerColor
+        resolvedBackdrop != null -> CouiSegmentedControlDefaults.containerColor(colors.isDark)
+        else -> colors.subtle
+    }
+    val resolvedIndicator = when {
+        indicatorColor != Color.Unspecified -> indicatorColor
+        resolvedBackdrop != null -> CouiSegmentedControlDefaults.indicatorColor(colors.isDark)
+        else -> colors.raised
+    }
 
     CouiSegmentedControl(
         modifier = modifier.fillMaxWidth(),
@@ -973,11 +1003,176 @@ fun <T> KettuSegmentedControl(
                 if (next != selected) onSelect(next)
             }
         },
+        backdrop = resolvedBackdrop,
         dark = colors.isDark,
-        small = true,
-        containerColor = colors.subtle,
-        indicatorColor = colors.raised,
+        small = small,
+        containerColor = resolvedContainer,
+        indicatorColor = resolvedIndicator,
     )
+}
+
+/**
+ * COUI-Kit styled segmented control synchronized continuously to a `HorizontalPager`'s
+ * fractional scroll position (`currentPage + currentPageOffsetFraction`).
+ *
+ * Uses [CouiSegmentedControlDefaults] dimensions, colors, capsule shape, and frosted glass
+ * material on API 34+ while tracking horizontal drags frame-by-frame instead of waiting for
+ * `settledPage`.
+ */
+@Composable
+fun <T> KettuPagerSegmentedControl(
+    options: List<Pair<T, String>>,
+    position: () -> Float,
+    onSelect: (Int, T) -> Unit,
+    modifier: Modifier = Modifier,
+    small: Boolean = false,
+    backdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
+    containerColor: Color = Color.Unspecified,
+    indicatorColor: Color = Color.Unspecified,
+) {
+    if (options.isEmpty()) return
+    val colors = Palette.colors
+    val dark = colors.isDark
+    val density = LocalDensity.current
+    val resolvedBackdrop = if (Build.VERSION.SDK_INT >= 33) backdrop else null
+    val trackHeight = if (small) CouiSegmentedControlDefaults.smallHeight else CouiSegmentedControlDefaults.height
+    val innerPad = if (small) 2.dp else 4.dp
+    val resolvedContainer = when {
+        containerColor != Color.Unspecified -> containerColor
+        resolvedBackdrop != null -> CouiSegmentedControlDefaults.containerColor(dark)
+        else -> colors.subtle
+    }
+    val resolvedIndicator = when {
+        indicatorColor != Color.Unspecified -> indicatorColor
+        resolvedBackdrop != null -> CouiSegmentedControlDefaults.indicatorColor(dark)
+        else -> colors.raised
+    }
+    val renderer = if (Build.VERSION.SDK_INT >= 34 && resolvedBackdrop != null) {
+        remember(resolvedBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
+    val trackSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && resolvedBackdrop != null && renderer != null) {
+        val mat = remember(dark) { CouiSegmentedControlDefaults.material(dark) }
+        Modifier.couiGlassPanel(
+            backdrop = resolvedBackdrop,
+            renderer = renderer,
+            dark = dark,
+            shape = CouiShape(trackHeight / 2f, 2f),
+            material = mat,
+        )
+    } else {
+        Modifier
+            .clip(CircleShape)
+            .background(resolvedContainer)
+    }
+    val indicatorBorderColor = if (dark) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        Color.Black.copy(alpha = 0.05f)
+    }
+    val textStyle = CouiSegmentedControlDefaults.textStyle()
+    val count = options.size
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(trackHeight)
+            .then(trackSurfaceModifier)
+            .padding(innerPad),
+    ) {
+        val totalInnerWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val segmentWidthPx = totalInnerWidthPx / count.toFloat()
+        val segmentWidthDp = with(density) { segmentWidthPx.toDp() }
+        val activePosition = position().coerceIn(0f, (count - 1).toFloat())
+
+        // Sliding white glass pill synced 1:1 with the pager offset
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((segmentWidthPx * activePosition).roundToInt(), 0) }
+                .width(segmentWidthDp)
+                .fillMaxHeight()
+                .kettuShadow(
+                    elevation = 4.dp,
+                    shape = CircleShape,
+                    ambientAlphaLight = 0.05f,
+                    spotAlphaLight = 0.10f,
+                    ambientAlphaDark = 0.20f,
+                    spotAlphaDark = 0.34f,
+                )
+                .clip(CircleShape)
+                .background(resolvedIndicator)
+                .border(0.5.dp, indicatorBorderColor, CircleShape),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEachIndexed { idx, (value, label) ->
+                val activeWeight = (1f - kotlin.math.abs(activePosition - idx)).coerceIn(0f, 1f)
+                val labelColor = androidx.compose.ui.graphics.lerp(
+                    colors.ink2,
+                    colors.ink,
+                    activeWeight,
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onSelect(idx, value) },
+                        )
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = textStyle.copy(
+                            fontWeight = if (activeWeight >= 0.5f) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Returns extra bottom padding so short [LazyColumn]s (fewer rows than the viewport height)
+ * exceed the viewport by 2px and always support elastic overscroll bounce with
+ * `rememberCouiOverscrollEffect()`.
+ *
+ * Strictly fixed-point stable: reads only item sizes, spacing, `beforeContentPadding`, and the
+ * caller's [baseBottomPadding], never the returned extra padding itself.
+ */
+@Composable
+fun rememberMinScrollBottomPadding(
+    listState: LazyListState,
+    baseBottomPadding: Dp,
+): Dp {
+    val density = LocalDensity.current
+    val baseBottomPx = with(density) { baseBottomPadding.roundToPx() }
+    val extraPx by remember(listState, baseBottomPx) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val items = info.visibleItemsInfo
+            if (info.viewportSize.height <= 0 || items.isEmpty() || items.size < info.totalItemsCount) {
+                return@derivedStateOf 0
+            }
+            val itemsHeight = items.sumOf { it.size }
+            val spacingHeight = ((items.size - 1).coerceAtLeast(0)) * info.mainAxisItemSpacing
+            val naturalHeight = info.beforeContentPadding + itemsHeight + spacingHeight + baseBottomPx
+            (info.viewportSize.height - naturalHeight + 2).coerceAtLeast(0)
+        }
+    }
+    return with(density) { extraPx.toDp() }
 }
 
 /** COUI Group-style card surface (smooth squircle corners, clean flat surface on grouped canvas). */
@@ -1079,6 +1274,7 @@ fun KettuStepSlider(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
     val safeSteps = steps.coerceAtLeast(2)
@@ -1097,6 +1293,7 @@ fun KettuStepSlider(
         steps = (safeSteps - 2).coerceAtLeast(0),
         showTickMarks = true,
         enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished ?: {},
     )
 }
 
@@ -1249,25 +1446,32 @@ fun LinkConfirmationDialog(
     }
     val lookalikeUser = parsed?.userInfo?.takeIf { it.isNotBlank() }
 
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
+        confirmLabel = KettuStrings.t("Open"),
+        onConfirm = onConfirm,
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(colors.codeBlock),
                     contentAlignment = Alignment.Center,
                 ) {
                     SiteIconBadge(
                         url = url,
-                        size = 20.dp,
-                        cornerRadius = 4.dp,
+                        size = 22.dp,
+                        cornerRadius = 5.dp,
                         fallbackIcon = KettuIcon.Globe,
                         fallbackTint = colors.ink2,
                     )
@@ -1289,47 +1493,33 @@ fun LinkConfirmationDialog(
                     }
                 }
             }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SelectionContainer {
+            SelectionContainer {
+                Text(
+                    text = url,
+                    style = KettuType.code,
+                    color = colors.ink2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.codeBlock)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+            }
+            if (lookalikeUser != null && displaySite != null) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    KettuIconView(icon = KettuIcon.AlertCircle, size = 14.dp, tint = colors.warning)
                     Text(
-                        text = url,
-                        style = KettuType.code,
-                        color = colors.ink2,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.codeBlock)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        text = KettuStrings.tf("This link goes to %@, not %@.", displaySite, lookalikeUser),
+                        style = KettuType.facts,
+                        color = colors.warning,
                     )
                 }
-                if (lookalikeUser != null && displaySite != null) {
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        KettuIconView(icon = KettuIcon.AlertCircle, size = 14.dp, tint = colors.warning)
-                        Text(
-                            text = KettuStrings.tf("This link goes to %@, not %@.", displaySite, lookalikeUser),
-                            style = KettuType.facts,
-                            color = colors.warning,
-                        )
-                    }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(KettuStrings.t("Open"), color = colors.control)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
-    )
+        }
+    }
 }
 
 /** COUI-Kit backed underlined text field for dialogs and forms. */
@@ -1529,8 +1719,8 @@ fun KettuChipTab(
             runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
         }
         if (renderer != null) {
-            val selectedBg = if (danger) colors.dangerTint else colors.control
-            val selectedFg = if (danger) colors.dangerStrong else Color.White
+            val selectedBg = if (danger) colors.dangerTint else Color.Unspecified
+            val selectedFg = if (danger) colors.dangerStrong else Color.Unspecified
             val idleFg = if (enabled) colors.ink else colors.faint
             Box(modifier = modifier) {
                 Box(
@@ -1538,7 +1728,7 @@ fun KettuChipTab(
                         .matchParentSize()
                         .clip(CircleShape)
                         .couiBackdrop(chipBackdrop)
-                        .background(colors.card),
+                        .background(colors.desk),
                 )
                 CouiChipTab(
                     selected = selected,
@@ -1589,4 +1779,83 @@ fun KettuChipTab(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * COUI / Kettu pull-to-refresh container replacing Material 3's circular arc spinner with a
+ * floating frosted pill holding Kettu's animated 3×3 [DotMatrix].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KettuPullToRefreshBox(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    indicatorTopPadding: Dp = 0.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val colors = Palette.colors
+    val pullState = rememberPullToRefreshState()
+    val progress = pullState.distanceFraction.coerceIn(0f, 1.35f)
+    val visible = isRefreshing || progress > 0.04f
+    val pillScale by animateFloatAsState(
+        targetValue = when {
+            isRefreshing -> 1f
+            progress > 0.04f -> (0.72f + 0.28f * progress.coerceAtMost(1f))
+            else -> 0.5f
+        },
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "kettu_ptr_scale",
+    )
+    val pillAlpha by animateFloatAsState(
+        targetValue = when {
+            isRefreshing -> 1f
+            progress > 0.04f -> (progress * 1.4f).coerceIn(0f, 1f)
+            else -> 0f
+        },
+        animationSpec = tween(durationMillis = 120),
+        label = "kettu_ptr_alpha",
+    )
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        state = pullState,
+        onRefresh = onRefresh,
+        modifier = modifier,
+        indicator = {
+            if (visible) {
+                val offsetY = if (isRefreshing) 12.dp else (progress.coerceAtMost(1.1f) * 28f - 16f).dp
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = indicatorTopPadding + offsetY.coerceAtLeast(0.dp))
+                        .unclippedAlphaLayer(
+                            alpha = pillAlpha,
+                            scale = pillScale,
+                            outsetDp = 16.dp,
+                        )
+                        .size(36.dp)
+                        .kettuShadow(
+                            elevation = 8.dp,
+                            shape = CircleShape,
+                            ambientAlphaLight = 0.06f,
+                            spotAlphaLight = 0.14f,
+                            ambientAlphaDark = 0.26f,
+                            spotAlphaDark = 0.44f,
+                        )
+                        .clip(CircleShape)
+                        .background(colors.card)
+                        .border(0.5.dp, colors.lineSubtle, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DotMatrix(
+                        size = 14.dp,
+                        color = if (isRefreshing || progress >= 1f) colors.control else colors.ink3,
+                        animated = isRefreshing,
+                    )
+                }
+            }
+        },
+        content = content,
+    )
 }

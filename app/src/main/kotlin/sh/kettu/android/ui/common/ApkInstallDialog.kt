@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,6 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.system.ApkInstallController
 import sh.kettu.android.system.ApkInstallState
@@ -32,7 +34,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 
 /**
- * Global dialog host for user-initiated installation of downloaded remote `.apk` files:
+ * Global native COUI-Kit dialog host for user-initiated installation of downloaded remote `.apk` files:
  * - Presents explicit Install / Share actions when triggered from file browsers without an inline viewer.
  * - Guides the user to Android's unknown-sources install permission settings and resumes seamlessly.
  * - Surfaces actionable error feedback when validation or the system package installer fails.
@@ -41,152 +43,144 @@ import sh.kettu.android.theme.Palette
 fun ApkInstallDialogHost(apkInstaller: ApkInstallController) {
     val _lang = LocalLanguageVersion.current
     val state by apkInstaller.state.collectAsState()
-    if (state is ApkInstallState.Idle) return
+    val s = state
+    if (s is ApkInstallState.Idle) return
 
     val colors = Palette.colors
+    val primaryColors = CouiDialogDefaults.primaryActionColors(colors.control)
 
-    Dialog(onDismissRequest = { apkInstaller.dismiss() }) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = colors.card,
-            tonalElevation = 0.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(0.5.dp, colors.line, RoundedCornerShape(22.dp)),
+    val actions: List<List<CouiDialogAction>> = when (s) {
+        is ApkInstallState.ReadyAction -> listOf(
+            listOf(
+                CouiDialogAction(
+                    text = KettuStrings.t("Install app"),
+                    onClick = { apkInstaller.installCurrent() },
+                    style = CouiButtonStyle.Primary,
+                    colors = primaryColors,
+                ),
+            ),
+            listOf(
+                CouiDialogAction(
+                    text = KettuStrings.t("Share"),
+                    onClick = { apkInstaller.shareCurrent() },
+                    style = CouiButtonStyle.Secondary,
+                ),
+                CouiDialogAction(
+                    text = KettuStrings.t("Cancel"),
+                    onClick = { apkInstaller.dismiss() },
+                    style = CouiButtonStyle.Secondary,
+                ),
+            ),
+        )
+
+        is ApkInstallState.NeedsInstallPermission -> listOf(
+            listOf(
+                CouiDialogAction(
+                    text = KettuStrings.t("Open Settings"),
+                    onClick = { apkInstaller.openPermissionSettings() },
+                    style = CouiButtonStyle.Primary,
+                    colors = primaryColors,
+                ),
+            ),
+            listOf(
+                CouiDialogAction(
+                    text = KettuStrings.t("Share"),
+                    onClick = { apkInstaller.shareCurrent() },
+                    style = CouiButtonStyle.Secondary,
+                ),
+                CouiDialogAction(
+                    text = KettuStrings.t("Not now"),
+                    onClick = { apkInstaller.dismiss() },
+                    style = CouiButtonStyle.Secondary,
+                ),
+            ),
+        )
+
+        is ApkInstallState.Failed -> if (s.apkFile != null) {
+            listOf(
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Share"),
+                        onClick = { apkInstaller.shareCurrent() },
+                        style = CouiButtonStyle.Secondary,
+                    ),
+                    CouiDialogAction(
+                        text = KettuStrings.t("Close"),
+                        onClick = { apkInstaller.dismiss() },
+                        style = CouiButtonStyle.Primary,
+                        colors = primaryColors,
+                    ),
+                ),
+            )
+        } else {
+            listOf(
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Close"),
+                        onClick = { apkInstaller.dismiss() },
+                        style = CouiButtonStyle.Primary,
+                        colors = primaryColors,
+                    ),
+                ),
+            )
+        }
+
+        ApkInstallState.Idle -> return
+    }
+
+    KettuCouiActionDialog(
+        onDismissRequest = { apkInstaller.dismiss() },
+        actions = actions,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                when (val s = state) {
-                    is ApkInstallState.ReadyAction -> {
-                        ApkInstallDialogHeader(
-                            icon = KettuIcon.Package,
-                            iconTint = colors.primaryInk,
-                            iconBg = colors.primaryBg,
-                            title = KettuStrings.t("Install app"),
-                            subtitle = buildApkSubtitle(s.displayName, s.sizeBytes),
-                        )
+            when (s) {
+                is ApkInstallState.ReadyAction -> {
+                    ApkInstallDialogHeader(
+                        icon = KettuIcon.Package,
+                        iconTint = colors.primaryInk,
+                        iconBg = colors.primaryBg,
+                        title = KettuStrings.t("Install app"),
+                        subtitle = buildApkSubtitle(s.displayName, s.sizeBytes),
+                    )
+                    Text(
+                        text = KettuStrings.t(
+                            "Install this APK using Android’s system package installer, or share the file with another app.",
+                        ),
+                        style = KettuType.facts.copy(lineHeight = 19.sp),
+                        color = colors.ink2,
+                    )
+                }
+
+                is ApkInstallState.NeedsInstallPermission -> {
+                    ApkInstallDialogHeader(
+                        icon = KettuIcon.Shield,
+                        iconTint = colors.primaryInk,
+                        iconBg = colors.primaryBg,
+                        title = KettuStrings.t("Allow app installs"),
+                        subtitle = buildApkSubtitle(s.displayName, s.sizeBytes),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.primaryBg)
+                            .padding(12.dp),
+                    ) {
+                        KettuIconView(icon = KettuIcon.Shield, size = 18.dp, tint = colors.primaryInk)
                         Text(
                             text = KettuStrings.t(
-                                "Install this APK using Android’s system package installer, or share the file with another app.",
+                                "Allow installs from Kettu in Android Settings, then return here to continue installing without downloading again.",
                             ),
                             style = KettuType.facts.copy(lineHeight = 19.sp),
-                            color = colors.ink2,
+                            color = colors.ink,
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KettuButton(
-                                text = KettuStrings.t("Install app"),
-                                icon = KettuIcon.Package,
-                                onClick = { apkInstaller.installCurrent() },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuButton(
-                                    text = KettuStrings.t("Share"),
-                                    icon = KettuIcon.Share,
-                                    style = KettuButtonStyle.Subtle,
-                                    onClick = { apkInstaller.shareCurrent() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                KettuButton(
-                                    text = KettuStrings.t("Cancel"),
-                                    style = KettuButtonStyle.Subtle,
-                                    onClick = { apkInstaller.dismiss() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
                     }
-
-                    is ApkInstallState.NeedsInstallPermission -> {
-                        ApkInstallDialogHeader(
-                            icon = KettuIcon.Shield,
-                            iconTint = colors.primaryInk,
-                            iconBg = colors.primaryBg,
-                            title = KettuStrings.t("Allow app installs"),
-                            subtitle = buildApkSubtitle(s.displayName, s.sizeBytes),
-                        )
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.primaryBg)
-                                .padding(12.dp),
-                        ) {
-                            KettuIconView(icon = KettuIcon.Shield, size = 18.dp, tint = colors.primaryInk)
-                            Text(
-                                text = KettuStrings.t(
-                                    "Allow installs from Kettu in Android Settings, then return here to continue installing without downloading again.",
-                                ),
-                                style = KettuType.facts.copy(lineHeight = 19.sp),
-                                color = colors.ink,
-                            )
-                        }
-                        if (!s.settingsLaunchError.isNullOrBlank()) {
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.dangerTint)
-                                    .border(0.5.dp, colors.dangerBorder, RoundedCornerShape(12.dp))
-                                    .padding(12.dp),
-                            ) {
-                                KettuIconView(icon = KettuIcon.AlertCircle, size = 18.dp, tint = colors.dangerStrong)
-                                SelectionContainer(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = s.settingsLaunchError,
-                                        style = KettuType.facts,
-                                        color = colors.dangerStrong,
-                                    )
-                                }
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KettuButton(
-                                text = KettuStrings.t("Open Settings"),
-                                icon = KettuIcon.External,
-                                onClick = { apkInstaller.openPermissionSettings() },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuButton(
-                                    text = KettuStrings.t("Share"),
-                                    icon = KettuIcon.Share,
-                                    style = KettuButtonStyle.Subtle,
-                                    onClick = { apkInstaller.shareCurrent() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                KettuButton(
-                                    text = KettuStrings.t("Not now"),
-                                    style = KettuButtonStyle.Subtle,
-                                    onClick = { apkInstaller.dismiss() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-
-                    is ApkInstallState.Failed -> {
-                        ApkInstallDialogHeader(
-                            icon = KettuIcon.AlertCircle,
-                            iconTint = colors.dangerStrong,
-                            iconBg = colors.dangerTint,
-                            title = KettuStrings.t("Unable to install app"),
-                            subtitle = s.displayName,
-                        )
+                    if (!s.settingsLaunchError.isNullOrBlank()) {
                         Row(
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -200,43 +194,45 @@ fun ApkInstallDialogHost(apkInstaller: ApkInstallController) {
                             KettuIconView(icon = KettuIcon.AlertCircle, size = 18.dp, tint = colors.dangerStrong)
                             SelectionContainer(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = s.message,
+                                    text = s.settingsLaunchError,
                                     style = KettuType.facts,
                                     color = colors.dangerStrong,
                                 )
                             }
                         }
-                        if (s.apkFile != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuButton(
-                                    text = KettuStrings.t("Share"),
-                                    icon = KettuIcon.Share,
-                                    style = KettuButtonStyle.Subtle,
-                                    onClick = { apkInstaller.shareCurrent() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                KettuButton(
-                                    text = KettuStrings.t("Close"),
-                                    style = KettuButtonStyle.Subtle,
-                                    onClick = { apkInstaller.dismiss() },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        } else {
-                            KettuButton(
-                                text = KettuStrings.t("Close"),
-                                style = KettuButtonStyle.Subtle,
-                                onClick = { apkInstaller.dismiss() },
-                                modifier = Modifier.fillMaxWidth(),
+                    }
+                }
+
+                is ApkInstallState.Failed -> {
+                    ApkInstallDialogHeader(
+                        icon = KettuIcon.AlertCircle,
+                        iconTint = colors.dangerStrong,
+                        iconBg = colors.dangerTint,
+                        title = KettuStrings.t("Unable to install app"),
+                        subtitle = s.displayName,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.dangerTint)
+                            .border(0.5.dp, colors.dangerBorder, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                    ) {
+                        KettuIconView(icon = KettuIcon.AlertCircle, size = 18.dp, tint = colors.dangerStrong)
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.message,
+                                style = KettuType.facts,
+                                color = colors.dangerStrong,
                             )
                         }
                     }
-
-                    ApkInstallState.Idle -> Unit
                 }
+
+                ApkInstallState.Idle -> Unit
             }
         }
     }

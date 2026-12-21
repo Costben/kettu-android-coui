@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +70,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemePreviewColors
 import sh.kettu.android.theme.ThemeStore
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSwitch
@@ -578,12 +577,11 @@ fun MarketItemScreen(
             .background(colors.desk)
             .navigationBarsPadding(),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            MarketTopBar(
-                title = "",
-                onBack = onBack,
-                showDivider = false,
-                trailing = {
+        MarketBlurredPage(
+            title = "",
+            onBack = onBack,
+            surfaceColor = colors.desk,
+            trailing = {
                     val moreAnchor = rememberCouiMenuAnchor()
                     Box {
                         MarketIconButton(
@@ -684,12 +682,11 @@ fun MarketItemScreen(
                             anchor = moreAnchor,
                         )
                     }
-                },
-            )
-
+            },
+        ) { topOverlayPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 if (!error.isNullOrBlank()) {
@@ -1237,47 +1234,42 @@ fun MarketItemScreen(
     }
 
     if (showReportDialog && itemKind == "community") {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showReportDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Report a problem: %@", title), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = KettuStrings.t("Describe the security, policy, or misleading behavior issue so Kettu admins can review it."),
-                        style = KettuType.facts,
-                        color = colors.ink2,
-                    )
-                    MarketTextField(
-                        value = reportText,
-                        onValueChange = { reportText = it },
-                        placeholder = KettuStrings.t("Reason for report…"),
-                        singleLine = false,
-                        minLines = 3,
-                    )
+            title = KettuStrings.tf("Report a problem: %@", title),
+            confirmLabel = KettuStrings.t("Submit"),
+            confirmEnabled = !reporting && reportText.trim().length >= 4,
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showReportDialog = false },
+            onConfirm = {
+                reporting = true
+                scope.launch {
+                    runCatching {
+                        activeHost.client.reportCommunity(itemId, reportText.trim())
+                        app.showToast(KettuStrings.t("Report sent"))
+                        reportText = ""
+                        showReportDialog = false
+                    }.onFailure { error = it.message ?: KettuStrings.t("Could not submit report") }
+                    reporting = false
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = !reporting && reportText.trim().length >= 4,
-                    onClick = {
-                        reporting = true
-                        scope.launch {
-                            runCatching {
-                                activeHost.client.reportCommunity(itemId, reportText.trim())
-                                app.showToast(KettuStrings.t("Report sent"))
-                                reportText = ""
-                                showReportDialog = false
-                            }.onFailure { error = it.message ?: KettuStrings.t("Could not submit report") }
-                            reporting = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Submit"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReportDialog = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-            },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = KettuStrings.t("Describe the security, policy, or misleading behavior issue so Kettu admins can review it."),
+                    style = KettuType.facts,
+                    color = colors.ink2,
+                )
+                MarketTextField(
+                    value = reportText,
+                    onValueChange = { reportText = it },
+                    placeholder = KettuStrings.t("Reason for report…"),
+                    singleLine = false,
+                    minLines = 3,
+                )
+            }
+        }
     }
 
     confirmUrl?.let { url ->

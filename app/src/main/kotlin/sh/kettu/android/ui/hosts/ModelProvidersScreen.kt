@@ -56,7 +56,8 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -189,44 +190,43 @@ fun ModelProvidersScreen(
         discovered.filter { it.matchedProviderId.isNullOrBlank() }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Model providers"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (loading && providers.isNotEmpty()) {
-                        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                            DotMatrix(size = 14.dp, color = colors.control)
-                        }
-                    } else {
-                        HostTopBarIconButton(
-                            icon = KettuIcon.Refresh,
-                            enabled = host.isOnline && !loading,
-                            onClick = { scope.launch { reload() } },
-                            contentDescription = KettuStrings.t("Refresh"),
-                        )
+    HostBlurredPage(
+        title = KettuStrings.t("Model providers"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (loading && providers.isNotEmpty()) {
+                    Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                        DotMatrix(size = 14.dp, color = colors.control)
                     }
+                } else {
                     HostTopBarIconButton(
-                        icon = KettuIcon.Plus,
-                        enabled = host.isOnline,
-                        onClick = { showAddSheet = true },
-                        contentDescription = KettuStrings.t("Add provider"),
+                        icon = KettuIcon.Refresh,
+                        enabled = host.isOnline && !loading,
+                        onClick = { scope.launch { reload() } },
+                        contentDescription = KettuStrings.t("Refresh"),
                     )
                 }
-            },
-        )
-
+                HostTopBarIconButton(
+                    icon = KettuIcon.Plus,
+                    enabled = host.isOnline,
+                    onClick = { showAddSheet = true },
+                    contentDescription = KettuStrings.t("Add provider"),
+                )
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -584,33 +584,32 @@ fun ModelProviderDetailScreen(
             }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = provider?.name ?: KettuStrings.t("Provider"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.Edit,
-                    enabled = provider != null && !busy,
-                    onClick = {
-                        renameDraft = provider?.name.orEmpty()
-                        showRenameDialog = true
-                    },
-                    contentDescription = KettuStrings.t("Rename"),
-                )
-            },
-        )
-
+    HostBlurredPage(
+        title = provider?.name ?: KettuStrings.t("Provider"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.Edit,
+                enabled = provider != null && !busy,
+                onClick = {
+                    renameDraft = provider?.name.orEmpty()
+                    showRenameDialog = true
+                },
+                contentDescription = KettuStrings.t("Rename"),
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -1094,36 +1093,29 @@ fun ModelProviderDetailScreen(
 
     // Rename dialog
     if (showRenameDialog && provider != null) {
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = renameDraft,
             onDismissRequest = { showRenameDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename provider"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                HostTextField(
-                    value = renameDraft,
-                    onValueChange = { renameDraft = it.take(64) },
-                    placeholder = KettuStrings.t("Provider name"),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = renameDraft.trim().isNotEmpty() && !busy,
-                    onClick = {
-                        val next = renameDraft.trim()
-                        showRenameDialog = false
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                provider = host.client.updateProvider(providerId, ProviderUpdatePatch(name = next))
-                                app.showToast(KettuStrings.t("Renamed"))
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Save"), color = colors.control) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.t("Rename provider"),
+            placeholder = KettuStrings.t("Provider name"),
+            confirmLabel = KettuStrings.t("Save"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            allowEmpty = false,
+            maxLength = 64,
+            onConfirm = { raw ->
+                if (busy) return@KettuCouiInputDialog
+                val next = raw.trim()
+                if (next.isEmpty()) return@KettuCouiInputDialog
+                renameDraft = next
+                showRenameDialog = false
+                busy = true
+                scope.launch {
+                    runCatching {
+                        provider = host.client.updateProvider(providerId, ProviderUpdatePatch(name = next))
+                        app.showToast(KettuStrings.t("Renamed"))
+                    }.onFailure { error = it.message }
+                    busy = false
+                }
             },
         )
     }
@@ -1187,107 +1179,93 @@ fun ModelProviderDetailScreen(
 
     // Sync models diff preview dialog
     syncPreview?.let { diff ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { syncPreview = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Sync models"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = KettuStrings.tf("Found %lld upstream models.", diff.upstreamCount),
-                        style = KettuType.body,
-                        color = colors.ink,
-                    )
-                    Text(
-                        text = KettuStrings.tf("%lld new · %lld missing · %lld unchanged", diff.added.size, diff.missing.size, diff.unchanged.size),
-                        style = KettuType.facts,
-                        color = colors.ink3,
-                    )
+            title = KettuStrings.t("Sync models"),
+            confirmLabel = KettuStrings.t("Add new"),
+            confirmEnabled = diff.added.isNotEmpty() && !busy,
+            dismissLabel = KettuStrings.t("Close"),
+            onConfirm = {
+                val toAdd = diff.added.map { it.toSyncedModel(enabled = true) }
+                syncPreview = null
+                busy = true
+                scope.launch {
+                    runCatching {
+                        provider = host.client.applyProviderModelSync(
+                            ProviderSyncApplyInput(providerId = providerId, add = toAdd),
+                        )
+                        app.showToast(KettuStrings.t("Models updated"))
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = diff.added.isNotEmpty() && !busy,
-                    onClick = {
-                        val toAdd = diff.added.map { it.toSyncedModel(enabled = true) }
-                        syncPreview = null
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                provider = host.client.applyProviderModelSync(
-                                    ProviderSyncApplyInput(providerId = providerId, add = toAdd),
-                                )
-                                app.showToast(KettuStrings.t("Models updated"))
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Add new"), color = colors.control) }
-            },
-            dismissButton = {
-                TextButton(onClick = { syncPreview = null }) { Text(KettuStrings.t("Close"), color = colors.ink2) }
-            },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = KettuStrings.tf("Found %lld upstream models.", diff.upstreamCount),
+                    style = KettuType.body,
+                    color = colors.ink,
+                )
+                Text(
+                    text = KettuStrings.tf("%lld new · %lld missing · %lld unchanged", diff.added.size, diff.missing.size, diff.unchanged.size),
+                    style = KettuType.facts,
+                    color = colors.ink3,
+                )
+            }
+        }
     }
 
     // Add custom model dialog
     if (showAddModelDialog && provider != null) {
         val current = provider!!
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showAddModelDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Add custom model"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HostTextField(
-                        value = newModelIdDraft,
-                        onValueChange = { newModelIdDraft = it },
-                        placeholder = KettuStrings.t("Model ID (e.g. gpt-4.1)"),
-                        mono = true,
-                    )
-                    HostTextField(
-                        value = newModelNameDraft,
-                        onValueChange = { newModelNameDraft = it },
-                        placeholder = KettuStrings.t("Display name (optional)"),
-                    )
-                    HostTextField(
-                        value = newModelCtxDraft,
-                        onValueChange = { newModelCtxDraft = it.filter(Char::isDigit) },
-                        placeholder = KettuStrings.t("Context window tokens (optional)"),
-                        mono = true,
-                    )
+            title = KettuStrings.t("Add custom model"),
+            confirmLabel = KettuStrings.t("Add"),
+            confirmEnabled = newModelIdDraft.trim().isNotEmpty() && !busy,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                val id = newModelIdDraft.trim()
+                val added = ProviderModel(
+                    id = id,
+                    name = newModelNameDraft.trim().ifEmpty { null },
+                    contextWindow = newModelCtxDraft.toIntOrNull()?.takeIf { it > 0 },
+                    enabled = true,
+                    source = ProviderModelSource.CUSTOM,
+                    userModified = true,
+                )
+                val nextModels = current.models.filterNot { it.id == id } + added
+                showAddModelDialog = false
+                busy = true
+                scope.launch {
+                    runCatching {
+                        provider = host.client.updateProvider(current.id, ProviderUpdatePatch(models = nextModels))
+                        app.showToast(KettuStrings.t("Model added"))
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = newModelIdDraft.trim().isNotEmpty() && !busy,
-                    onClick = {
-                        val id = newModelIdDraft.trim()
-                        val added = ProviderModel(
-                            id = id,
-                            name = newModelNameDraft.trim().ifEmpty { null },
-                            contextWindow = newModelCtxDraft.toIntOrNull()?.takeIf { it > 0 },
-                            enabled = true,
-                            source = ProviderModelSource.CUSTOM,
-                            userModified = true,
-                        )
-                        val nextModels = current.models.filterNot { it.id == id } + added
-                        showAddModelDialog = false
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                provider = host.client.updateProvider(current.id, ProviderUpdatePatch(models = nextModels))
-                                app.showToast(KettuStrings.t("Model added"))
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Add"), color = colors.control) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddModelDialog = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-            },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HostTextField(
+                    value = newModelIdDraft,
+                    onValueChange = { newModelIdDraft = it },
+                    placeholder = KettuStrings.t("Model ID (e.g. gpt-4.1)"),
+                    mono = true,
+                )
+                HostTextField(
+                    value = newModelNameDraft,
+                    onValueChange = { newModelNameDraft = it },
+                    placeholder = KettuStrings.t("Display name (optional)"),
+                )
+                HostTextField(
+                    value = newModelCtxDraft,
+                    onValueChange = { newModelCtxDraft = it.filter(Char::isDigit) },
+                    placeholder = KettuStrings.t("Context window tokens (optional)"),
+                    mono = true,
+                )
+            }
+        }
     }
 
     // Model context window editor sheet
@@ -1371,56 +1349,46 @@ fun ModelProviderDetailScreen(
     }
 
     if (confirmClearKey) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmClearKey = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Clear API key?"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("Agents using this provider will stop working until a new key is set."), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClearKey = false
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                provider = host.client.clearProviderApiKey(providerId)
-                                app.showToast(KettuStrings.t("API key cleared"))
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Clear"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClearKey = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.t("Clear API key?"),
+            message = KettuStrings.t("Agents using this provider will stop working until a new key is set."),
+            confirmLabel = KettuStrings.t("Clear"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmClearKey = false
+                busy = true
+                scope.launch {
+                    runCatching {
+                        provider = host.client.clearProviderApiKey(providerId)
+                        app.showToast(KettuStrings.t("API key cleared"))
+                    }.onFailure { error = it.message }
+                    busy = false
+                }
             },
         )
     }
 
     if (confirmRemove && provider != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmRemove = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Remove %@?", provider!!.name), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("This removes the provider and its stored key from this computer."), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                host.client.removeProvider(providerId)
-                                app.showToast(KettuStrings.t("Provider removed"))
-                                onBack()
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Remove"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.tf("Remove %@?", provider!!.name),
+            message = KettuStrings.t("This removes the provider and its stored key from this computer."),
+            confirmLabel = KettuStrings.t("Remove"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmRemove = false
+                busy = true
+                scope.launch {
+                    runCatching {
+                        host.client.removeProvider(providerId)
+                        app.showToast(KettuStrings.t("Provider removed"))
+                        onBack()
+                    }.onFailure { error = it.message }
+                    busy = false
+                }
             },
         )
     }

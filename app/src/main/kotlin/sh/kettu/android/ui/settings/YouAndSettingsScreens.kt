@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -118,6 +119,8 @@ import sh.kettu.android.system.KettuAppIcon
 import sh.kettu.android.system.OemLiveUpdates
 import sh.kettu.android.app.MarketTabKind
 import sh.kettu.android.theme.AppearanceMode
+import sh.kettu.android.theme.ColorOsDuotoneIconView
+import sh.kettu.android.theme.ColorOsYouIcon
 import sh.kettu.android.theme.KettuBrandIcon
 import sh.kettu.android.theme.KettuProtectedSurface
 import sh.kettu.android.theme.previewDrawableRes
@@ -128,6 +131,7 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.theme.DisplayScaleStep
 import sh.kettu.android.theme.TextSizeStep
 import sh.kettu.android.theme.ThemeFontPreference
 import sh.kettu.android.theme.ThemePreviewColors
@@ -138,7 +142,7 @@ import sh.kettu.android.ui.marketplace.ThemeCardSwatch
 import sh.kettu.android.ui.marketplace.ThemePresentation
 import sh.kettu.kit.model.KettuThemeMode
 import sh.kettu.android.ui.common.AccountAvatar
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.ConcentricLimitRings
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
@@ -446,7 +450,7 @@ internal fun SettingsTopBar(
                 .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
         ) {
             val tabletSidebarToggle = LocalTabletSidebarToggle.current
             val tabletSidebarOpen = LocalTabletSidebarOpen.current
@@ -455,7 +459,8 @@ internal fun SettingsTopBar(
             if (tabletSidebarToggle != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    // Sidebar toggle (40.dp) + Back (48.dp with 4.dp inset): 4.dp yields 8.dp visual gap.
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     TabletSidebarToggleButton(
                         isOpen = tabletSidebarOpen,
@@ -549,6 +554,11 @@ internal fun SettingsLazyPage(
     val scrolled by rememberLazyListScrolledState(listState)
     val statusTop = rememberTopSafeInsetDp()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val baseBottomPadding = navBottom + bottomPadding
+    val minScrollExtraBottom = sh.kettu.android.ui.common.rememberMinScrollBottomPadding(
+        listState = listState,
+        baseBottomPadding = baseBottomPadding,
+    )
     val veilAlpha by animateFloatAsState(
         targetValue = if (scrolled) 1f else 0.68f,
         animationSpec = tween(durationMillis = 160),
@@ -573,7 +583,7 @@ internal fun SettingsLazyPage(
                     start = horizontalPadding,
                     end = horizontalPadding,
                     top = statusTop + PHONE_TOP_BAR_HEIGHT_DP.dp + topPadding,
-                    bottom = navBottom + bottomPadding,
+                    bottom = baseBottomPadding + minScrollExtraBottom,
                 ),
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),
                 content = content,
@@ -1289,8 +1299,8 @@ fun YouScreen(
                             leading = {
                                 HostSystemIcon(
                                     system = hostUi.platform,
-                                    size = 20.dp,
-                                    tint = if (visualLink == HostLinkVisual.Offline) colors.ink3 else colors.ink,
+                                    size = 22.dp,
+                                    tint = colorOsYouHostTint(hostUi.platform, visualLink),
                                 )
                             },
                             trailing = {
@@ -1324,7 +1334,7 @@ fun YouScreen(
                         SettingsRowDivider()
                         SettingsItemRow(
                             title = KettuStrings.t("All computers"),
-                            icon = KettuIcon.Computer,
+                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Computer) },
                             value = hostPairs.size.toString(),
                             showChevron = true,
                             onClick = { onNavigate(AppRoute.Hosts) },
@@ -1333,8 +1343,7 @@ fun YouScreen(
                     }
                     SettingsItemRow(
                         title = KettuStrings.t("Add a computer…"),
-                        icon = KettuIcon.Plus,
-                        iconTint = colors.control,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Plus) },
                         titleColor = colors.control,
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.AddComputer) },
@@ -1364,7 +1373,7 @@ fun YouScreen(
                             } else {
                                 null
                             },
-                            icon = KettuIcon.Bot,
+                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Bot) },
                             value = if (totalBots > 0) totalBots.toString() else null,
                             valueColor = if (totalBotWaiting > 0) colors.att else colors.ink2,
                             showChevron = true,
@@ -1373,14 +1382,14 @@ fun YouScreen(
                         SettingsRowDivider()
                         SettingsItemRow(
                             title = KettuStrings.t("Marketplace"),
-                            icon = KettuIcon.Marketplace,
+                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Marketplace) },
                             showChevron = true,
                             onClick = { onNavigate(AppRoute.Marketplace(targetHost.id)) },
                         )
                         SettingsRowDivider()
                         SettingsItemRow(
                             title = KettuStrings.t("Routines"),
-                            icon = KettuIcon.Routines,
+                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Routines) },
                             value = activeRoutinesCount?.let { count ->
                                 if (KettuStrings.isChinese()) "$count 个开启" else "$count on"
                             },
@@ -1390,7 +1399,7 @@ fun YouScreen(
                         SettingsRowDivider()
                         SettingsItemRow(
                             title = KettuStrings.t("Usage"),
-                            icon = KettuIcon.Usage,
+                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Usage) },
                             trailing = fullestLimit?.let { info ->
                                 {
                                     Row(
@@ -1420,13 +1429,20 @@ fun YouScreen(
                         SettingsRowDivider()
                         SettingsItemRow(
                             title = if (KettuStrings.isChinese()) "电脑设置" else "Host settings",
-                            icon = KettuIcon.Settings,
+                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Settings) },
                             trailing = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    HostSystemIcon(system = targetHostUi.platform, size = 14.dp, tint = colors.ink2)
+                                    HostSystemIcon(
+                                        system = targetHostUi.platform,
+                                        size = 14.dp,
+                                        tint = colorOsYouHostTint(
+                                            targetHostUi.platform,
+                                            targetHostUi.effectiveLinkVisual(),
+                                        ),
+                                    )
                                     Text(
                                         text = targetHostUi.name,
                                         style = KettuType.facts,
@@ -1451,7 +1467,7 @@ fun YouScreen(
                 ) {
                     SettingsItemRow(
                         title = KettuStrings.t("Name"),
-                        icon = KettuIcon.Phone,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Phone) },
                         value = effectiveDeviceName(ui.chosenDeviceName),
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Name)) },
@@ -1459,7 +1475,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("Input"),
-                        icon = KettuIcon.Keyboard,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Keyboard) },
                         value = ui.runningSendMode.localizedLabel(),
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Input)) },
@@ -1467,7 +1483,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("Notifications"),
-                        icon = KettuIcon.Bell,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Bell) },
                         value = if (notificationsAllowed) KettuStrings.t("On") else KettuStrings.t("Off"),
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Notifications)) },
@@ -1475,7 +1491,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("Appearance"),
-                        icon = KettuIcon.Appearance,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Appearance) },
                         value = if (themeState.isBuiltin) {
                             ui.appearance.localizedName()
                         } else {
@@ -1487,7 +1503,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("App icon"),
-                        icon = KettuIcon.Apps,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Apps) },
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1510,7 +1526,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("Language"),
-                        icon = KettuIcon.Language,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Language) },
                         value = shownLanguageLabel(ui.language),
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.Language) },
@@ -1518,7 +1534,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = if (KettuStrings.isChinese()) "安全与生物锁" else "Security",
-                        icon = KettuIcon.Lock,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Lock) },
                         value = if (lockEnabled) KettuStrings.t("On") else KettuStrings.t("Off"),
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Security)) },
@@ -1526,7 +1542,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("Storage"),
-                        icon = KettuIcon.Database,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Database) },
                         value = totalStorageBytes?.let { formatByteSize(it) } ?: "…",
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Storage)) },
@@ -1558,7 +1574,7 @@ fun YouScreen(
                 ) {
                     SettingsItemRow(
                         title = KettuStrings.t("Relay"),
-                        icon = KettuIcon.Relay,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Relay) },
                         value = relaySummaryText,
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Connection)) },
@@ -1573,21 +1589,21 @@ fun YouScreen(
                 ) {
                     SettingsItemRow(
                         title = KettuStrings.t("Report a problem"),
-                        icon = KettuIcon.Bug,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Bug) },
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.PhoneReport(includeCrash = false)) },
                     )
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("Help"),
-                        icon = KettuIcon.Help,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Help) },
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.Help)) },
                     )
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("What's new"),
-                        icon = KettuIcon.Sparkles,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Sparkles) },
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.WhatsNew)) },
                     )
@@ -1606,8 +1622,12 @@ fun YouScreen(
                                 if (KettuStrings.isChinese()) "已是最新版本" else "Up to date"
                             else -> null
                         },
-                        icon = KettuIcon.Download,
-                        iconTint = if (availableUpdate != null) colors.primaryInk else colors.iconInk,
+                        leading = {
+                            ColorOsDuotoneIconView(
+                                icon = ColorOsYouIcon.Download,
+                                tint = if (availableUpdate != null) colors.primaryInk else ColorOsYouIcon.Download.color,
+                            )
+                        },
                         trailing = if (availableUpdate != null) {
                             {
                                 KettuTag(
@@ -1629,7 +1649,7 @@ fun YouScreen(
                     SettingsRowDivider()
                     SettingsItemRow(
                         title = KettuStrings.t("About Kettu"),
-                        icon = KettuIcon.Info,
+                        leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Info) },
                         value = BuildConfig.VERSION_NAME,
                         showChevron = true,
                         onClick = { onNavigate(AppRoute.YouPage(YouSubPage.About)) },
@@ -1643,8 +1663,12 @@ fun YouScreen(
                     SettingsGroupSection {
                         SettingsItemRow(
                             title = KettuStrings.t("Sign out"),
-                            icon = KettuIcon.Logout,
-                            iconTint = colors.dangerStrong,
+                            leading = {
+                                ColorOsDuotoneIconView(
+                                    icon = ColorOsYouIcon.Logout,
+                                    tint = Color(0xFFEE382D),
+                                )
+                            },
                             titleColor = colors.dangerStrong,
                             onClick = { confirmingSignOut = true },
                         )
@@ -1669,38 +1693,18 @@ fun YouScreen(
 
     // 登录失败提示弹窗
     signInFailure?.let { failure ->
-        AlertDialog(
+        val showManageDevices = failure == SignInFailure.DEVICE_LIMIT
+        KettuCouiDialog(
             onDismissRequest = { signInFailure = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("Couldn't sign in"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = failure.localizedNotice(),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { signInFailure = null }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
-            dismissButton = if (failure == SignInFailure.DEVICE_LIMIT) {
+            title = KettuStrings.t("Couldn't sign in"),
+            message = failure.localizedNotice(),
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { signInFailure = null },
+            dismissLabel = if (showManageDevices) KettuStrings.t("Manage devices on kettu.sh") else null,
+            onDismissAction = if (showManageDevices) {
                 {
-                    TextButton(
-                        onClick = {
-                            signInFailure = null
-                            pendingExternalUrl = app.account.page("/account/devices/")
-                        },
-                    ) {
-                        Text(KettuStrings.t("Manage devices on kettu.sh"), color = colors.control)
-                    }
+                    signInFailure = null
+                    pendingExternalUrl = app.account.page("/account/devices/")
                 }
             } else {
                 null
@@ -2193,6 +2197,22 @@ private fun DeviceNameSettingsSubScreen(
 // Device-local Input & Send preferences (1:1 parity with iOS InputSettingsView)
 // ============================================================================
 
+private fun colorOsYouHostTint(
+    platform: String?,
+    linkVisual: HostLinkVisual,
+): Color {
+    val base = when {
+        platform.equals("macOS", ignoreCase = true) || platform.equals("darwin", ignoreCase = true) ->
+            Color(0xFF707A8C)
+        platform.equals("Windows", ignoreCase = true) || platform.equals("win32", ignoreCase = true) ->
+            Color(0xFF1B7EFF)
+        platform.equals("Linux", ignoreCase = true) ->
+            Color(0xFFFF7A00)
+        else -> Color(0xFF1B7EFF)
+    }
+    return if (linkVisual == HostLinkVisual.Offline) base.copy(alpha = 0.45f) else base
+}
+
 @Composable
 private fun InputSettingsSubScreen(
     app: AppModel,
@@ -2206,7 +2226,6 @@ private fun InputSettingsSubScreen(
     SettingsLazyPage(
         title = KettuStrings.t("Input"),
         onBack = onBack,
-        horizontalPadding = 0.dp,
         topPadding = 12.dp,
     ) {
             item(key = "input_keyboard") {
@@ -2233,10 +2252,14 @@ private fun InputSettingsSubScreen(
             item(key = "input_running_send") {
                 SettingsGroupSection(
                     header = KettuStrings.t("While a turn is running"),
-                    footer = KettuStrings.tf(
-                        "Applies only on this %@. Hold the Send button to choose the other action for a single message. Agents that cannot steer still queue.",
-                        deviceWord,
-                    ),
+                    footer = if (KettuStrings.isChinese()) {
+                        "仅在这台设备上生效。按住发送按钮可临时切换另一种方式。不支持插队的智能体仍会排队发送。"
+                    } else {
+                        KettuStrings.tf(
+                            "Applies only on this %@. Hold the Send button to choose the other action for a single message. Agents that cannot steer still queue.",
+                            deviceWord,
+                        )
+                    },
                 ) {
                     SettingsItemRow(
                         title = KettuStrings.t("Queue"),
@@ -2569,103 +2592,62 @@ private fun AccountSettingsSubScreen(
 
     // 单台设备确认下线弹窗
     confirmKickClient?.let { target ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmKickClient = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = if (KettuStrings.isChinese()) "下线「${target.name}」？" else "Sign out ${target.name}?",
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = if (KettuStrings.isChinese()) "下线「${target.name}」？" else "Sign out ${target.name}?",
+            message = if (KettuStrings.isChinese()) {
+                "该设备将退出你的 Kettu 账号，不再通过中继连接；若它是电脑，局域网内配对连接不受影响。"
+            } else {
+                "This device will be signed out of your Kettu account. If it is a computer, it stays paired on your own network."
             },
-            text = {
-                Text(
-                    text = if (KettuStrings.isChinese()) {
-                        "该设备将退出你的 Kettu 账号，不再通过中继连接；若它是电脑，局域网内配对连接不受影响。"
-                    } else {
-                        "This device will be signed out of your Kettu account. If it is a computer, it stays paired on your own network."
-                    },
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val id = target.id
-                        confirmKickClient = null
-                        signingOutClientId = id
-                        scope.launch {
-                            runCatching {
-                                app.account.signOutClient(id)
-                            }.onSuccess {
-                                clients = clients?.filterNot { it.id == id }
-                                app.account.check()
-                                app.showToast(
-                                    if (KettuStrings.isChinese()) "已下线 ${target.name}" else "Signed out ${target.name}",
-                                )
-                            }.onFailure { err ->
-                                actionError = err.message ?: KettuStrings.t("Couldn't sign out the device")
-                            }
-                            signingOutClientId = null
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Sign out"), color = colors.dangerStrong)
+            confirmLabel = KettuStrings.t("Sign out"),
+            confirmDestructive = true,
+            onConfirm = {
+                val id = target.id
+                confirmKickClient = null
+                signingOutClientId = id
+                scope.launch {
+                    runCatching {
+                        app.account.signOutClient(id)
+                    }.onSuccess {
+                        clients = clients?.filterNot { it.id == id }
+                        app.account.check()
+                        app.showToast(
+                            if (KettuStrings.isChinese()) "已下线 ${target.name}" else "Signed out ${target.name}",
+                        )
+                    }.onFailure { err ->
+                        actionError = err.message ?: KettuStrings.t("Couldn't sign out the device")
+                    }
+                    signingOutClientId = null
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmKickClient = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmKickClient = null },
         )
     }
 
     // 切换账号确认
     if (confirmSwitchAccount) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmSwitchAccount = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = if (KettuStrings.isChinese()) "切换 Kettu 账号？" else "Switch Kettu account?",
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = if (KettuStrings.isChinese()) "切换 Kettu 账号？" else "Switch Kettu account?",
+            message = if (KettuStrings.isChinese()) {
+                "将先退出当前账号并打开浏览器登录其他账号。原账号下的电脑会在本地暂时收起，切回该账号时自动恢复。"
+            } else {
+                "You will sign out of the current account and open kettu.sh to sign in to another account."
             },
-            text = {
-                Text(
-                    text = if (KettuStrings.isChinese()) {
-                        "将先退出当前账号并打开浏览器登录其他账号。原账号下的电脑会在本地暂时收起，切回该账号时自动恢复。"
-                    } else {
-                        "You will sign out of the current account and open kettu.sh to sign in to another account."
-                    },
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmSwitchAccount = false
-                        scope.launch {
-                            app.account.signOut()
-                            val res = app.signInWithBrowser(activity)
-                            val failed = (res as? AccountStatus.SignedOut)?.failure
-                            if (failed != null) actionError = failed.localizedNotice()
-                        }
-                    },
-                ) {
-                    Text(if (KettuStrings.isChinese()) "继续切换" else "Continue", color = colors.control)
+            confirmLabel = if (KettuStrings.isChinese()) "继续切换" else "Continue",
+            onConfirm = {
+                confirmSwitchAccount = false
+                scope.launch {
+                    app.account.signOut()
+                    val res = app.signInWithBrowser(activity)
+                    val failed = (res as? AccountStatus.SignedOut)?.failure
+                    if (failed != null) actionError = failed.localizedNotice()
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmSwitchAccount = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmSwitchAccount = false },
         )
     }
 
@@ -2684,16 +2666,14 @@ private fun AccountSettingsSubScreen(
     }
 
     actionError?.let { msg ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { actionError = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Couldn't sign out the device"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(msg, style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { actionError = null }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
+            title = KettuStrings.t("Couldn't sign out the device"),
+            message = msg,
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { actionError = null },
+            dismissLabel = null,
+            onDismissAction = null,
         )
     }
 
@@ -2794,38 +2774,19 @@ private fun SignOutConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = Palette.colors
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
-            Text(
-                text = KettuStrings.t("Sign out of Kettu?"),
-                style = KettuType.navTitle,
-                color = colors.ink,
-            )
+        title = KettuStrings.t("Sign out of Kettu?"),
+        message = if (KettuStrings.isChinese()) {
+            "通过中继连接的电脑仍会留在这台设备上，重新登录后会自动恢复连接。"
+        } else {
+            "Hosts reached through the relay stay on this device and connect again once you sign in."
         },
-        text = {
-            Text(
-                text = if (KettuStrings.isChinese()) {
-                    "通过中继连接的电脑仍会留在这台设备上，重新登录后会自动恢复连接。"
-                } else {
-                    "Hosts reached through the relay stay on this device and connect again once you sign in."
-                },
-                style = KettuType.body,
-                color = colors.ink2,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(KettuStrings.t("Sign out"), color = colors.dangerStrong)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
+        confirmLabel = KettuStrings.t("Sign out"),
+        confirmDestructive = true,
+        onConfirm = onConfirm,
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
     )
 }
 
@@ -4457,6 +4418,105 @@ private fun AppearanceSettingsSubScreen(
                         Text(
                             text = "${(previewStep.scale * 100).roundToInt()}%",
                             style = KettuType.mono.copy(fontSize = 12.5.sp).tabular,
+                            color = colors.ink3,
+                        )
+                    }
+                }
+            }
+
+            // 2.25 Display scale (DPI) slider for the COUI branch (commits on release so the track stays steady)
+            item(key = "app_display_scale") {
+                val systemDpi = LocalConfiguration.current.densityDpi
+                val committedStep = ui.displayScaleStep ?: DisplayScaleStep.Default
+                var pendingIndex by remember(committedStep) { mutableStateOf(committedStep.index) }
+                val previewScaleStep = DisplayScaleStep.fromIndex(pendingIndex) ?: DisplayScaleStep.Default
+                val effectiveDpi = (systemDpi * previewScaleStep.scale).roundToInt()
+
+                SettingsGroupSection(
+                    header = if (KettuStrings.isChinese()) "显示缩放 (DPI)" else "Display scale (DPI)",
+                    headerTrailing = {
+                        if (ui.displayScaleStep == null && pendingIndex == DisplayScaleStep.Default.index) {
+                            Text(
+                                text = if (KettuStrings.isChinese()) "跟随系统" else "Follows system",
+                                style = KettuType.facts,
+                                color = colors.ink3,
+                            )
+                        } else {
+                            Text(
+                                text = if (KettuStrings.isChinese()) "恢复系统默认" else "Reset default",
+                                style = KettuType.buttonSmall.copy(fontSize = 13.sp),
+                                color = colors.control,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        pendingIndex = DisplayScaleStep.Default.index
+                                        app.setDisplayScaleStep(null)
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                    },
+                    footer = if (KettuStrings.isChinese()) {
+                        "仅当前 COUI 分支提供：松手后立即按所选比例缩放应用内 DPI，不影响系统及其他应用。"
+                    } else {
+                        "COUI branch only: scales in-app DPI when you release the slider without affecting the system."
+                    },
+                    contentPadding = PaddingValues(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "80%",
+                            style = KettuType.mono.copy(fontSize = 11.5.sp).tabular,
+                            color = colors.ink3,
+                        )
+                        KettuStepSlider(
+                            value = pendingIndex,
+                            steps = DisplayScaleStep.entries.size,
+                            onValueChange = { idx -> pendingIndex = idx },
+                            onValueChangeFinished = {
+                                val next = DisplayScaleStep.fromIndex(pendingIndex)
+                                app.setDisplayScaleStep(next)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "125%",
+                            style = KettuType.mono.copy(fontSize = 11.5.sp).tabular,
+                            color = colors.ink3,
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (previewScaleStep == DisplayScaleStep.Default) {
+                                if (KettuStrings.isChinese()) "系统默认" else "System default"
+                            } else {
+                                previewScaleStep.percentLabel
+                            },
+                            style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
+                            color = colors.ink,
+                        )
+                        Text(
+                            text = if (KettuStrings.isChinese()) {
+                                "等效 $effectiveDpi dpi（系统 $systemDpi dpi）"
+                            } else {
+                                "$effectiveDpi dpi (system $systemDpi dpi)"
+                            },
+                            style = KettuType.mono.copy(fontSize = 12.sp).tabular,
                             color = colors.ink3,
                         )
                     }

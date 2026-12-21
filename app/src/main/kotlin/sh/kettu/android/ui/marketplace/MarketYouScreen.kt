@@ -125,34 +125,27 @@ fun MarketYouScreen(
     val needsItems = remember(published) { buildYouNeedsItems(published) }
     val listings = published?.mine?.listings.orEmpty()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = "",
-            onBack = onBack,
-            showDivider = false,
-            trailing = if (handle != null) {
-                {
-                    MarketIconButton(
-                        icon = KettuIcon.Share,
-                        onClick = {
-                            clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@$handle"))
-                            app.showToast(KettuStrings.t("Link copied"))
-                        },
-                    )
-                }
-            } else {
-                null
-            },
-        )
-
+    MarketBlurredPage(
+        title = "",
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = if (handle != null) {
+            {
+                MarketIconButton(
+                    icon = KettuIcon.Share,
+                    onClick = {
+                        clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@$handle"))
+                        app.showToast(KettuStrings.t("Link copied"))
+                    },
+                )
+            }
+        } else {
+            null
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -914,30 +907,23 @@ fun MarketPublisherScreen(
         if (selectedKind == DiscoverKindFilter.All) entries else entries.filter { it.filterKind == selectedKind }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = "",
-            onBack = onBack,
-            showDivider = false,
-            trailing = {
-                MarketIconButton(
-                    icon = KettuIcon.Share,
-                    onClick = {
-                        clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@$handle"))
-                        app.showToast(KettuStrings.t("Link copied"))
-                    },
-                )
-            },
-        )
-
+    MarketBlurredPage(
+        title = "",
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            MarketIconButton(
+                icon = KettuIcon.Share,
+                onClick = {
+                    clipboard.setText(AnnotatedString("https://marketplace.kettu.sh/@$handle"))
+                    app.showToast(KettuStrings.t("Link copied"))
+                },
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {

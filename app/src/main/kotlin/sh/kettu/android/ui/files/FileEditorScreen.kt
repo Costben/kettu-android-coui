@@ -29,8 +29,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,8 +67,9 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuChipTab
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.KettuCouiActionDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.topSafeInsetPadding
@@ -777,94 +780,71 @@ fun FileEditorScreen(
 
     // Unsaved changes discard alert
     if (showDiscardConfirm) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showDiscardConfirm = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Discard unsaved changes?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("Your edits to %@ haven’t been saved yet.", FilePath.name(filePath)),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
+            title = KettuStrings.t("Discard unsaved changes?"),
+            message = KettuStrings.tf("Your edits to %@ haven’t been saved yet.", FilePath.name(filePath)),
+            confirmLabel = KettuStrings.t("Discard"),
+            confirmDestructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                keyboard?.hide()
+                onDismiss()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardConfirm = false
-                        keyboard?.hide()
-                        onDismiss()
-                    },
-                ) {
-                    Text(KettuStrings.t("Discard"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardConfirm = false }) {
-                    Text(KettuStrings.t("Keep editing"), color = colors.control)
-                }
-            },
+            dismissLabel = KettuStrings.t("Keep editing"),
+            onDismissAction = { showDiscardConfirm = false },
         )
     }
 
     // Save conflict resolution alert (`files.write` returned `conflict`)
     if (showConflictDialog) {
-        AlertDialog(
+        KettuCouiActionDialog(
             onDismissRequest = { showConflictDialog = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("The file changed on the computer"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.t("Someone or an agent edited this file since you opened it. Reload to see their changes, or keep yours and overwrite."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(
+            title = KettuStrings.t("The file changed on the computer"),
+            message = KettuStrings.t("Someone or an agent edited this file since you opened it. Reload to see their changes, or keep yours and overwrite."),
+            actions = listOf(
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Reload"),
                         onClick = {
                             showConflictDialog = false
                             reloadFromHost()
                         },
-                    ) {
-                        Text(KettuStrings.t("Reload"), color = colors.control)
-                    }
-                    TextButton(
+                        style = CouiButtonStyle.Primary,
+                        colors = CouiDialogDefaults.primaryActionColors(colors.control),
+                    ),
+                ),
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Keep mine"),
                         onClick = {
                             showConflictDialog = false
                             performSave(forceOverwrite = true)
                         },
-                    ) {
-                        Text(KettuStrings.t("Keep mine"), color = colors.dangerStrong)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConflictDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+                        style = CouiButtonStyle.Primary,
+                        colors = CouiDialogDefaults.primaryActionColors(colors.dangerStrong),
+                    ),
+                ),
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Cancel"),
+                        onClick = { showConflictDialog = false },
+                        style = CouiButtonStyle.Secondary,
+                    ),
+                ),
+            ),
         )
     }
 
     if (saveError != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { saveError = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Couldn't save the file"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(saveError.orEmpty(), style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { saveError = null }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
+            title = KettuStrings.t("Couldn't save the file"),
+            message = saveError.orEmpty(),
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { saveError = null },
+            dismissLabel = null,
+            onDismissAction = null,
         )
     }
 }

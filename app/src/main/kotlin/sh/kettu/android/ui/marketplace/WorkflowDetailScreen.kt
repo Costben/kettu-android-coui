@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +65,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -154,17 +153,12 @@ fun WorkflowDetailScreen(
     val canRefresh = entry?.origin is WorkflowOrigin.GitHub
     val canDelete = entry != null && entry.source != WorkflowSource.OFFICIAL && entry.plugin.isNullOrBlank()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = entry?.name ?: workflowId,
-            subtitle = hostUi.name,
-            onBack = onBack,
-            trailing = {
+    MarketBlurredPage(
+        title = entry?.name ?: workflowId,
+        subtitle = hostUi.name,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
                 if (entry != null) {
                     val moreAnchor = rememberCouiMenuAnchor()
                     Box {
@@ -247,13 +241,12 @@ fun WorkflowDetailScreen(
                         )
                     }
                 }
-            },
-        )
-
-        Box(modifier = Modifier.weight(1f)) {
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 92.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!error.isNullOrBlank()) {
@@ -837,28 +830,24 @@ fun WorkflowDetailScreen(
     }
 
     if (confirmRemove && entry != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmRemove = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Remove %@?", entry.name), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(KettuStrings.t("This workflow will be deleted from this computer."), style = KettuType.facts, color = colors.ink2) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        scope.launch {
-                            runCatching {
-                                host.client.removeWorkflow(workflowId)
-                                host.marketplaceState.markInstalledDirty()
-                                app.showToast(KettuStrings.t("Workflow removed"))
-                                onBack()
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                ) { Text(KettuStrings.t("Remove"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.tf("Remove %@?", entry.name),
+            message = KettuStrings.t("This workflow will be deleted from this computer."),
+            confirmLabel = KettuStrings.t("Remove"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmRemove = false },
+            onConfirm = {
+                confirmRemove = false
+                scope.launch {
+                    runCatching {
+                        host.client.removeWorkflow(workflowId)
+                        host.marketplaceState.markInstalledDirty()
+                        app.showToast(KettuStrings.t("Workflow removed"))
+                        onBack()
+                    }.onFailure { error = it.message }
+                }
             },
         )
     }

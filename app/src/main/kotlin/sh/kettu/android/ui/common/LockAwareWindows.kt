@@ -22,11 +22,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,8 +73,15 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogMaterial
+import com.itos.coui.dialog.CouiDialogPlacement
+import com.itos.coui.dialog.Dialog as CouiDialog
+import com.itos.coui.dialog.InputDialog as CouiInputDialog
+import com.itos.coui.dialog.LoadingDialog as CouiLoadingDialog
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiMaterialBlendMode
@@ -77,6 +89,7 @@ import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.menu.CouiMenuDefaults
 import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.sheet.BottomSheet as CouiBottomSheet
+import com.itos.coui.sheet.CouiSheetButton
 import com.itos.coui.sheet.CouiSheetDefaults
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import kotlinx.coroutines.delay
@@ -169,6 +182,9 @@ fun ModalBottomSheet(
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
     dismissible: Boolean = true,
     sheetHeight: Dp? = null,
+    leadingButton: CouiSheetButton? = null,
+    titleContent: (@Composable () -> Unit)? = null,
+    trailingButton: CouiSheetButton? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppLocked.current) {
@@ -180,12 +196,13 @@ fun ModalBottomSheet(
     val windowBackdrop = LocalKettuWindowBackdrop.current
     val useMaterial = Build.VERSION.SDK_INT >= 33 && windowBackdrop != null
     val sheetColors = remember(dark, containerColor, contentColor, scrimColor, useMaterial) {
+        val base = CouiSheetDefaults.colors(dark)
         val effectiveSurface = if (useMaterial && containerColor.alpha > 0.96f) {
             containerColor.copy(alpha = if (dark) 0.80f else 0.88f)
         } else {
             containerColor
         }
-        CouiSheetDefaults.colors(dark).copy(
+        base.copy(
             surface = effectiveSurface,
             title = contentColor,
             message = contentColor.copy(alpha = 0.72f),
@@ -193,7 +210,7 @@ fun ModalBottomSheet(
         )
     }
     val sheetMaterial = remember(dark, useMaterial) {
-        if (useMaterial) kettuOverlayMaterial(dark) else null
+        if (useMaterial) CouiSheetDefaults.material(dark) else null
     }
     val allowBackDismiss = dismissible && properties.shouldDismissOnBackPress
     val isWideTabletSheet = sheetMaxWidth != Dp.Unspecified && sheetMaxWidth > CouiSheetDefaults.maxWidth
@@ -343,6 +360,9 @@ fun ModalBottomSheet(
         nestedScrollEnabled = true,
         fullPageOverscroll = false,
         scrollableContent = false,
+        leadingButton = leadingButton,
+        titleContent = titleContent,
+        trailingButton = trailingButton,
     ) {
         BackHandler(enabled = !allowBackDismiss) {
             // Swallow back press while the sheet is marked non-dismissible.
@@ -357,27 +377,259 @@ fun ModalBottomSheet(
     }
 }
 
+private const val COUI_DIALOG_ENTER_DURATION_MS = 250
+private val CouiDialogEnterEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
+
 /**
- * Kettu-styled alert dialog using COUI-Kit's [CouiDialogDefaults] geometry, typography spacing,
- * hairline contour border, hardware window blur on API 31+, and ColorOS 17 center enter curve,
- * closed while Kettu is locked. (`CouiDialogWindow` is `internal` and public `coui.dialog.Dialog`
- * requires non-empty `CouiDialogAction` rows rather than arbitrary composable button slots.)
+ * Native COUI-Kit bottom-anchored action dialog backed directly by [com.itos.coui.dialog.Dialog].
+ *
+ * Keeps the underlying page sharp (no full-screen `FLAG_BLUR_BEHIND`), applies COUI-Kit's native
+ * frosted card material on API 33+ when a window backdrop is available, and uses
+ * [CouiDialogPlacement.Bottom] by default.
  */
 @Composable
-fun AlertDialog(
+fun KettuCouiDialog(
     onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
-    dismissButton: @Composable (() -> Unit)? = null,
-    icon: @Composable (() -> Unit)? = null,
-    title: @Composable (() -> Unit)? = null,
-    text: @Composable (() -> Unit)? = null,
-    shape: Shape = DialogCardShape,
-    containerColor: Color = Palette.colors.card,
-    iconContentColor: Color = Palette.colors.ink2,
-    titleContentColor: Color = Palette.colors.ink,
-    textContentColor: Color = Palette.colors.ink2,
-    tonalElevation: Dp = 0.dp,
+    title: String? = null,
+    message: String? = null,
+    confirmEnabled: Boolean = true,
+    confirmDestructive: Boolean = false,
+    dismissLabel: String? = KettuStrings.t("Cancel"),
+    onDismissAction: (() -> Unit)? = onDismissRequest,
+    neutralLabel: String? = null,
+    onNeutralAction: (() -> Unit)? = null,
+    placement: CouiDialogPlacement = CouiDialogPlacement.Bottom,
+    properties: DialogProperties = DialogProperties(),
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    if (LocalAppLocked.current) {
+        DismissWhenLocked(onDismissRequest)
+        return
+    }
+    val colors = Palette.colors
+    val dark = colors.isDark
+    val windowBackdrop = LocalKettuWindowBackdrop.current
+    val useMaterial = Build.VERSION.SDK_INT >= 33 && windowBackdrop != null
+    val dialogColors = remember(dark, colors.scrim) {
+        CouiDialogDefaults.colors(dark).copy(
+            dimAmount = colors.scrim.alpha.coerceIn(0f, 1f),
+        )
+    }
+    val dialogMaterial = remember(dark, useMaterial) {
+        if (useMaterial) CouiDialogDefaults.material(dark) else null
+    }
+    val confirmColors = if (confirmDestructive) {
+        CouiDialogDefaults.primaryActionColors(colors.dangerStrong)
+    } else {
+        CouiDialogDefaults.primaryActionColors(colors.control)
+    }
+    val confirmAction = CouiDialogAction(
+        text = confirmLabel,
+        onClick = onConfirm,
+        enabled = confirmEnabled,
+        style = CouiButtonStyle.Primary,
+        colors = confirmColors,
+    )
+    val dismissAction = if (dismissLabel != null && onDismissAction != null) {
+        CouiDialogAction(
+            text = dismissLabel,
+            onClick = onDismissAction,
+            style = CouiButtonStyle.Secondary,
+        )
+    } else {
+        null
+    }
+    val neutralAction = if (neutralLabel != null && onNeutralAction != null) {
+        CouiDialogAction(
+            text = neutralLabel,
+            onClick = onNeutralAction,
+            style = CouiButtonStyle.Transparent,
+        )
+    } else {
+        null
+    }
+
+    CouiDialog(
+        modifier = modifier,
+        onDismissRequest = onDismissRequest,
+        confirmAction = confirmAction,
+        dark = dark,
+        title = title,
+        message = message,
+        dismissAction = dismissAction,
+        neutralAction = neutralAction,
+        placement = placement,
+        colors = dialogColors,
+        material = dialogMaterial,
+        backdrop = if (useMaterial) windowBackdrop else null,
+        properties = properties,
+        themeTint = Color.Unspecified,
+        content = {
+            if (content != null) {
+                CompositionLocalProvider(
+                    LocalContentColor provides colors.ink2,
+                    LocalInsideCouiTopAppBarSurface provides false,
+                    LocalCouiContentBackdrop provides null,
+                ) {
+                    ProvideTextStyle(
+                        KettuType.body.copy(
+                            fontSize = 14.5.sp,
+                            lineHeight = 21.sp,
+                            color = colors.ink2,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    top = if (title == null && message == null) CouiDialogDefaults.titleTop else 0.dp,
+                                ),
+                            content = content,
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Native COUI-Kit bottom-anchored dialog supporting arbitrary multi-row [CouiDialogAction] buttons
+ * backed directly by [com.itos.coui.dialog.Dialog].
+ */
+@Composable
+fun KettuCouiActionDialog(
+    onDismissRequest: () -> Unit,
+    actions: List<List<CouiDialogAction>>,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    message: String? = null,
+    placement: CouiDialogPlacement = CouiDialogPlacement.Bottom,
+    properties: DialogProperties = DialogProperties(),
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    if (LocalAppLocked.current) {
+        DismissWhenLocked(onDismissRequest)
+        return
+    }
+    val colors = Palette.colors
+    val dark = colors.isDark
+    val windowBackdrop = LocalKettuWindowBackdrop.current
+    val useMaterial = Build.VERSION.SDK_INT >= 33 && windowBackdrop != null
+    val dialogColors = remember(dark, colors.scrim) {
+        CouiDialogDefaults.colors(dark).copy(
+            dimAmount = colors.scrim.alpha.coerceIn(0f, 1f),
+        )
+    }
+    val dialogMaterial = remember(dark, useMaterial) {
+        if (useMaterial) CouiDialogDefaults.material(dark) else null
+    }
+
+    CouiDialog(
+        modifier = modifier,
+        onDismissRequest = onDismissRequest,
+        actionRows = actions,
+        dark = dark,
+        title = title,
+        message = message,
+        placement = placement,
+        colors = dialogColors,
+        material = dialogMaterial,
+        backdrop = if (useMaterial) windowBackdrop else null,
+        properties = properties,
+        themeTint = Color.Unspecified,
+        content = {
+            if (content != null) {
+                CompositionLocalProvider(
+                    LocalContentColor provides colors.ink2,
+                    LocalInsideCouiTopAppBarSurface provides false,
+                    LocalCouiContentBackdrop provides null,
+                ) {
+                    ProvideTextStyle(
+                        KettuType.body.copy(
+                            fontSize = 14.5.sp,
+                            lineHeight = 21.sp,
+                            color = colors.ink2,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    top = if (title == null && message == null) CouiDialogDefaults.titleTop else 0.dp,
+                                ),
+                            content = content,
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Native COUI-Kit loading dialog backed directly by [com.itos.coui.dialog.LoadingDialog].
+ */
+@Composable
+fun KettuCouiLoadingDialog(
+    message: String,
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit = {},
+    dismissOnClickOutside: Boolean = false,
+) {
+    if (LocalAppLocked.current) {
+        DismissWhenLocked(onDismissRequest)
+        return
+    }
+    val colors = Palette.colors
+    val dark = colors.isDark
+    val windowBackdrop = LocalKettuWindowBackdrop.current
+    val useMaterial = Build.VERSION.SDK_INT >= 33 && windowBackdrop != null
+    val dialogColors = remember(dark, colors.scrim) {
+        CouiDialogDefaults.colors(dark).copy(
+            dimAmount = colors.scrim.alpha.coerceIn(0f, 1f),
+        )
+    }
+    val dialogMaterial = remember(dark, useMaterial) {
+        if (useMaterial) CouiDialogDefaults.material(dark) else null
+    }
+
+    CouiLoadingDialog(
+        modifier = modifier,
+        visible = true,
+        message = message,
+        onDismissRequest = onDismissRequest,
+        dark = dark,
+        colors = dialogColors,
+        material = dialogMaterial,
+        backdrop = if (useMaterial) windowBackdrop else null,
+        dismissOnClickOutside = dismissOnClickOutside,
+        themeTint = Color.Unspecified,
+    )
+}
+
+/**
+ * Native COUI-Kit bottom-anchored text input dialog backed directly by
+ * [com.itos.coui.dialog.InputDialog].
+ */
+@Composable
+fun KettuCouiInputDialog(
+    initialValue: String,
+    onDismissRequest: () -> Unit,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    message: String? = null,
+    placeholder: String? = null,
+    dismissLabel: String = KettuStrings.t("Cancel"),
+    allowEmpty: Boolean = true,
+    maxLength: Int? = null,
+    autoFocus: Boolean = true,
+    placement: CouiDialogPlacement = CouiDialogPlacement.Bottom,
     properties: DialogProperties = DialogProperties(),
 ) {
     if (LocalAppLocked.current) {
@@ -385,162 +637,56 @@ fun AlertDialog(
         return
     }
     val colors = Palette.colors
-    val hasIcon = icon != null
-    val enterProgress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        enterProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = COUI_DIALOG_ENTER_DURATION_MS,
-                easing = CouiDialogEnterEasing,
-            ),
+    val dark = colors.isDark
+    val windowBackdrop = LocalKettuWindowBackdrop.current
+    val useMaterial = Build.VERSION.SDK_INT >= 33 && windowBackdrop != null
+    val textState = rememberTextFieldState(initialText = initialValue)
+    val currentText = textState.text.toString()
+    val canConfirm = allowEmpty || currentText.trim().isNotEmpty()
+    val dialogColors = remember(dark, colors.scrim) {
+        CouiDialogDefaults.colors(dark).copy(
+            dimAmount = colors.scrim.alpha.coerceIn(0f, 1f),
         )
     }
-    val cardBorder = if (colors.isDark) {
-        Color.White.copy(alpha = 0.14f)
-    } else {
-        Color.Black.copy(alpha = 0.06f)
+    val dialogMaterial = remember(dark, useMaterial) {
+        if (useMaterial) CouiDialogDefaults.material(dark) else null
+    }
+    val inputTransformation = remember(maxLength) {
+        maxLength?.let { InputTransformation.maxLength(it) }
     }
 
-    androidx.compose.ui.window.Dialog(
+    CouiInputDialog(
+        modifier = modifier,
+        state = textState,
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            dismissOnBackPress = properties.dismissOnBackPress,
-            dismissOnClickOutside = properties.dismissOnClickOutside,
-            securePolicy = properties.securePolicy,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = properties.decorFitsSystemWindows,
+        confirmAction = CouiDialogAction(
+            text = confirmLabel,
+            onClick = { onConfirm(textState.text.toString()) },
+            enabled = canConfirm,
+            style = CouiButtonStyle.Primary,
+            colors = CouiDialogDefaults.primaryActionColors(colors.control),
         ),
-    ) {
-        val progress = enterProgress.value
-        val scale = 0.92f + 0.08f * progress
-        val view = LocalView.current
-        val density = LocalDensity.current
-        val blurSupported = Build.VERSION.SDK_INT >= 31
-        LaunchedEffect(view, blurSupported) {
-            if (blurSupported) {
-                val window = (view.parent as? DialogWindowProvider)?.window
-                if (window != null) {
-                    val radiusPx = with(density) { 28.dp.roundToPx() }
-                    runCatching {
-                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        window.attributes = window.attributes.apply {
-                            blurBehindRadius = radiusPx
-                        }
-                    }
-                }
-            }
-        }
-        val frostedBg = if (blurSupported && containerColor.alpha > 0.96f) {
-            containerColor.copy(alpha = if (colors.isDark) 0.82f else 0.88f)
-        } else {
-            containerColor
-        }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = CouiDialogDefaults.horizontalMargin)
-                .widthIn(max = CouiDialogDefaults.maxWidth)
-                .unclippedAlphaLayer(
-                    alpha = progress,
-                    scale = scale,
-                    outsetDp = 28.dp,
-                )
-                .kettuShadow(
-                    elevation = 20.dp,
-                    shape = shape,
-                    ambientAlphaLight = 0.08f,
-                    spotAlphaLight = 0.16f,
-                    ambientAlphaDark = 0.36f,
-                    spotAlphaDark = 0.56f,
-                )
-                .clip(shape)
-                .background(frostedBg, shape)
-                .border(0.5.dp, cardBorder, shape),
-        ) {
-            CompositionLocalProvider(
-                LocalInsideCouiTopAppBarSurface provides false,
-                LocalCouiContentBackdrop provides null,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = CouiDialogDefaults.contentPadding)
-                        .padding(
-                            top = CouiDialogDefaults.titleTop,
-                            bottom = CouiDialogDefaults.buttonBottomPadding,
-                        ),
-                    horizontalAlignment = if (hasIcon) Alignment.CenterHorizontally else Alignment.Start,
-                ) {
-                if (icon != null) {
-                    CompositionLocalProvider(LocalContentColor provides iconContentColor) {
-                        icon()
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-                if (title != null) {
-                    CompositionLocalProvider(LocalContentColor provides titleContentColor) {
-                        ProvideTextStyle(
-                            KettuType.navTitle.copy(
-                                fontSize = 18.sp,
-                                lineHeight = 24.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = titleContentColor,
-                                textAlign = if (hasIcon) TextAlign.Center else TextAlign.Start,
-                            ),
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = if (hasIcon) Alignment.Center else Alignment.CenterStart,
-                            ) {
-                                title()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(if (text != null) 10.dp else 16.dp))
-                }
-                if (text != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false),
-                    ) {
-                        CompositionLocalProvider(LocalContentColor provides textContentColor) {
-                            ProvideTextStyle(
-                                KettuType.body.copy(
-                                    fontSize = 14.5.sp,
-                                    lineHeight = 21.sp,
-                                    color = textContentColor,
-                                ),
-                            ) {
-                                text()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (dismissButton != null) {
-                        CompositionLocalProvider(LocalContentColor provides colors.ink2) {
-                            dismissButton()
-                        }
-                    }
-                    CompositionLocalProvider(LocalContentColor provides colors.control) {
-                        confirmButton()
-                    }
-                }
-            }
-        }
-    }
+        dark = dark,
+        accent = colors.control,
+        clearContentDescription = KettuStrings.t("Clear"),
+        title = title,
+        message = message,
+        placeholder = placeholder,
+        dismissAction = CouiDialogAction(
+            text = dismissLabel,
+            onClick = onDismissRequest,
+            style = CouiButtonStyle.Secondary,
+        ),
+        placement = placement,
+        colors = dialogColors,
+        material = dialogMaterial,
+        backdrop = if (useMaterial) windowBackdrop else null,
+        autoFocus = autoFocus,
+        properties = properties,
+        inputTransformation = inputTransformation,
+        themeTint = Color.Unspecified,
+    )
 }
-}
-
-private const val COUI_DIALOG_ENTER_DURATION_MS = 250
-private val CouiDialogEnterEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
 
 /** Compose's [androidx.compose.ui.window.Dialog], closed while Kettu is locked. */
 @Composable

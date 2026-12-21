@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import com.itos.coui.shape.CouiShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +75,7 @@ import sh.kettu.android.ui.common.SwipeRevealRow
 import sh.kettu.android.ui.common.SwipeRowAction
 import sh.kettu.android.ui.common.WorkflowSegmentedRing
 import sh.kettu.android.ui.common.dustAnchor
+import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.swarm.SwarmSidebarMemberRows
 import sh.kettu.android.ui.swarm.SwarmUiCoordinator
@@ -169,98 +172,139 @@ internal fun LazyListScope.homeTreeProjectItems(
             bucketKeys.size > 1 &&
             (allowOfflineDrag || (online && item.project.canMove))
 
+        val isDragging = reorderState.draggingItemKey == headerKey
+        val visibleNodes = LazyListKeyUtils.deduplicateByKey(item.visibleTreeNodes) { it.stableListKey }
+
         item(
             key = headerKey,
-            contentType = "home_tree_project_header",
+            contentType = "home_tree_project_card",
         ) {
-            HomeTreeProjectRow(
-                item = item,
-                itemKey = headerKey,
-                groupKey = bucketKey,
-                groupItemKeys = bucketKeys,
-                dragEnabled = canDragRow,
-                reorderState = reorderState,
-                onCommitReorder = { fromIdx, toIdx, initialKeys, finalKeys ->
-                    onCommitReorder(
-                        item.isPinned,
-                        fromIdx,
-                        toIdx,
-                        initialKeys.map { it.removePrefix("tree_hdr_") },
-                        finalKeys.map { it.removePrefix("tree_hdr_") },
-                    )
-                },
-                hasSessions = hasSessions,
-                expanded = isShowingChildren,
-                showHostPill = showHostPill,
-                online = online,
-                offline = offline,
-                openedSwipeKey = openedSwipeKey,
-                onOpenedSwipeKeyChange = onOpenedSwipeKeyChange,
-                onToggleExpand = { onToggleExpand(item, expanded) },
-                onOpenProject = { onOpenProject(item) },
-                onNewSession = { onNewSession(item) },
-                onMarkAllRead = { onMarkAllRead(item) },
-                onPinProjectToggle = { onPinProjectToggle(item) },
-                onChangeProjectSessionSort = { sort -> onChangeProjectSessionSort(item, sort) },
-                onEditProject = { onEditProject(item) },
-                onWorktreeSettings = { onWorktreeSettings(item) },
-                onImportSessions = { onImportSessions(item) },
-                onShowArchived = { onShowArchived(item) },
-                onOpenPanel = { kind -> onOpenPanel(item, kind) },
-                onOpenTerminal = { onOpenTerminal(item) },
-                onArchiveProject = { onArchiveProject(item) },
-                onRemoveProject = { onRemoveProject(item) },
+            val colors = Palette.colors
+            val cardShape = remember { CouiShape(16.dp, 2.2f) }
+            Column(
                 modifier = Modifier
-                    .zIndex(if (reorderState.draggingItemKey == headerKey) 10f else 0f)
-                    .then(if (isShowingChildren) Modifier else Modifier.padding(bottom = 2.dp)),
-            )
-        }
-
-        if (isShowingChildren) {
-            val visibleNodes = LazyListKeyUtils.deduplicateByKey(item.visibleTreeNodes) { it.stableListKey }
-            items(
-                items = visibleNodes,
-                key = { node -> "tree_node_${item.id}_${node.stableListKey}" },
-                contentType = { node -> if (node.isTask) "home_tree_task_row" else "home_tree_session_row" },
-            ) { node ->
-                HomeTreeSessionRow(
-                    app = app,
-                    node = node,
+                    .fillMaxWidth()
+                    .zIndex(if (isDragging) 10f else 0f)
+                    .then(if (isDragging) Modifier else Modifier.animateItem())
+                    .padding(horizontal = 14.dp, vertical = 3.dp)
+                    .then(
+                        if (isDragging) {
+                            Modifier
+                                .graphicsLayer {
+                                    translationY = reorderState.dragOffsetY
+                                    scaleX = 1.015f
+                                    scaleY = 1.015f
+                                }
+                                .kettuShadow(
+                                    elevation = 8.dp,
+                                    shape = cardShape,
+                                    ambientAlphaLight = 0.08f,
+                                    spotAlphaLight = 0.16f,
+                                    ambientAlphaDark = 0.30f,
+                                    spotAlphaDark = 0.50f,
+                                )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clip(cardShape)
+                    .background(colors.card, cardShape)
+                    .border(
+                        width = 0.5.dp,
+                        color = if (isDragging) colors.control.copy(alpha = 0.35f) else colors.lineSubtle,
+                        shape = cardShape,
+                    ),
+            ) {
+                HomeTreeProjectRow(
+                    item = item,
+                    itemKey = headerKey,
+                    groupKey = bucketKey,
+                    groupItemKeys = bucketKeys,
+                    dragEnabled = canDragRow,
+                    reorderState = reorderState,
+                    onCommitReorder = { fromIdx, toIdx, initialKeys, finalKeys ->
+                        onCommitReorder(
+                            item.isPinned,
+                            fromIdx,
+                            toIdx,
+                            initialKeys.map { it.removePrefix("tree_hdr_") },
+                            finalKeys.map { it.removePrefix("tree_hdr_") },
+                        )
+                    },
+                    hasSessions = hasSessions,
+                    expanded = isShowingChildren,
+                    showHostPill = showHostPill,
                     online = online,
                     offline = offline,
-                    nowMs = nowMs,
                     openedSwipeKey = openedSwipeKey,
                     onOpenedSwipeKeyChange = onOpenedSwipeKeyChange,
-                    onNavigate = onNavigate,
-                    onOpenSession = { sid -> onOpenSession(item, sid) },
-                    onOpenTask = { tid -> onOpenTask(item, tid) },
-                    onPinSession = { s -> onPinSession(item, s) },
-                    onMarkSessionReadToggle = { s -> onMarkSessionReadToggle(item, s) },
-                    onRenameSession = { s -> onRenameSession(item, s) },
-                    onArchiveSessionAll = { s -> onArchiveSessionAll(item, s) },
-                    onArchiveSessionOnly = { s -> onArchiveSessionOnly(item, s) },
-                    onDeleteSession = { s -> onDeleteSession(item, s) },
-                    onPinTask = { t -> onPinTask(item, t) },
-                    onArchiveTask = { t -> onArchiveTask(item, t) },
-                    onDeleteTask = { t -> onDeleteTask(item, t) },
-                    modifier = Modifier.animateItem(),
-                )
-            }
-
-            item(
-                key = "tree_ftr_${item.id}",
-                contentType = "home_tree_project_footer",
-            ) {
-                HomeTreeProjectFooterRow(
-                    totalCount = orderedNodes.size,
-                    canNewSession = online && item.project?.missing != true,
-                    offline = offline,
-                    onNewSession = { onNewSession(item) },
+                    onToggleExpand = { onToggleExpand(item, expanded) },
                     onOpenProject = { onOpenProject(item) },
-                    modifier = Modifier
-                        .animateItem()
-                        .padding(bottom = 2.dp),
+                    onNewSession = { onNewSession(item) },
+                    onMarkAllRead = { onMarkAllRead(item) },
+                    onPinProjectToggle = { onPinProjectToggle(item) },
+                    onChangeProjectSessionSort = { sort -> onChangeProjectSessionSort(item, sort) },
+                    onEditProject = { onEditProject(item) },
+                    onWorktreeSettings = { onWorktreeSettings(item) },
+                    onImportSessions = { onImportSessions(item) },
+                    onShowArchived = { onShowArchived(item) },
+                    onOpenPanel = { kind -> onOpenPanel(item, kind) },
+                    onOpenTerminal = { onOpenTerminal(item) },
+                    onArchiveProject = { onArchiveProject(item) },
+                    onRemoveProject = { onRemoveProject(item) },
                 )
+
+                AnimatedVisibility(
+                    visible = isShowingChildren,
+                    enter = expandVertically(animationSpec = tween(durationMillis = 200)) +
+                        fadeIn(animationSpec = tween(durationMillis = 150)),
+                    exit = shrinkVertically(animationSpec = tween(durationMillis = 180)) +
+                        fadeOut(animationSpec = tween(durationMillis = 120)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 44.dp, end = 14.dp)
+                                .height(0.5.dp)
+                                .background(colors.lineSubtle),
+                        )
+
+                        visibleNodes.forEach { node ->
+                            key("tree_node_${item.id}_${node.stableListKey}") {
+                                HomeTreeSessionRow(
+                                    app = app,
+                                    node = node,
+                                    online = online,
+                                    offline = offline,
+                                    nowMs = nowMs,
+                                    openedSwipeKey = openedSwipeKey,
+                                    onOpenedSwipeKeyChange = onOpenedSwipeKeyChange,
+                                    onNavigate = onNavigate,
+                                    onOpenSession = { sid -> onOpenSession(item, sid) },
+                                    onOpenTask = { tid -> onOpenTask(item, tid) },
+                                    onPinSession = { s -> onPinSession(item, s) },
+                                    onMarkSessionReadToggle = { s -> onMarkSessionReadToggle(item, s) },
+                                    onRenameSession = { s -> onRenameSession(item, s) },
+                                    onArchiveSessionAll = { s -> onArchiveSessionAll(item, s) },
+                                    onArchiveSessionOnly = { s -> onArchiveSessionOnly(item, s) },
+                                    onDeleteSession = { s -> onDeleteSession(item, s) },
+                                    onPinTask = { t -> onPinTask(item, t) },
+                                    onArchiveTask = { t -> onArchiveTask(item, t) },
+                                    onDeleteTask = { t -> onDeleteTask(item, t) },
+                                )
+                            }
+                        }
+
+                        HomeTreeProjectFooterRow(
+                            totalCount = orderedNodes.size,
+                            canNewSession = online && item.project?.missing != true,
+                            offline = offline,
+                            onNewSession = { onNewSession(item) },
+                            onOpenProject = { onOpenProject(item) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -344,8 +388,8 @@ internal fun HomeTreeProjectRow(
         openedKey = openedSwipeKey,
         onOpenedKeyChange = onOpenedSwipeKeyChange,
         trailingActions = trailingSwipe,
-        contentBackground = colors.app,
-        idleBackground = colors.app,
+        contentBackground = colors.card,
+        idleBackground = colors.card,
         modifier = modifier,
     ) { isRevealed, close ->
         Box(
@@ -373,6 +417,7 @@ internal fun HomeTreeProjectRow(
                         contextMenuOpen = true
                     },
                     onCommit = onCommitReorder,
+                    applyVisualLift = false,
                     onAccessibilityStep = { delta ->
                         val cur = groupItemKeys.indexOf(itemKey)
                         val target = cur + delta
@@ -388,9 +433,9 @@ internal fun HomeTreeProjectRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 46.dp)
                     .alpha(if (offline) 0.5f else 1f)
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 14.dp)
                     .semantics(mergeDescendants = true) {
                         if (foldStateDesc != null) {
                             stateDescription = foldStateDesc
@@ -753,9 +798,9 @@ internal fun HomeTreeSessionRow(
         onOpenedKeyChange = onOpenedSwipeKeyChange,
         leadingActions = leadingActions,
         trailingActions = trailingActions,
-        contentBackground = colors.app,
-        idleBackground = colors.app,
-        modifier = Modifier.dustAnchor(key = dustKey, part = DustPart.Primary, background = colors.app),
+        contentBackground = colors.card,
+        idleBackground = colors.card,
+        modifier = Modifier.dustAnchor(key = dustKey, part = DustPart.Primary, background = colors.card),
     ) { isRevealed, close ->
         Box(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -780,7 +825,7 @@ internal fun HomeTreeSessionRow(
                         },
                     )
                     .alpha(if (offline) 0.5f else 1f)
-                    .padding(start = 50.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = 44.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -922,7 +967,7 @@ internal fun HomeTreeSessionRow(
     if (swarmMembers.isNotEmpty() && session != null) {
         SwarmSidebarMemberRows(
             members = swarmMembers,
-            indentStart = 66.dp,
+            indentStart = 60.dp,
             onSelectMember = { member ->
                 val targetSid = member.sessionId
                 if (targetSid != null) {
@@ -1082,7 +1127,7 @@ internal fun HomeTreeProjectFooterRow(
             .fillMaxWidth()
             .heightIn(min = 34.dp)
             .alpha(if (offline) 0.5f else 1f)
-            .padding(start = 50.dp, end = 20.dp, bottom = 2.dp),
+            .padding(start = 44.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

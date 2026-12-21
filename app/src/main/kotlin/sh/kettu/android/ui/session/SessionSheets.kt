@@ -1673,16 +1673,14 @@ private fun SheetHeaderRow(
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(colors.subtle)
-                .clickable(onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            KettuIconView(icon = KettuIcon.Close, size = 14.dp, tint = colors.ink2)
-        }
+        sh.kettu.android.ui.common.KettuTopBarIconButton(
+            icon = KettuIcon.Close,
+            contentDescription = KettuStrings.t("Close"),
+            onClick = onClose,
+            touchSize = 40.dp,
+            iconSize = 16.dp,
+            tint = colors.ink,
+        )
     }
 }
 
@@ -1692,42 +1690,11 @@ private fun OutlineFilterBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(shape)
-            .background(colors.subtle)
-            .border(0.5.dp, colors.line, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-        Box(modifier = Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(placeholder, style = KettuType.facts.copy(fontSize = 14.5.sp), color = colors.faint)
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = KettuType.facts.copy(fontSize = 14.5.sp, color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) {
-            KettuIconView(
-                icon = KettuIcon.XCircle,
-                size = 15.dp,
-                tint = colors.faint,
-                modifier = Modifier.clickable { onQueryChange("") },
-            )
-        }
-    }
+    sh.kettu.android.ui.common.KettuSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = placeholder,
+    )
 }
 
 @Composable

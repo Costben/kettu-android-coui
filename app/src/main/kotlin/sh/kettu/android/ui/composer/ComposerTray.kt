@@ -52,7 +52,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -130,7 +129,10 @@ import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
-import sh.kettu.android.ui.common.AlertDialog
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
+import sh.kettu.android.ui.common.KettuCouiActionDialog
 import sh.kettu.android.ui.common.ContextPie
 import sh.kettu.android.ui.common.DashedFolderMark
 import sh.kettu.android.ui.common.KettuCouiMenuItem
@@ -1480,7 +1482,6 @@ fun ComposerTray(
                         pendingModeName = modeOption.pendingValueName,
                         open = showModePicker,
                         enabled = !isArchived,
-                        showShortLabel = true,
                         onClick = {
                             haptics.contextClick()
                             showModePicker = true
@@ -2852,7 +2853,7 @@ internal fun ComposerModeIconButton(
     ) {
         val iconBg = when {
             isPressed || open -> colors.hover
-            pending != null && dangerous -> colors.dangerTint
+            dangerous -> colors.dangerTint
             pending != null -> colors.hover
             else -> Color.Transparent
         }
@@ -4558,49 +4559,49 @@ private fun PastedBlockPreviewDialog(
 ) {
     val colors = Palette.colors
     val clipboard = LocalClipboardManager.current
-    AlertDialog(
+    KettuCouiActionDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
+        title = KettuStrings.tf("Pasted text (%lld chars)", block.text.length),
+        actions = listOf(
+            listOf(
+                CouiDialogAction(
+                    text = KettuStrings.t("Copy"),
+                    onClick = { clipboard.setText(AnnotatedString(block.text)) },
+                    style = CouiButtonStyle.Secondary,
+                ),
+                CouiDialogAction(
+                    text = KettuStrings.t("Done"),
+                    onClick = onDismiss,
+                    style = CouiButtonStyle.Primary,
+                    colors = CouiDialogDefaults.primaryActionColors(colors.control),
+                ),
+            ),
+            listOf(
+                CouiDialogAction(
+                    text = KettuStrings.t("Remove"),
+                    onClick = onRemove,
+                    style = CouiButtonStyle.Primary,
+                    colors = CouiDialogDefaults.primaryActionColors(colors.dangerStrong),
+                ),
+            ),
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 320.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.codeBlock)
+                .verticalScroll(rememberScrollState())
+                .padding(10.dp),
+        ) {
             Text(
-                text = KettuStrings.tf("Pasted text (%lld chars)", block.text.length),
-                style = KettuType.navTitle,
-                color = colors.ink,
+                text = block.text.take(4000) + if (block.text.length > 4000) "\n…" else "",
+                style = KettuType.code,
+                color = colors.threadInk,
             )
-        },
-        text = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 320.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.codeBlock)
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
-            ) {
-                Text(
-                    text = block.text.take(4000) + if (block.text.length > 4000) "\n…" else "",
-                    style = KettuType.code,
-                    color = colors.threadInk,
-                )
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(block.text)) }) {
-                    Text(KettuStrings.t("Copy"), color = colors.control)
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(KettuStrings.t("Done"), color = colors.ink)
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onRemove) {
-                Text(KettuStrings.t("Remove"), color = colors.dangerStrong)
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

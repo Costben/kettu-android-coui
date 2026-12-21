@@ -156,19 +156,15 @@ fun BotChannelsSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.line, CircleShape)
-                        .clickable(enabled = isOnline) {
-                            scope.launch { host.refreshBotChannels() }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Refresh, size = 15.dp, tint = colors.ink)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    enabled = isOnline,
+                    onClick = { scope.launch { host.refreshBotChannels() } },
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
             }
 
             if (channels.isEmpty()) {

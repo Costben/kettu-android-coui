@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +47,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
@@ -615,47 +614,42 @@ internal fun MarketDetailSheet(
     }
 
     if (showReportDialog && target is MarketDetailTarget.Community) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showReportDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Report listing: %@", target.item.name), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = KettuStrings.t("Describe the security, policy, or misleading behavior issue so Kettu admins can review it."),
-                        style = KettuType.facts,
-                        color = colors.ink2,
-                    )
-                    MarketTextField(
-                        value = reportText,
-                        onValueChange = { reportText = it },
-                        placeholder = KettuStrings.t("Reason for report…"),
-                        singleLine = false,
-                        minLines = 3,
-                    )
+            title = KettuStrings.tf("Report listing: %@", target.item.name),
+            confirmLabel = KettuStrings.t("Submit abuse report"),
+            confirmEnabled = !reporting && reportText.trim().length >= 4,
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showReportDialog = false },
+            onConfirm = {
+                reporting = true
+                scope.launch {
+                    runCatching {
+                        host.client.reportCommunity(target.item.id, reportText.trim())
+                        app.showToast(KettuStrings.t("Report sent"))
+                        reportText = ""
+                        showReportDialog = false
+                    }.onFailure { error = it.message ?: KettuStrings.t("Could not submit report") }
+                    reporting = false
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = !reporting && reportText.trim().length >= 4,
-                    onClick = {
-                        reporting = true
-                        scope.launch {
-                            runCatching {
-                                host.client.reportCommunity(target.item.id, reportText.trim())
-                                app.showToast(KettuStrings.t("Report sent"))
-                                reportText = ""
-                                showReportDialog = false
-                            }.onFailure { error = it.message ?: KettuStrings.t("Could not submit report") }
-                            reporting = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Submit abuse report"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReportDialog = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-            },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = KettuStrings.t("Describe the security, policy, or misleading behavior issue so Kettu admins can review it."),
+                    style = KettuType.facts,
+                    color = colors.ink2,
+                )
+                MarketTextField(
+                    value = reportText,
+                    onValueChange = { reportText = it },
+                    placeholder = KettuStrings.t("Reason for report…"),
+                    singleLine = false,
+                    minLines = 3,
+                )
+            }
+        }
     }
 }
 

@@ -802,7 +802,7 @@ private fun StageTopBar(
                 .height(50.dp)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
         ) {
             if (!embeddedInSplit) {
                 KettuGlassIconButton(
@@ -862,18 +862,15 @@ private fun StepIconChip(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .alpha(if (enabled) 1f else 0.35f)
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.subtle)
-            .border(0.5.dp, colors.line, RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        KettuIconView(icon = icon, size = 14.dp, tint = colors.ink)
-    }
+    sh.kettu.android.ui.common.KettuTopBarIconButton(
+        icon = icon,
+        contentDescription = "",
+        enabled = enabled,
+        onClick = onClick,
+        touchSize = 40.dp,
+        iconSize = 16.dp,
+        tint = if (enabled) colors.ink else colors.disabled,
+    )
 }
 
 @Composable

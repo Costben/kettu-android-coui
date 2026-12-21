@@ -151,30 +151,37 @@ internal fun computePushPopVisuals(
 
 /**
  * Returns whether the 2-layer predictive-back drag stack should mount beneath the top screen.
- * Right-edge drags keep the active screen full-bleed so system edge-arrow affordances never fight
- * counter-directional card motion; releasing still runs a crisp rightward full-bleed Pop.
+ * Both left-edge and right-edge swipes reveal the previous screen with rounded display corners.
  */
 internal fun shouldShowPredictiveBackLayer(
     progress: Float,
     swipeEdge: Int,
-): Boolean = swipeEdge != BackEventCompat.EDGE_RIGHT && progress > 0.001f
+): Boolean = progress > 0.001f
 
 /**
- * Computes full-bleed horizontal predictive-back transforms while the user drags with [progress]
- * in `0f..1f`:
- * - Left-edge drags slide the full-bleed overlay smoothly rightward up to 55% of the screen width
- *   using the exact same curve as [computePushPopVisuals] for C1 handoff continuity on commit.
- * - Right-edge drags stay settled at `progress = 1f` with no shrinking card or corner clipping.
+ * Computes predictive-back transforms while the user drags with [progress] in `0f..1f`:
+ * - Left-edge drags slide the overlay smoothly rightward up to 55% of the screen width using the
+ *   exact same curve as [computePushPopVisuals] for C1 handoff continuity on commit.
+ * - Right-edge drags shrink the overlay slightly left (`1f -> 0.92f`, `-3%` X) so the preview
+ *   tracks the thumb inward without jumping or fighting the right-edge back affordance.
  */
 internal fun computePredictiveBackVisuals(
     progress: Float,
     swipeEdge: Int,
     isDark: Boolean,
 ): PhoneTransitionVisuals {
+    val p = progress.coerceIn(0f, 1f)
     if (swipeEdge == BackEventCompat.EDGE_RIGHT) {
-        return computePushPopVisuals(progress = 1f, isDark = isDark)
+        val pushProgress = 1f - (p * 0.50f)
+        val base = computePushPopVisuals(progress = pushProgress, isDark = isDark)
+        return base.copy(
+            overlayOffsetFraction = -0.05f * p,
+            overlayScale = 1f - 0.12f * p,
+            edgeShadowAlpha = (if (isDark) NAV_EDGE_SHADOW_MAX_ALPHA_DARK else NAV_EDGE_SHADOW_MAX_ALPHA_LIGHT) *
+                (p * 3f).coerceIn(0f, 1f),
+        )
     }
-    val pushProgress = 1f - (progress.coerceIn(0f, 1f) * PREDICTIVE_LEFT_MAX_SLIDE_FRACTION)
+    val pushProgress = 1f - (p * PREDICTIVE_LEFT_MAX_SLIDE_FRACTION)
     return computePushPopVisuals(progress = pushProgress, isDark = isDark)
 }
 
@@ -186,8 +193,9 @@ internal fun predictiveCommitStartProgress(
     commitProgress: Float,
     swipeEdge: Int,
 ): Float {
-    if (swipeEdge == BackEventCompat.EDGE_RIGHT) return 1f
-    return (1f - commitProgress.coerceIn(0f, 1f) * PREDICTIVE_LEFT_MAX_SLIDE_FRACTION).coerceIn(0f, 1f)
+    val p = commitProgress.coerceIn(0f, 1f)
+    if (swipeEdge == BackEventCompat.EDGE_RIGHT) return (1f - p * 0.15f).coerceIn(0f, 1f)
+    return (1f - p * PREDICTIVE_LEFT_MAX_SLIDE_FRACTION).coerceIn(0f, 1f)
 }
 
 /** 手机端 2 层导航转场方向。 */

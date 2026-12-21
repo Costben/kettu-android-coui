@@ -58,11 +58,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -183,7 +183,7 @@ import sh.kettu.android.ui.board.SubSessionsPanelScreen
 import sh.kettu.android.ui.bots.BotPanelScreen
 import sh.kettu.android.ui.changes.ChangesPanelScreen
 import sh.kettu.android.ui.common.AccountAvatar
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.ApkInstallDialogHost
 import sh.kettu.android.ui.common.AppUpdateDialogHost
 import sh.kettu.android.ui.common.KettuButton
@@ -442,8 +442,7 @@ fun KettuAppRoot(
             }
         } catch (e: CancellationException) {
             val startProgress = predictiveBackState.progressState.floatValue
-            val edge = predictiveBackState.swipeEdgeState.intValue
-            if (startProgress > 0.02f && edge != BackEventCompat.EDGE_RIGHT) {
+            if (startProgress > 0.02f) {
                 backCancelJob = backCancelScope.launch {
                     try {
                         animate(
@@ -642,31 +641,22 @@ private fun HostActionErrorDialogHost(hosts: List<HostModel>) {
     if (firstActionError != null) {
         val (errHost, slice) = firstActionError
         val (errHostName, errMessage) = slice
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { errHost.clearActionError() },
-            containerColor = colors.card,
-            title = {
+            title = errHostName,
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { errHost.clearActionError() },
+            dismissLabel = null,
+            onDismissAction = null,
+        ) {
+            SelectionContainer {
                 Text(
-                    text = errHostName,
-                    style = KettuType.navTitle,
-                    color = colors.ink,
+                    text = errMessage.orEmpty(),
+                    style = KettuType.body,
+                    color = colors.ink2,
                 )
-            },
-            text = {
-                SelectionContainer {
-                    Text(
-                        text = errMessage.orEmpty(),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { errHost.clearActionError() }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -844,6 +834,33 @@ private fun PhoneMainShell(
     }
 
     val isDark = colors.isDark
+    val density = LocalDensity.current
+    val hostView = LocalView.current
+    // Match the physical display corner radii on Android 12+ so sliding pages never show sharp 90° edges.
+    var overlayCornerRadii by remember(hostView, density) {
+        mutableStateOf(resolveDisplayCornerRadii(hostView, density))
+    }
+    DisposableEffect(hostView, density) {
+        val update = {
+            val next = resolveDisplayCornerRadii(hostView, density)
+            if (next != overlayCornerRadii) overlayCornerRadii = next
+        }
+        val listener = object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) = update()
+            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+        }
+        hostView.addOnAttachStateChangeListener(listener)
+        hostView.post(update)
+        onDispose { hostView.removeOnAttachStateChangeListener(listener) }
+    }
+    val overlaySlideCornerShape = remember(overlayCornerRadii) {
+        RoundedCornerShape(
+            topStart = overlayCornerRadii[0],
+            bottomStart = overlayCornerRadii[1],
+            topEnd = overlayCornerRadii[2],
+            bottomEnd = overlayCornerRadii[3],
+        )
+    }
     // 用普通 Box + onSizeChanged 取代全屏 BoxWithConstraints（SubcomposeLayout），
     // 容器宽度仅在 graphicsLayer 阶段读取，实现零重组测量。
     val containerWidthPxState = remember { mutableFloatStateOf(1f) }
@@ -864,26 +881,11 @@ private fun PhoneMainShell(
         }
         layers.forEach { layer ->
             val layerIsSearch = (layer.entry as? PhoneNavEntry.Route)?.route == AppRoute.Search
-            // 在滑动覆盖层左侧边缘绘制羽化投影，显式绑定独立 key 与该层专属 visualSource。
-            if (layer.role == PhoneLayerRole.Overlay && !layerIsSearch) {
-                key("edge_shadow:${layer.entry.stateKey}") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(14.dp)
-                            .graphicsLayer {
-                                val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
-                                alpha = v.edgeShadowAlpha
-                                translationX = v.overlayOffsetFraction * containerWidthPxState.floatValue - size.width
-                            }
-                            .background(PhoneTransitionEdgeShadowBrush),
-                    )
-                }
-            }
 
             key(layer.entry.stateKey) {
                 // 所有角色保持统一的 graphicsLayer + background 修饰链，避免转场起止瞬间
                 // 频繁增删 RenderNode 引发硬件图层与 Haze 背景模糊重绘闪烁。
+                // 使用图层自身的 shadowElevation + shape 裁剪渲染阴影，彻底消除直边竖线。
                 val layerModifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -893,6 +895,9 @@ private fun PhoneMainShell(
                                 scaleX = 1f
                                 scaleY = 1f
                                 alpha = 1f
+                                shadowElevation = 0f
+                                shape = RectangleShape
+                                clip = false
                             }
                             PhoneLayerRole.Underlay -> {
                                 if (overlayIsSearch) {
@@ -907,6 +912,9 @@ private fun PhoneMainShell(
                                     scaleY = 1f
                                     alpha = 1f
                                 }
+                                shadowElevation = 0f
+                                shape = RectangleShape
+                                clip = false
                             }
                             PhoneLayerRole.Overlay -> {
                                 val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
@@ -915,11 +923,23 @@ private fun PhoneMainShell(
                                     scaleX = 1f
                                     scaleY = 1f
                                     alpha = (1f - v.overlayOffsetFraction).coerceIn(0f, 1f)
+                                    shadowElevation = 0f
+                                    shape = RectangleShape
+                                    clip = false
                                 } else {
-                                    translationX = v.overlayOffsetFraction * size.width + v.overlayOffsetDp.dp.toPx()
+                                    val offsetPx = v.overlayOffsetFraction * size.width + v.overlayOffsetDp.dp.toPx()
+                                    val isInMotion = kotlin.math.abs(offsetPx) > 0.5f || v.overlayScale < 0.999f
+                                    val maxShadowAlpha = if (isDark) NAV_EDGE_SHADOW_MAX_ALPHA_DARK else NAV_EDGE_SHADOW_MAX_ALPHA_LIGHT
+                                    val shadowStrength = (v.edgeShadowAlpha / maxShadowAlpha).coerceIn(0f, 1f)
+                                    translationX = offsetPx
                                     scaleX = v.overlayScale
                                     scaleY = v.overlayScale
                                     alpha = v.overlayAlpha
+                                    shape = if (isInMotion) overlaySlideCornerShape else RectangleShape
+                                    clip = isInMotion
+                                    shadowElevation = if (isInMotion) (if (isDark) 24.dp else 14.dp).toPx() * shadowStrength else 0f
+                                    ambientShadowColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.14f)
+                                    spotShadowColor = Color.Black.copy(alpha = if (isDark) 0.65f else 0.22f)
                                 }
                             }
                         }
@@ -976,12 +996,28 @@ private fun PhoneMainShell(
     }
 }
 
-private val PhoneTransitionEdgeShadowBrush = Brush.horizontalGradient(
-    0f to Color.Transparent,
-    0.45f to Color.Black.copy(alpha = 0.14f),
-    0.78f to Color.Black.copy(alpha = 0.48f),
-    1f to Color.Black,
-)
+private fun resolveDisplayCornerRadii(
+    hostView: android.view.View,
+    density: androidx.compose.ui.unit.Density,
+): List<Dp> {
+    val insets = hostView.rootWindowInsets
+    val topLeftPx = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
+    val bottomLeftPx = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0
+    val topRightPx = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
+    val bottomRightPx = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0
+    return if (topLeftPx > 0 || bottomLeftPx > 0) {
+        with(density) {
+            listOf(
+                topLeftPx.toDp(),
+                bottomLeftPx.toDp(),
+                (if (topRightPx > 0) topRightPx else topLeftPx).toDp(),
+                (if (bottomRightPx > 0) bottomRightPx else bottomLeftPx).toDp(),
+            )
+        }
+    } else {
+        listOf(42.dp, 42.dp, 42.dp, 42.dp)
+    }
+}
 
 private fun AppSection.tabOrder(): Int = when (this) {
     AppSection.Sessions -> 0
@@ -1165,7 +1201,7 @@ private fun PhoneTabRootContent(
             ) {
                 // Overlaid floating top bar backed by COUI-Kit progressive blur TopAppBarSurface.
                 val topBarVeilAlpha by animateFloatAsState(
-                    targetValue = if (topBarScrolledBySection[section] == true || searchExpanded) 1f else 0.92f,
+                    targetValue = if (topBarScrolledBySection[section] == true || searchExpanded) 1f else 0.78f,
                     animationSpec = tween(durationMillis = 160),
                     label = "phoneTopBarCouiVeil",
                 )
@@ -1261,7 +1297,7 @@ private fun PhoneUnifiedTopBar(
             contentColor = colors.ink,
             search = true,
         )
-        val trailingReserve = if (section == AppSection.Artifacts) 52.dp else 102.dp
+        val trailingReserve = if (section == AppSection.Artifacts) 56.dp else 104.dp
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1332,7 +1368,7 @@ private fun PhoneUnifiedTopBar(
                         }
                     }
                 }
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(4.dp))
                 TopAppBarSearchButton(
                     state = searchState,
                     style = searchStyle,
@@ -1367,7 +1403,9 @@ private fun PhoneUnifiedTopBar(
         // Trailing circular glass action controls (Overview / New routine / Refresh + Search)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            // Legacy buttons use 38.dp visual circles inside 48.dp touch slots (5.dp inset/side),
+            // so -2.dp yields the canonical 8.dp visual edge-to-edge gap.
+            horizontalArrangement = Arrangement.spacedBy((-2).dp),
         ) {
             UnclippedSectionActionSwap(section = section) { activeSection ->
                 when (activeSection) {
@@ -1472,7 +1510,7 @@ private fun OverviewGlassActionButton(
     app: AppModel,
     hosts: List<HostModel>,
     onClick: () -> Unit,
-    visualSize: Dp = 38.dp,
+    visualSize: Dp = 40.dp,
     touchSize: Dp = 48.dp,
     iconSize: Dp = 18.dp,
 ) {
@@ -1507,7 +1545,7 @@ private fun OverviewGlassActionButton(
 private fun UserAvatarButton(
     profile: AccountProfile?,
     onClick: () -> Unit,
-    visualSize: Dp = 38.dp,
+    visualSize: Dp = 40.dp,
     touchSize: Dp = 48.dp,
 ) {
     val accountLabel = KettuStrings.t("Account")
@@ -2663,8 +2701,8 @@ private fun TabletSidebarTopBar(
         UserAvatarButton(
             profile = profile,
             onClick = onOpenYou,
-            visualSize = 34.dp,
-            touchSize = 38.dp,
+            visualSize = 36.dp,
+            touchSize = 40.dp,
         )
         Box(
             modifier = Modifier.weight(1f),
@@ -2677,31 +2715,32 @@ private fun TabletSidebarTopBar(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            // 40.dp circles inside 40.dp slots (0.dp inset/side): 8.dp yields 8.dp visual gap.
+            horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
         ) {
             OverviewGlassActionButton(
                 app = app,
                 hosts = hosts,
                 onClick = onOpenOverview,
-                visualSize = 36.dp,
+                visualSize = 40.dp,
                 touchSize = 40.dp,
-                iconSize = 17.dp,
+                iconSize = 18.dp,
             )
             KettuGlassIconButton(
                 icon = KettuIcon.Search,
                 contentDescription = KettuStrings.t("Search"),
                 onClick = onOpenSearch,
-                visualSize = 36.dp,
+                visualSize = 40.dp,
                 touchSize = 40.dp,
-                iconSize = 17.dp,
+                iconSize = 18.dp,
             )
             KettuGlassIconButton(
                 icon = KettuIcon.Plus,
                 contentDescription = KettuStrings.t("New session"),
                 onClick = onNewSession,
-                visualSize = 36.dp,
+                visualSize = 40.dp,
                 touchSize = 40.dp,
-                iconSize = 17.dp,
+                iconSize = 18.dp,
             )
         }
     }
@@ -2845,7 +2884,7 @@ private fun TabletPrimaryTopBar(
             UserAvatarButton(
                 profile = profile,
                 onClick = onOpenYou,
-                visualSize = 36.dp,
+                visualSize = 40.dp,
                 touchSize = 42.dp,
             )
             Box(
@@ -2863,7 +2902,8 @@ private fun TabletPrimaryTopBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            // 40.dp circles inside 48.dp touch slots (4.dp inset/side): 0.dp yields 8.dp visual gap.
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             when (section) {
                 AppSection.Sessions -> if (!showsDockedSidebar) {

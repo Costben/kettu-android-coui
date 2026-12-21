@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,7 +22,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.kit.model.EditFromFacts
 import sh.kettu.kit.model.KnownPromptCacheExpiry
 import sh.kettu.kit.model.PromptCachePhase
@@ -201,72 +200,51 @@ internal fun EditFromHereDialog(
         buildEditConfirmPresentation(facts, cacheExpiry, nowMs)
     }
 
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
+        title = presentation.title,
+        confirmLabel = KettuStrings.t("Edit"),
+        onConfirm = onConfirm,
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
-                text = presentation.title,
-                style = KettuType.navTitle,
-                color = colors.ink,
+                text = presentation.body,
+                style = KettuType.body,
+                color = colors.ink2,
             )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = presentation.body,
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-                if (presentation.rows.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        presentation.rows.forEach { row ->
-                            val rowColor = if (row.warn) colors.att else colors.ink2
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuIconView(
-                                    icon = row.icon,
-                                    size = 15.dp,
-                                    tint = rowColor,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                                Text(
-                                    text = row.text,
-                                    style = KettuType.facts,
-                                    color = rowColor,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+            if (presentation.rows.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    presentation.rows.forEach { row ->
+                        val rowColor = if (row.warn) colors.att else colors.ink2
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            KettuIconView(
+                                icon = row.icon,
+                                size = 15.dp,
+                                tint = rowColor,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                            Text(
+                                text = row.text,
+                                style = KettuType.facts,
+                                color = rowColor,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = KettuStrings.t("Edit"),
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.control,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = KettuStrings.t("Cancel"),
-                    color = colors.ink2,
-                )
-            }
-        },
-    )
+        }
+    }
 }

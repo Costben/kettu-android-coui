@@ -59,7 +59,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -135,8 +134,8 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AllowLandscapeEffect
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuButton
@@ -1051,7 +1050,7 @@ private fun ArtifactViewerTopBar(
                 .height(54.dp)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
         ) {
             sh.kettu.android.ui.common.KettuTopBarIconButton(
                 icon = KettuIcon.Back,
@@ -1232,7 +1231,7 @@ private fun ArtifactViewerTopBar(
                         add(
                             KettuCouiMenuItem(
                                 id = "rename",
-                                label = KettuStrings.t("Rename…"),
+                                label = KettuStrings.t("Rename"),
                                 icon = KettuIcon.Rename,
                                 dividerBefore = needSectionDivider,
                                 onClick = onRequestRename,
@@ -1463,48 +1462,40 @@ private fun ArtifactViewerSheetsAndDialogs(
     }
 
     if (renameDialogOpen) {
-        AlertDialog(
+        sh.kettu.android.ui.common.KettuCouiInputDialog(
+            initialValue = renameDraft,
             onDismissRequest = onDismissRename,
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename artifact"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuDialogTextField(
-                    value = renameDraft,
-                    onValueChange = { if (it.length <= Artifacts.TITLE_CHARS) onRenameDraftChange(it) },
-                    placeholder = KettuStrings.t("Title"),
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = renameDraft.trim().isNotEmpty(),
-                    onClick = { onConfirmRename(renameDraft.trim()) },
-                ) {
-                    Text(KettuStrings.t("Rename"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissRename) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
+            title = KettuStrings.t("Rename artifact"),
+            placeholder = KettuStrings.t("Title"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Rename"),
+            allowEmpty = false,
+            maxLength = Artifacts.TITLE_CHARS,
+            onConfirm = { next ->
+                val clean = next.trim()
+                if (clean.isNotEmpty()) onConfirmRename(clean)
             },
         )
     }
 
     canvasPinDraft?.let { pin ->
-        AlertDialog(
+        val locDesc = buildString {
+            pin.page?.let { p ->
+                append(p.name?.takeIf { it.isNotBlank() } ?: KettuStrings.tf("Page %lld", p.number))
+                append(" · ")
+            }
+            append("(${pin.worldX.roundToInt()}, ${pin.worldY.roundToInt()})")
+        }
+        KettuCouiDialog(
             onDismissRequest = onDismissCanvasPin,
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Add a comment here"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
+            title = KettuStrings.t("Add a comment here"),
+            confirmLabel = KettuStrings.t("Post"),
+            confirmEnabled = canvasPinCommentText.trim().isNotEmpty(),
+            onConfirm = { onConfirmCanvasPin(pin, canvasPinCommentText.trim()) },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = onDismissCanvasPin,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val locDesc = buildString {
-                        pin.page?.let { p ->
-                            append(p.name?.takeIf { it.isNotBlank() } ?: KettuStrings.tf("Page %lld", p.number))
-                            append(" · ")
-                        }
-                        append("(${pin.worldX.roundToInt()}, ${pin.worldY.roundToInt()})")
-                    }
                     Text(text = locDesc, style = KettuType.facts, color = colors.ink3)
                     KettuDialogTextField(
                         value = canvasPinCommentText,
@@ -1516,38 +1507,18 @@ private fun ArtifactViewerSheetsAndDialogs(
                     )
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = canvasPinCommentText.trim().isNotEmpty(),
-                    onClick = { onConfirmCanvasPin(pin, canvasPinCommentText.trim()) },
-                ) {
-                    Text(KettuStrings.t("Post"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissCanvasPin) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
         )
     }
 
     pendingConsentPrompt?.let { prompt ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { prompt.onAnswer(false) },
-            containerColor = colors.card,
-            title = { Text(prompt.title, style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(prompt.message, style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { prompt.onAnswer(true) }) {
-                    Text(KettuStrings.t("Allow"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { prompt.onAnswer(false) }) {
-                    Text(KettuStrings.t("Don’t allow"), color = colors.ink2)
-                }
-            },
+            title = prompt.title,
+            message = prompt.message,
+            confirmLabel = KettuStrings.t("Allow"),
+            onConfirm = { prompt.onAnswer(true) },
+            dismissLabel = KettuStrings.t("Don’t allow"),
+            onDismissAction = { prompt.onAnswer(false) },
         )
     }
 
@@ -1568,21 +1539,14 @@ private fun ArtifactViewerSheetsAndDialogs(
                 hostName,
             )
         }
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { onAnswerHostConsent(ask, false) },
-            containerColor = colors.card,
-            title = { Text(askTitle, style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(askMsg, style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { onAnswerHostConsent(ask, true) }) {
-                    Text(KettuStrings.t("Allow"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAnswerHostConsent(ask, false) }) {
-                    Text(KettuStrings.t("Don’t allow"), color = colors.ink2)
-                }
-            },
+            title = askTitle,
+            message = askMsg,
+            confirmLabel = KettuStrings.t("Allow"),
+            onConfirm = { onAnswerHostConsent(ask, true) },
+            dismissLabel = KettuStrings.t("Don’t allow"),
+            onDismissAction = { onAnswerHostConsent(ask, false) },
         )
     }
 
@@ -4639,32 +4603,18 @@ private fun ShareBottomSheet(
     }
 
     if (confirmUnpublish) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmUnpublish = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Unpublish “%@”?", title), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.t("Its link stops working for everyone who has it. The artifact stays here."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
+            title = KettuStrings.tf("Unpublish “%@”?", title),
+            message = KettuStrings.t("Its link stops working for everyone who has it. The artifact stays here."),
+            confirmLabel = KettuStrings.t("Unpublish"),
+            confirmDestructive = true,
+            onConfirm = {
+                confirmUnpublish = false
+                runShare { host.client.unpublish(artifactId) }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUnpublish = false
-                        runShare { host.client.unpublish(artifactId) }
-                    },
-                ) {
-                    Text(KettuStrings.t("Unpublish"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUnpublish = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmUnpublish = false },
         )
     }
 }
@@ -4723,7 +4673,6 @@ private fun ViewerBarButton(
         contentDescription = contentDescription,
         onClick = onClick,
         modifier = modifier,
-        visualSize = 36.dp,
         touchSize = 40.dp,
         iconSize = 17.dp,
         tint = if (active) colors.primaryInk else colors.ink,

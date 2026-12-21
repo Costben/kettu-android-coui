@@ -69,7 +69,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuChipTab
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.DustKey
@@ -720,38 +720,17 @@ fun ArchivedSessionsRedesignScreen(
 
     // Single delete confirmation
     deletingOne?.let { target ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deletingOne = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete “%@”?", target.displayTitle),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf("The conversation is deleted from %@. This can’t be undone.", hostState.name),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingOne = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val s = target
-                        deletingOne = null
-                        deleteSingle(s)
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
-                }
+            title = KettuStrings.tf("Delete “%@”?", target.displayTitle),
+            message = KettuStrings.tf("The conversation is deleted from %@. This can’t be undone.", hostState.name),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                val s = target
+                deletingOne = null
+                deleteSingle(s)
             },
         )
     }
@@ -759,38 +738,17 @@ fun ArchivedSessionsRedesignScreen(
     // Batch delete confirmation
     if (confirmingBatchDelete) {
         val count = activeSelectedIds.size
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmingBatchDelete = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete %d archived sessions?", count),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf("These conversations are permanently deleted from %@. This can’t be undone.", hostState.name),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmingBatchDelete = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val ids = activeSelectedIds.toList()
-                        confirmingBatchDelete = false
-                        deleteBatch(ids)
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
-                }
+            title = KettuStrings.tf("Delete %d archived sessions?", count),
+            message = KettuStrings.tf("These conversations are permanently deleted from %@. This can’t be undone.", hostState.name),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                val ids = activeSelectedIds.toList()
+                confirmingBatchDelete = false
+                deleteBatch(ids)
             },
         )
     }

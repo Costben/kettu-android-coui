@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,7 +55,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -313,16 +312,15 @@ private fun ProjectFolderBrowserContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(colors.subtle)
-                    .clickable(enabled = !opening, onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Close, size = 14.dp, tint = colors.ink2)
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Close,
+                contentDescription = KettuStrings.t("Close"),
+                enabled = !opening,
+                onClick = onDismiss,
+                touchSize = 40.dp,
+                iconSize = 16.dp,
+                tint = colors.ink,
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = hostState.name,
@@ -344,59 +342,44 @@ private fun ProjectFolderBrowserContent(
                 )
             }
             // New folder button (`fs.mkdir`)
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(colors.subtle)
-                    .clickable(enabled = canCreateFolder && !opening) {
-                        newFolderName = ""
-                        newFolderError = null
-                        newFolderOpen = true
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(
-                    icon = KettuIcon.FolderAdd,
-                    size = 15.dp,
-                    tint = if (canCreateFolder) colors.control else colors.disabled,
-                )
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.FolderAdd,
+                contentDescription = KettuStrings.t("New folder"),
+                enabled = canCreateFolder && !opening,
+                onClick = {
+                    newFolderName = ""
+                    newFolderError = null
+                    newFolderOpen = true
+                },
+                touchSize = 40.dp,
+                iconSize = 16.dp,
+                tint = if (canCreateFolder) colors.control else colors.disabled,
+            )
             // Show hidden files toggle
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(if (showHidden) colors.controlTint else colors.subtle)
-                    .clickable(enabled = !opening) { showHidden = !showHidden },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(
-                    icon = if (showHidden) KettuIcon.Eye else KettuIcon.EyeOff,
-                    size = 15.dp,
-                    tint = if (showHidden) colors.control else colors.ink2,
-                )
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = if (showHidden) KettuIcon.Eye else KettuIcon.EyeOff,
+                contentDescription = KettuStrings.t("Show hidden files"),
+                enabled = !opening,
+                onClick = { showHidden = !showHidden },
+                touchSize = 40.dp,
+                iconSize = 16.dp,
+                tint = if (showHidden) colors.control else colors.ink,
+            )
             // Path jump toggle
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(if (editingPath) colors.controlTint else colors.subtle)
-                    .clickable(enabled = !opening) {
-                        editingPath = !editingPath
-                        if (editingPath) {
-                            typedPath = if (atDrives) "" else resolvedFolder
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(
-                    icon = KettuIcon.Search,
-                    size = 15.dp,
-                    tint = if (editingPath) colors.control else colors.ink2,
-                )
-            }
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Search,
+                contentDescription = KettuStrings.t("Search"),
+                enabled = !opening,
+                onClick = {
+                    editingPath = !editingPath
+                    if (editingPath) {
+                        typedPath = if (atDrives) "" else resolvedFolder
+                    }
+                },
+                touchSize = 40.dp,
+                iconSize = 16.dp,
+                tint = if (editingPath) colors.control else colors.ink,
+            )
         }
 
         // Manual path entry bar
@@ -774,85 +757,65 @@ private fun ProjectFolderBrowserContent(
 
     // New folder creation dialog (`fs.mkdir`)
     if (newFolderOpen) {
-        AlertDialog(
+        val trimmed = newFolderName.trim()
+        val valid = trimmed.isNotEmpty() &&
+            '/' !in trimmed &&
+            '\\' !in trimmed &&
+            trimmed != "." &&
+            trimmed != ".."
+        KettuCouiDialog(
             onDismissRequest = { if (!creatingFolder) newFolderOpen = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("New folder"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = ProjectRpcActions.shortDisplayPath(resolvedFolder),
-                        style = KettuType.code.copy(fontSize = 12.sp),
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    KettuDialogTextField(
-                        value = newFolderName,
-                        onValueChange = {
-                            newFolderName = it
-                            newFolderError = null
-                        },
-                        placeholder = KettuStrings.t("Folder name"),
-                        singleLine = true,
-                    )
-                    if (!newFolderError.isNullOrBlank()) {
-                        Text(
-                            text = newFolderError!!,
-                            style = KettuType.facts,
-                            color = colors.dangerStrong,
-                        )
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !creatingFolder, onClick = { newFolderOpen = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                val trimmed = newFolderName.trim()
-                val valid = trimmed.isNotEmpty() &&
-                    '/' !in trimmed &&
-                    '\\' !in trimmed &&
-                    trimmed != "." &&
-                    trimmed != ".."
-                TextButton(
-                    enabled = valid && !creatingFolder,
-                    onClick = {
-                        creatingFolder = true
-                        newFolderError = null
-                        val targetPath = HostFolderPath.join(resolvedFolder, trimmed)
-                        scope.launch {
-                            runCatching { host.client.fsMkdir(targetPath) }
-                                .onSuccess {
-                                    creatingFolder = false
-                                    newFolderOpen = false
-                                    pickedPath = null
-                                    currentDir = targetPath
-                                    attempt++
-                                }
-                                .onFailure { err ->
-                                    creatingFolder = false
-                                    newFolderError = err.message ?: KettuStrings.t("Couldn't create folder")
-                                }
+            title = KettuStrings.t("New folder"),
+            confirmLabel = KettuStrings.t("Create"),
+            confirmEnabled = valid && !creatingFolder,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { if (!creatingFolder) newFolderOpen = false },
+            onConfirm = {
+                creatingFolder = true
+                newFolderError = null
+                val targetPath = HostFolderPath.join(resolvedFolder, trimmed)
+                scope.launch {
+                    runCatching { host.client.fsMkdir(targetPath) }
+                        .onSuccess {
+                            creatingFolder = false
+                            newFolderOpen = false
+                            pickedPath = null
+                            currentDir = targetPath
+                            attempt++
                         }
-                    },
-                ) {
-                    if (creatingFolder) {
-                        DotMatrix(size = 13.dp, color = colors.control, animated = true)
-                    } else {
-                        Text(KettuStrings.t("Create"), color = if (valid) colors.control else colors.disabled)
-                    }
+                        .onFailure { err ->
+                            creatingFolder = false
+                            newFolderError = err.message ?: KettuStrings.t("Couldn't create folder")
+                        }
                 }
             },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = ProjectRpcActions.shortDisplayPath(resolvedFolder),
+                    style = KettuType.code.copy(fontSize = 12.sp),
+                    color = colors.ink3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                KettuDialogTextField(
+                    value = newFolderName,
+                    onValueChange = {
+                        newFolderName = it
+                        newFolderError = null
+                    },
+                    placeholder = KettuStrings.t("Folder name"),
+                    singleLine = true,
+                )
+                if (!newFolderError.isNullOrBlank()) {
+                    Text(
+                        text = newFolderError!!,
+                        style = KettuType.facts,
+                        color = colors.dangerStrong,
+                    )
+                }
+            }
+        }
     }
 }
 

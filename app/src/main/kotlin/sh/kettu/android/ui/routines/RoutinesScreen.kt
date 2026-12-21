@@ -35,7 +35,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -89,7 +88,7 @@ import sh.kettu.android.theme.Palette
 import com.itos.coui.picker.CouiPickerDefaults
 import com.itos.coui.picker.WheelPicker
 import com.itos.coui.picker.couiPickerSelectionLines
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -98,6 +97,7 @@ import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuGlassIconButton
+import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
@@ -114,6 +114,7 @@ import sh.kettu.android.ui.common.quantizedPingPongPhase
 import sh.kettu.android.ui.common.remember30FpsTimeMsState
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import sh.kettu.android.ui.common.rememberMinScrollBottomPadding
 import sh.kettu.kit.client.cancelRun
 import sh.kettu.kit.client.createRoutine
 import sh.kettu.kit.client.deleteRoutine
@@ -640,47 +641,19 @@ fun RoutinesTabScreen(
                     }
                 }
 
-                // Refresh button
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(enabled = !refreshing) {
-                            scope.launch { reloadAll(targetHosts) }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (refreshing) {
-                        DotMatrix(size = 13.dp, color = colors.fox, animated = true)
-                    } else {
-                        KettuIconView(KettuIcon.Refresh, size = 17.dp, tint = colors.ink2)
-                    }
-                }
-
                 // Create button: only show inline when pushed as a secondary screen;
                 // when embedded as a primary tab, PhoneUnifiedTopBar already hosts the '+' action.
+                // Manual refresh is handled via pull-to-refresh.
                 if (onBack != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(if (anyOnline) colors.primaryBg else colors.subtle)
-                            .clickable(enabled = allHosts.isNotEmpty()) {
-                                onNavigate(AppRoute.NewRoutine(hostId = effectiveHostId))
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(
-                            KettuIcon.Plus,
-                            size = 18.dp,
-                            tint = if (anyOnline) colors.primaryInk else colors.disabled,
-                        )
-                    }
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Plus,
+                        contentDescription = KettuStrings.t("New routine"),
+                        onClick = { onNavigate(AppRoute.NewRoutine(hostId = effectiveHostId)) },
+                        enabled = allHosts.isNotEmpty(),
+                        iconSize = 18.dp,
+                        tint = if (anyOnline) colors.ink else colors.disabled,
+                    )
                 }
-            }
-            if (onBack != null) {
-                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
             }
 
             // Host filter chips: only shown on standalone pushed routes; on the primary tab
@@ -710,7 +683,6 @@ fun RoutinesTabScreen(
                         )
                     }
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
             }
         }
     }
@@ -779,46 +751,61 @@ fun RoutinesTabScreen(
             }
 
             totalRoutines == 0 -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(emptyScrollState),
+                KettuPullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = { scope.launch { reloadAll(targetHosts) } },
+                    indicatorTopPadding = if (onBack == null) topBarOverlayPad else 0.dp,
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    if (onBack == null) {
-                        if (topBarOverlayPad > 0.dp) {
-                            Spacer(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(topBarOverlayPad),
-                            )
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(
+                                    state = emptyScrollState,
+                                    overscrollEffect = rememberCouiOverscrollEffect(),
+                                )
+                                .heightIn(min = maxHeight + 1.dp),
+                        ) {
+                        if (onBack == null) {
+                            if (topBarOverlayPad > 0.dp) {
+                                Spacer(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(topBarOverlayPad),
+                                )
+                            }
+                            headerBlock()
                         }
-                        headerBlock()
+                        RoutinesEmptyState(
+                            isZh = isZh,
+                            canCreate = anyOnline,
+                            embeddedInScroll = true,
+                            onCreate = { onNavigate(AppRoute.NewRoutine(hostId = effectiveHostId)) },
+                            onPickExample = { tpl ->
+                                val preferredPair = targetHostStates.firstOrNull { (_, st) -> st.isRoutineHostOnline() }
+                                    ?: targetHostStates.firstOrNull()
+                                val preferredHost = preferredPair?.first
+                                val defaultAgent = preferredPair?.second?.agents?.menuAgents()?.firstOrNull()?.id
+                                    ?: "claude-code"
+                                RoutineDraftTransfer.stage(
+                                    draft = RoutineDraft(
+                                        name = if (isZh) tpl.titleZh else tpl.titleEn,
+                                        prompt = if (isZh) tpl.promptZh else tpl.promptEn,
+                                        agentId = defaultAgent,
+                                        schedule = tpl.schedule,
+                                        scope = tpl.scope,
+                                    ),
+                                    hostId = preferredHost?.id ?: effectiveHostId,
+                                )
+                                onNavigate(AppRoute.NewRoutine(hostId = preferredHost?.id ?: effectiveHostId))
+                            },
+                        )
+                        Spacer(Modifier.height(104.dp))
+                        }
                     }
-                    RoutinesEmptyState(
-                        isZh = isZh,
-                        canCreate = anyOnline,
-                        embeddedInScroll = true,
-                        onCreate = { onNavigate(AppRoute.NewRoutine(hostId = effectiveHostId)) },
-                        onPickExample = { tpl ->
-                            val preferredPair = targetHostStates.firstOrNull { (_, st) -> st.isRoutineHostOnline() }
-                                ?: targetHostStates.firstOrNull()
-                            val preferredHost = preferredPair?.first
-                            val defaultAgent = preferredPair?.second?.agents?.menuAgents()?.firstOrNull()?.id
-                                ?: "claude-code"
-                            RoutineDraftTransfer.stage(
-                                draft = RoutineDraft(
-                                    name = if (isZh) tpl.titleZh else tpl.titleEn,
-                                    prompt = if (isZh) tpl.promptZh else tpl.promptEn,
-                                    agentId = defaultAgent,
-                                    schedule = tpl.schedule,
-                                    scope = tpl.scope,
-                                ),
-                                hostId = preferredHost?.id ?: effectiveHostId,
-                            )
-                            onNavigate(AppRoute.NewRoutine(hostId = preferredHost?.id ?: effectiveHostId))
-                        },
-                    )
-                    Spacer(Modifier.height(104.dp))
                 }
             }
 
@@ -830,16 +817,26 @@ fun RoutinesTabScreen(
                 } else {
                     28.dp + closedBottomSafe
                 }
-                LazyColumn(
-                    overscrollEffect = rememberCouiOverscrollEffect(),
-                    state = listState,
+                val minScrollExtraBottom = rememberMinScrollBottomPadding(
+                    listState = listState,
+                    baseBottomPadding = bottomClearance,
+                )
+                KettuPullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = { scope.launch { reloadAll(targetHosts) } },
+                    indicatorTopPadding = if (onBack == null) topBarOverlayPad else 0.dp,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = if (onBack == null) topBarOverlayPad else 12.dp,
-                        bottom = bottomClearance,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    LazyColumn(
+                        overscrollEffect = rememberCouiOverscrollEffect(),
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = if (onBack == null) topBarOverlayPad else 12.dp,
+                            bottom = bottomClearance + minScrollExtraBottom,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
                     if (onBack == null) {
                         item(key = "routines_tab_header", contentType = "routines_tab_header") {
                             headerBlock()
@@ -984,7 +981,7 @@ fun RoutinesTabScreen(
                                         actionTarget = host to routine
                                     },
                                     onToggleEnabled = { next -> toggleRoutineEnabled(host, routine, next) },
-                                    onOpenActiveSession = { sid ->
+                                        onOpenActiveSession = { sid ->
                                         onNavigate(
                                             AppRoute.RoutineRun(
                                                 RoutineRunRef(
@@ -1001,6 +998,7 @@ fun RoutinesTabScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -1134,38 +1132,18 @@ fun RoutinesTabScreen(
     if (delPair != null) {
         val (host, routine) = delPair
         val deleteMessage = routineDeleteConfirmationMessage(routine.sessions, isZh)
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deleteTarget = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete %@?", routine.name.ifBlank { KettuStrings.t("Routine") }),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = KettuStrings.tf("Delete %@?", routine.name.ifBlank { KettuStrings.t("Routine") }),
+            message = deleteMessage,
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                deleteTarget = null
+                confirmDelete(host, routine)
             },
-            text = {
-                Text(
-                    text = deleteMessage,
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        deleteTarget = null
-                        confirmDelete(host, routine)
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { deleteTarget = null },
         )
     }
 }
@@ -1885,22 +1863,16 @@ fun RoutineDetailScreen(
                 }
 
                 // Reload routine and runs
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(enabled = host.isOnline && !reloading) {
-                            scope.launch { reloadRoutineAndRuns() }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (reloading) {
-                        DotMatrix(size = 13.dp, color = colors.fox, animated = true)
-                    } else {
-                        KettuIconView(KettuIcon.Refresh, size = 16.dp, tint = colors.ink2)
-                    }
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    enabled = host.isOnline && !reloading,
+                    loading = reloading,
+                    onClick = { scope.launch { reloadRoutineAndRuns() } },
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.ink,
+                )
 
                 // Run now button
                 KettuButton(
@@ -1929,16 +1901,15 @@ fun RoutineDetailScreen(
                 )
 
                 // Delete button
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.dangerTint)
-                        .clickable(enabled = host.isOnline && routine != null) { showDeleteConfirm = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(KettuIcon.Trash, size = 16.dp, tint = colors.dangerStrong)
-                }
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Trash,
+                    contentDescription = KettuStrings.t("Delete"),
+                    enabled = host.isOnline && routine != null,
+                    onClick = { showDeleteConfirm = true },
+                    touchSize = 40.dp,
+                    iconSize = 16.dp,
+                    tint = colors.dangerStrong,
+                )
             }
             HorizontalDivider(thickness = 0.5.dp, color = colors.line)
         }
@@ -2487,48 +2458,28 @@ fun RoutineDetailScreen(
     // Delete confirmation dialog matching desktop/iOS (run sessions are deleted with the routine)
     if (showDeleteConfirm) {
         val current = routine
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete %@?", current?.name?.ifBlank { KettuStrings.t("Routine") } ?: KettuStrings.t("Routine")),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = routineDeleteConfirmationMessage(current?.sessions ?: 0, isZh),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        scope.launch {
-                            runCatching { host.client.deleteRoutine(routineId) }
-                                .onSuccess {
-                                    autoSave.markDeleted()
-                                    app.showToast(tr(isZh, "Routine deleted", "已删除定时任务"))
-                                    onBack()
-                                }
-                                .onFailure { err ->
-                                    app.showToast(err.message ?: tr(isZh, "Failed to delete routine", "删除失败"))
-                                }
+            title = KettuStrings.tf("Delete %@?", current?.name?.ifBlank { KettuStrings.t("Routine") } ?: KettuStrings.t("Routine")),
+            message = routineDeleteConfirmationMessage(current?.sessions ?: 0, isZh),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                scope.launch {
+                    runCatching { host.client.deleteRoutine(routineId) }
+                        .onSuccess {
+                            autoSave.markDeleted()
+                            app.showToast(tr(isZh, "Routine deleted", "已删除定时任务"))
+                            onBack()
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                        .onFailure { err ->
+                            app.showToast(err.message ?: tr(isZh, "Failed to delete routine", "删除失败"))
+                        }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showDeleteConfirm = false },
         )
     }
 }

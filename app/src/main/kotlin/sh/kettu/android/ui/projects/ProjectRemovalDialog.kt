@@ -1,7 +1,5 @@
 package sh.kettu.android.ui.projects
 
-import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,9 +10,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
-import sh.kettu.android.theme.KettuType
-import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.kit.client.runningWork
 import sh.kettu.kit.model.Project
 import sh.kettu.kit.model.RunningWork
@@ -73,7 +69,6 @@ fun ProjectRemovalDialog(
     onRemoved: () -> Unit = {},
 ) {
     if (project == null) return
-    val colors = Palette.colors
     val scope = rememberCoroutineScope()
     var stopping by remember(host.id, project.path) { mutableStateOf<List<RunningWork>>(emptyList()) }
     var ready by remember(host.id, project.path) { mutableStateOf(false) }
@@ -89,40 +84,20 @@ fun ProjectRemovalDialog(
         ProjectRemoval.message(host, project.path, stopping)
     }
 
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
-            Text(
-                text = KettuStrings.tf("Remove %@?", project.name),
-                style = KettuType.navTitle,
-                color = colors.ink,
-            )
-        },
-        text = {
-            Text(
-                text = messageText,
-                style = KettuType.body,
-                color = colors.ink2,
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    scope.launch {
-                        host.removeProject(project.path)
-                            .onSuccess { onRemoved() }
-                            .onFailure { host.reportActionError(it.message) }
-                    }
-                },
-            ) {
-                Text(KettuStrings.t("Remove"), color = colors.danger)
+        title = KettuStrings.tf("Remove %@?", project.name),
+        message = messageText,
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
+        confirmLabel = KettuStrings.t("Remove"),
+        confirmDestructive = true,
+        onConfirm = {
+            onDismiss()
+            scope.launch {
+                host.removeProject(project.path)
+                    .onSuccess { onRemoved() }
+                    .onFailure { host.reportActionError(it.message) }
             }
         },
     )

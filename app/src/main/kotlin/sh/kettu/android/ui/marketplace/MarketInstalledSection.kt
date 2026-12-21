@@ -51,7 +51,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeStoreState
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.HostFolderBrowserSheet
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -150,10 +150,19 @@ internal fun LazyListScope.installedSectionItems(
     // Empty state (matching single-column layout), unless viewing Themes where built-in Kettu always lives.
     if (counts.total == 0 && selectedFilter != InstalledKindFilter.Themes && themeState.brokenActiveTheme == null) {
         item(key = "installed_empty_chips") {
+            val emptyChipScroll = rememberScrollState()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .bleedHorizontal(16.dp)
+                    .bleedVertical(6.dp)
+                    .horizontalEdgeFade(
+                        fadeStart = emptyChipScroll.value > 0,
+                        fadeEnd = emptyChipScroll.value < emptyChipScroll.maxValue,
+                        fadeWidth = 22.dp,
+                    )
+                    .horizontalScroll(emptyChipScroll)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val chips = listOf(
@@ -260,10 +269,19 @@ internal fun LazyListScope.installedSectionItems(
 
     // 3. Category filter chips with counts
     item(key = "installed_filter_chips") {
+        val filterChipScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .bleedHorizontal(16.dp)
+                .bleedVertical(6.dp)
+                .horizontalEdgeFade(
+                    fadeStart = filterChipScroll.value > 0,
+                    fadeEnd = filterChipScroll.value < filterChipScroll.maxValue,
+                    fadeWidth = 22.dp,
+                )
+                .horizontalScroll(filterChipScroll)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val chips = listOf(
@@ -1273,60 +1291,44 @@ internal fun ImportFromAgentsSheet(
     if (conflict != null) {
         val (cand, info) = conflict
         val suggestedRename = "${info.incomingName.ifBlank { cand.name }}-imported"
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { conflictSkill = null },
-            title = { Text(KettuStrings.tf("Skill name in use: %@", info.existing.name)) },
-            text = {
-                Text(
-                    KettuStrings.tf(
-                        "A managed skill named %@ already exists. Replace it, or keep both as %@?",
-                        info.existing.name,
-                        suggestedRename,
-                    ),
-                )
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            conflictSkill = null
-                            scope.launch {
-                                runCatching {
-                                    host.client.importExternalSkill(
-                                        path = cand.skill.path,
-                                        conflict = ExternalSkillConflictStrategy.RENAME,
-                                        newName = suggestedRename,
-                                    )
-                                    app.showToast(KettuStrings.tf("Imported %@", suggestedRename))
-                                    onImported()
-                                }.onFailure { error = it.message }
-                            }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Keep both"))
-                    }
-                    TextButton(
-                        onClick = {
-                            conflictSkill = null
-                            scope.launch {
-                                runCatching {
-                                    host.client.importExternalSkill(
-                                        path = cand.skill.path,
-                                        conflict = ExternalSkillConflictStrategy.REPLACE,
-                                    )
-                                    app.showToast(KettuStrings.tf("Replaced %@", cand.skill.name))
-                                    onImported()
-                                }.onFailure { error = it.message }
-                            }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Replace"), color = colors.dangerStrong)
-                    }
+            title = KettuStrings.tf("Skill name in use: %@", info.existing.name),
+            message = KettuStrings.tf(
+                "A managed skill named %@ already exists. Replace it, or keep both as %@?",
+                info.existing.name,
+                suggestedRename,
+            ),
+            confirmLabel = KettuStrings.t("Replace"),
+            confirmDestructive = true,
+            onConfirm = {
+                conflictSkill = null
+                scope.launch {
+                    runCatching {
+                        host.client.importExternalSkill(
+                            path = cand.skill.path,
+                            conflict = ExternalSkillConflictStrategy.REPLACE,
+                        )
+                        app.showToast(KettuStrings.tf("Replaced %@", cand.skill.name))
+                        onImported()
+                    }.onFailure { error = it.message }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { conflictSkill = null }) {
-                    Text(KettuStrings.t("Skip"))
+            dismissLabel = KettuStrings.t("Skip"),
+            onDismissAction = { conflictSkill = null },
+            neutralLabel = KettuStrings.t("Keep both"),
+            onNeutralAction = {
+                conflictSkill = null
+                scope.launch {
+                    runCatching {
+                        host.client.importExternalSkill(
+                            path = cand.skill.path,
+                            conflict = ExternalSkillConflictStrategy.RENAME,
+                            newName = suggestedRename,
+                        )
+                        app.showToast(KettuStrings.tf("Imported %@", suggestedRename))
+                        onImported()
+                    }.onFailure { error = it.message }
                 }
             },
         )

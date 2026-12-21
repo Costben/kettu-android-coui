@@ -46,7 +46,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import sh.kettu.android.ui.common.KettuProgressBar
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,8 +93,8 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AllowLandscapeEffect
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.FileViewerTarget
 import sh.kettu.android.ui.common.ImageViewerDialog
@@ -965,17 +964,30 @@ fun FilesPanelScreen(
     if (renaming != null) {
         val trimmed = renameDraft.trim()
         val valid = trimmed.isNotEmpty() && '/' !in trimmed && '\\' !in trimmed && trimmed != FilePath.name(renaming.path)
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { if (!crudBusy) renameTarget = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = if (renaming.isFolder) KettuStrings.t("Rename folder") else KettuStrings.t("Rename file"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = if (renaming.isFolder) KettuStrings.t("Rename folder") else KettuStrings.t("Rename file"),
+            confirmLabel = KettuStrings.t("Rename"),
+            confirmEnabled = valid && !crudBusy,
+            onConfirm = {
+                val parent = FilePath.folder(renaming.path)
+                val dest = if (parent.isEmpty()) trimmed else "$parent/$trimmed"
+                scope.launch {
+                    crudBusy = true
+                    runCatching {
+                        host.client.renameFile(projectPath, renaming.path, dest)
+                        renameTarget = null
+                        loadFiles()
+                        app.showToast(KettuStrings.t("Renamed"))
+                    }.onFailure { err ->
+                        app.showToast(err.message ?: KettuStrings.t("Rename failed"))
+                    }
+                    crudBusy = false
+                }
             },
-            text = {
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { if (!crudBusy) renameTarget = null },
+            content = {
                 KettuFormTextField(
                     value = renameDraft,
                     onValueChange = { renameDraft = it },
@@ -984,145 +996,77 @@ fun FilesPanelScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
-            confirmButton = {
-                TextButton(
-                    enabled = valid && !crudBusy,
-                    onClick = {
-                        val parent = FilePath.folder(renaming.path)
-                        val dest = if (parent.isEmpty()) trimmed else "$parent/$trimmed"
-                        scope.launch {
-                            crudBusy = true
-                            runCatching {
-                                host.client.renameFile(projectPath, renaming.path, dest)
-                                renameTarget = null
-                                loadFiles()
-                                app.showToast(KettuStrings.t("Renamed"))
-                            }.onFailure { err ->
-                                app.showToast(err.message ?: KettuStrings.t("Rename failed"))
-                            }
-                            crudBusy = false
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Rename"), color = if (valid) colors.control else colors.disabled)
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !crudBusy, onClick = { renameTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
         )
     }
 
     // Delete to Trash confirmation dialog
     val deleting = deleteTarget
     if (deleting != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { if (!crudBusy) deleteTarget = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete %@?", FilePath.name(deleting.path)),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
+            title = KettuStrings.tf("Delete %@?", FilePath.name(deleting.path)),
+            message = if (deleting.isFolder) {
+                KettuStrings.t("This folder and everything in it will be moved to the Trash on the computer.")
+            } else {
+                KettuStrings.t("This file will be moved to the Trash on the computer.")
             },
-            text = {
-                Text(
-                    text = if (deleting.isFolder) {
-                        KettuStrings.t("This folder and everything in it will be moved to the Trash on the computer.")
-                    } else {
-                        KettuStrings.t("This file will be moved to the Trash on the computer.")
-                    },
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !crudBusy,
-                    onClick = {
-                        scope.launch {
-                            crudBusy = true
-                            try {
-                                host.client.deleteFiles(projectPath, listOf(deleting.path), permanently = false)
-                                deleteTarget = null
-                                loadFiles()
-                                app.showToast(KettuStrings.t("Moved to Trash"))
-                            } catch (e: HostRpcException) {
-                                deleteTarget = null
-                                if (e.isTrashUnavailable) {
-                                    permanentDeleteTarget = deleting
-                                } else {
-                                    app.showToast(e.message ?: KettuStrings.t("Delete failed"))
-                                }
-                            } catch (e: Throwable) {
-                                deleteTarget = null
-                                app.showToast(e.message ?: KettuStrings.t("Delete failed"))
-                            }
-                            crudBusy = false
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            confirmEnabled = !crudBusy,
+            onConfirm = {
+                scope.launch {
+                    crudBusy = true
+                    try {
+                        host.client.deleteFiles(projectPath, listOf(deleting.path), permanently = false)
+                        deleteTarget = null
+                        loadFiles()
+                        app.showToast(KettuStrings.t("Moved to Trash"))
+                    } catch (e: HostRpcException) {
+                        deleteTarget = null
+                        if (e.isTrashUnavailable) {
+                            permanentDeleteTarget = deleting
+                        } else {
+                            app.showToast(e.message ?: KettuStrings.t("Delete failed"))
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+                    } catch (e: Throwable) {
+                        deleteTarget = null
+                        app.showToast(e.message ?: KettuStrings.t("Delete failed"))
+                    }
+                    crudBusy = false
                 }
             },
-            dismissButton = {
-                TextButton(enabled = !crudBusy, onClick = { deleteTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { if (!crudBusy) deleteTarget = null },
         )
     }
 
     // Permanent delete fallback when Trash is unavailable
     val permDeleting = permanentDeleteTarget
     if (permDeleting != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { if (!crudBusy) permanentDeleteTarget = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Delete %@ for good?", FilePath.name(permDeleting.path)),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.t("Trash isn’t available on this volume. Deleting removes it permanently and can’t be undone."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !crudBusy,
-                    onClick = {
-                        scope.launch {
-                            crudBusy = true
-                            runCatching {
-                                host.client.deleteFiles(projectPath, listOf(permDeleting.path), permanently = true)
-                                permanentDeleteTarget = null
-                                loadFiles()
-                                app.showToast(KettuStrings.t("Deleted"))
-                            }.onFailure { err ->
-                                permanentDeleteTarget = null
-                                app.showToast(err.message ?: KettuStrings.t("Delete failed"))
-                            }
-                            crudBusy = false
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete for good"), color = colors.dangerStrong)
+            title = KettuStrings.tf("Delete %@ for good?", FilePath.name(permDeleting.path)),
+            message = KettuStrings.t("Trash isn’t available on this volume. Deleting removes it permanently and can’t be undone."),
+            confirmLabel = KettuStrings.t("Delete for good"),
+            confirmDestructive = true,
+            confirmEnabled = !crudBusy,
+            onConfirm = {
+                scope.launch {
+                    crudBusy = true
+                    runCatching {
+                        host.client.deleteFiles(projectPath, listOf(permDeleting.path), permanently = true)
+                        permanentDeleteTarget = null
+                        loadFiles()
+                        app.showToast(KettuStrings.t("Deleted"))
+                    }.onFailure { err ->
+                        permanentDeleteTarget = null
+                        app.showToast(err.message ?: KettuStrings.t("Delete failed"))
+                    }
+                    crudBusy = false
                 }
             },
-            dismissButton = {
-                TextButton(enabled = !crudBusy, onClick = { permanentDeleteTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { if (!crudBusy) permanentDeleteTarget = null },
         )
     }
 }
@@ -1799,7 +1743,10 @@ fun FileViewerScreen(
             subtitle = folderSubtitle,
             onBack = onBack,
             trailing = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (previewKind != null && effectiveSourceText != null) {
                         Text(
                             text = if (isPreviewRendered) KettuStrings.t("Source (code)") else KettuStrings.t("Preview"),
@@ -1821,17 +1768,16 @@ fun FileViewerScreen(
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, CircleShape)
-                            .clickable(enabled = !downloadingFile) { downloadAndShareFile(preferOpen = false) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.Share, size = 16.dp, tint = colors.ink)
-                    }
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Share,
+                        contentDescription = KettuStrings.t("Share"),
+                        enabled = !downloadingFile,
+                        loading = downloadingFile,
+                        onClick = { downloadAndShareFile(preferOpen = false) },
+                        touchSize = 40.dp,
+                        iconSize = 17.dp,
+                        tint = colors.ink,
+                    )
                 }
             },
         )

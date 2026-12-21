@@ -58,6 +58,7 @@ import sh.kettu.android.system.NotificationReplySupport
 import sh.kettu.android.system.PendingWidgetApprovalCache
 import sh.kettu.android.system.WebRtcPeerSystem
 import sh.kettu.android.theme.AppearanceMode
+import sh.kettu.android.theme.DisplayScaleStep
 import sh.kettu.android.theme.TextSizeStep
 import sh.kettu.android.theme.ThemeSoundManager
 import sh.kettu.android.theme.ThemeStore
@@ -203,6 +204,7 @@ data class AppUiState(
     val ownRelayDiscoveries: List<OwnRelayDiscoverySummary> = listOfNotNull(ownRelayDiscovery),
     val appearance: AppearanceMode = AppearanceMode.System,
     val textSizeStep: TextSizeStep? = null,
+    val displayScaleStep: DisplayScaleStep? = null,
     val showTabBarLabels: Boolean = false,
     val language: String = "system",
     val languageVersion: Int = 0,
@@ -536,6 +538,7 @@ class AppModel(val context: Context) {
             ownRelayDiscoveries = ownRelayDiscoveryStore.summaries(),
             appearance = AppearanceMode.fromKey(prefs.getString("appearance", "system")),
             textSizeStep = if (prefs.contains("textSizeStep")) TextSizeStep.fromIndex(prefs.getInt("textSizeStep", 3)) else null,
+            displayScaleStep = if (prefs.contains("displayScaleStep")) DisplayScaleStep.fromIndex(prefs.getInt("displayScaleStep", DisplayScaleStep.Default.index)) else null,
             showTabBarLabels = prefs.getBoolean(KEY_SHOW_TAB_BAR_LABELS, false),
             language = prefs.getString("language", "system") ?: "system",
             appIcon = AppIconSwitcher.current(context),
@@ -1311,6 +1314,15 @@ class AppModel(val context: Context) {
         if (step == null) editor.remove("textSizeStep") else editor.putInt("textSizeStep", step.index)
         editor.apply()
         _state.update { it.copy(textSizeStep = step) }
+    }
+
+    /** Sets the COUI branch in-app DPI display scale preset (`null` follows the system density). */
+    fun setDisplayScaleStep(step: DisplayScaleStep?) {
+        val normalized = step?.takeUnless { it == DisplayScaleStep.Default }
+        val editor = prefs.edit()
+        if (normalized == null) editor.remove("displayScaleStep") else editor.putInt("displayScaleStep", normalized.index)
+        editor.apply()
+        _state.update { it.copy(displayScaleStep = normalized) }
     }
 
     /** Controls whether the phone floating bottom tab bar shows text labels beneath icons (defaults to icon-only). */

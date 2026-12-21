@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +56,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.kit.client.deleteListing
 import sh.kettu.kit.client.marketPublished
@@ -123,17 +122,11 @@ fun MarketListingScreen(
     val originPath = published?.origins?.get(listingId)?.path
     val iconUrl = published?.icons?.get(listingId)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        MarketTopBar(
-            title = "",
-            onBack = onBack,
-            showDivider = false,
-            trailing = {
+    MarketBlurredPage(
+        title = "",
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -234,13 +227,12 @@ fun MarketListingScreen(
                         )
                     }
                 }
-            },
-        )
-
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -663,61 +655,49 @@ fun MarketListingScreen(
     }
 
     confirmWithdrawVersion?.let { ver ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmWithdrawVersion = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Withdraw version %@?", ver)) },
-            text = { Text(KettuStrings.t("This version will no longer be offered to new installs.")) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmWithdrawVersion = null
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                host.client.withdrawVersion(listingId, ver)
-                                app.showToast(KettuStrings.t("Version withdrawn"))
-                                reload()
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Withdraw"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmWithdrawVersion = null }) {
-                    Text(KettuStrings.t("Cancel"))
+            title = KettuStrings.tf("Withdraw version %@?", ver),
+            message = KettuStrings.t("This version will no longer be offered to new installs."),
+            confirmLabel = KettuStrings.t("Withdraw"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmWithdrawVersion = null },
+            onConfirm = {
+                confirmWithdrawVersion = null
+                busy = true
+                scope.launch {
+                    runCatching {
+                        host.client.withdrawVersion(listingId, ver)
+                        app.showToast(KettuStrings.t("Version withdrawn"))
+                        reload()
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
         )
     }
 
     if (confirmDelete && listing != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmDelete = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Delete %@?", listing.name)) },
-            text = { Text(KettuStrings.t("All published versions will be permanently removed from Marketplace.")) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        busy = true
-                        scope.launch {
-                            runCatching {
-                                host.client.deleteListing(listing.id)
-                                host.marketplaceState.markCatalogDirty()
-                                app.showToast(KettuStrings.t("Listing deleted"))
-                                onBack()
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(KettuStrings.t("Delete"), color = colors.dangerStrong) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(KettuStrings.t("Cancel"))
+            title = KettuStrings.tf("Delete %@?", listing.name),
+            message = KettuStrings.t("All published versions will be permanently removed from Marketplace."),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { confirmDelete = false },
+            onConfirm = {
+                confirmDelete = false
+                busy = true
+                scope.launch {
+                    runCatching {
+                        host.client.deleteListing(listing.id)
+                        host.marketplaceState.markCatalogDirty()
+                        app.showToast(KettuStrings.t("Listing deleted"))
+                        onBack()
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
         )

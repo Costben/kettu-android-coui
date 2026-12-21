@@ -92,9 +92,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import sh.kettu.android.ui.common.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.itos.coui.effect.CouiFloatingMaterial
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.menu.CouiMenuDefaults
+import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
+import android.os.Build
 import android.view.WindowManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -120,6 +126,7 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.LocalAppLocked
+import sh.kettu.android.ui.common.LocalKettuWindowBackdrop
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.SessionIdCopyActions
 import sh.kettu.android.ui.common.copySessionIdToClipboard
@@ -181,7 +188,7 @@ import kotlin.math.roundToInt
 
 private enum class ModelPickerLevel { Main, More, Agents }
 
-private val FloatingMenuCardShape = RoundedCornerShape(20.dp)
+private val FloatingMenuCardShape = CouiMenuDefaults.shape
 private val FloatingMenuRowShape = RoundedCornerShape(12.dp)
 private val FloatingMenuEnterSpring = spring<Float>(
     dampingRatio = 0.84f,
@@ -287,6 +294,70 @@ private fun FloatingComposerMenuDialog(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val maxCardHeight = (maxHeight - 16.dp).coerceAtLeast(240.dp)
+            val dark = colors.isDark
+            val windowBackdrop = LocalKettuWindowBackdrop.current
+            val useGlass = Build.VERSION.SDK_INT >= 34 && windowBackdrop != null
+            val glassRenderer = if (useGlass) {
+                remember(windowBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+            } else {
+                null
+            }
+            val surfaceModifier = if (useGlass && glassRenderer != null && windowBackdrop != null) {
+                val blurPx = with(density) { 18.dp.toPx() }
+                val glassMat = remember(dark, blurPx) {
+                    if (dark) {
+                        CouiFloatingMaterial(
+                            firstColor = Color(0xD8242428),
+                            firstBlendMode = android.graphics.BlendMode.SRC_OVER,
+                            secondColor = Color(0x16FFFFFF),
+                            edgeAlpha = 0.30f,
+                            innerGlowAlpha = 0.04f,
+                            secondBlendMode = android.graphics.BlendMode.OVERLAY,
+                            blurRadius = blurPx,
+                            strokeType = 2,
+                            edgeWidthDp = 1.6f,
+                            innerGlowScale = 1.0f,
+                        )
+                    } else {
+                        CouiFloatingMaterial(
+                            firstColor = Color(0xF0FFFFFF),
+                            firstBlendMode = android.graphics.BlendMode.SRC_OVER,
+                            secondColor = Color.Transparent,
+                            edgeAlpha = 0.22f,
+                            innerGlowAlpha = 0.08f,
+                            secondBlendMode = android.graphics.BlendMode.SRC_OVER,
+                            blurRadius = blurPx,
+                            strokeType = 2,
+                            edgeWidthDp = 1.6f,
+                            innerGlowScale = 1.0f,
+                        )
+                    }
+                }
+                val glassShadow = remember(dark, density.density) {
+                    CouiTopAppBarButtonDefaults.shadow(
+                        dark = dark,
+                        capsule = false,
+                        density = density.density,
+                        contour = true,
+                        search = false,
+                        alphaScale = if (dark) 0.55f else 0.75f,
+                    )
+                }
+                Modifier.couiGlassPanel(
+                    backdrop = windowBackdrop,
+                    renderer = glassRenderer,
+                    dark = dark,
+                    shape = FloatingMenuCardShape,
+                    material = glassMat,
+                    shadow = glassShadow,
+                )
+            } else {
+                Modifier
+                    .kettuShadow(elevation = 18.dp, shape = FloatingMenuCardShape)
+                    .clip(FloatingMenuCardShape)
+                    .background(colors.raised)
+                    .border(0.5.dp, colors.line, FloatingMenuCardShape)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -300,10 +371,7 @@ private fun FloatingComposerMenuDialog(
                         translationY = (1f - p) * with(density) { 14.dp.toPx() }
                         transformOrigin = cardTransformOrigin
                     }
-                    .kettuShadow(elevation = 18.dp, shape = FloatingMenuCardShape)
-                    .clip(FloatingMenuCardShape)
-                    .background(colors.raised)
-                    .border(0.5.dp, colors.line, FloatingMenuCardShape)
+                    .then(surfaceModifier)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

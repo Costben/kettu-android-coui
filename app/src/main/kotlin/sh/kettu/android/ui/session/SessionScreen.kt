@@ -32,16 +32,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,7 +61,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -91,6 +94,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -111,8 +117,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostModel
@@ -141,7 +149,7 @@ import sh.kettu.android.ui.bots.isBotWorkHostRestricted
 import sh.kettu.android.ui.bots.resolveBotSessionSourceLabel
 import sh.kettu.android.ui.bots.resolveBotWorkApprovalRoute
 import sh.kettu.android.ui.bots.resolveBotWorkExecutionLevel
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.AttentionCountBadge
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.ConnectionStatusDot
@@ -831,7 +839,26 @@ fun SessionScreen(
 
     // 各类菜单、弹窗与状态
     var showTitleMenu by remember { mutableStateOf(false) }
+    var pendingTitleMenu by remember { mutableStateOf(false) }
     val titleMenuAnchor = rememberCouiMenuAnchor()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val latestImeBottomPx by rememberUpdatedState(imeBottomPx)
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+    val statusTopPx = WindowInsets.statusBars.getTop(density)
+    LaunchedEffect(pendingTitleMenu) {
+        if (!pendingTitleMenu) return@LaunchedEffect
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        withTimeoutOrNull(220L) {
+            snapshotFlow { latestImeBottomPx }.first { it == 0 }
+        }
+        pendingTitleMenu = false
+        showTitleMenu = true
+    }
     var showPanelsSheet by remember { mutableStateOf(false) }
     var showOutlineSheet by remember { mutableStateOf(false) }
     var showBranchesSheet by remember { mutableStateOf(false) }
@@ -1025,7 +1052,6 @@ fun SessionScreen(
     // JumpButton, WaitingBelowChip, RequestDock, and concentric Liquid Glass ComposerTray.
     val hazeState = rememberKettuHazeState()
     val couiBackdrop = rememberCouiBackdrop()
-    val density = LocalDensity.current
     val statusBarTop = rememberTopSafeInsetDp()
     var topChromeHeightPx by remember(sessionRef) { mutableIntStateOf(0) }
     val topChromeHeightDp = if (topChromeHeightPx > 0) {
@@ -2167,17 +2193,35 @@ fun SessionScreen(
                                             ) { showDeleteConfirm = true },
                                         )
                                     }
+                                    val reservedTopPx = if (topChromeHeightPx > 0) {
+                                        topChromeHeightPx
+                                    } else {
+                                        statusTopPx + with(density) { 54.dp.roundToPx() }
+                                    }
+                                    val titleMenuMaxHeight = with(density) {
+                                        val reservedBottomPx = maxOf(imeBottomPx, navBottomPx)
+                                        (windowInfo.containerSize.height - reservedTopPx - reservedBottomPx).toDp() - 24.dp
+                                    }.coerceIn(140.dp, 360.dp)
                                     KettuCouiMoreMenu(
                                         expanded = showTitleMenu,
                                         onDismissRequest = { showTitleMenu = false },
                                         items = menuItems,
                                         anchor = null,
                                         offset = androidx.compose.ui.unit.DpOffset(0.dp, 4.dp),
+                                        maxHeight = titleMenuMaxHeight,
                                         headerText = title,
                                     )
                                 },
                                 onBack = onBack,
-                                onTitleClick = { showTitleMenu = true },
+                                onTitleClick = {
+                                    if (latestImeBottomPx > 0) {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        pendingTitleMenu = true
+                                    } else {
+                                        showTitleMenu = true
+                                    }
+                                },
                                 onPanelsClick = {
                                     if (onOpenWorkbench != null) {
                                         onOpenWorkbench()
@@ -2849,33 +2893,19 @@ fun SessionScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete session?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.t("This permanently deletes the session history on this computer."),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
+            title = KettuStrings.t("Delete session?"),
+            message = KettuStrings.t("This permanently deletes the session history on this computer."),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                host.deleteSession(sessionRef.sessionId)
+                onBack()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        host.deleteSession(sessionRef.sessionId)
-                        onBack()
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showDeleteConfirm = false },
         )
     }
 
@@ -2905,31 +2935,28 @@ fun SessionScreen(
 
     val logContent = worktreeLogText
     if (logContent != null) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { worktreeLogText = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Worktree setup log"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 340.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.codeBlock)
-                        .verticalScroll(rememberScrollState())
-                        .padding(10.dp),
-                ) {
-                    SelectionContainer {
-                        Text(text = logContent, style = KettuType.code, color = colors.threadInk)
-                    }
+            title = KettuStrings.t("Worktree setup log"),
+            confirmLabel = KettuStrings.t("Close"),
+            onConfirm = { worktreeLogText = null },
+            dismissLabel = null,
+            onDismissAction = null,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 340.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.codeBlock)
+                    .verticalScroll(rememberScrollState())
+                    .padding(10.dp),
+            ) {
+                SelectionContainer {
+                    Text(text = logContent, style = KettuType.code, color = colors.threadInk)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { worktreeLogText = null }) {
-                    Text(KettuStrings.t("Close"), color = colors.control)
-                }
-            },
-        )
+            }
+        }
     }
 
     if (showSideChat) {
@@ -3896,30 +3923,14 @@ private fun RenameSessionDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = Palette.colors
-    var value by remember { mutableStateOf(currentTitle) }
-    AlertDialog(
+    sh.kettu.android.ui.common.KettuCouiInputDialog(
+        initialValue = currentTitle,
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = { Text(KettuStrings.t("Rename session"), style = KettuType.navTitle, color = colors.ink) },
-        text = {
-            KettuDialogTextField(
-                value = value,
-                onValueChange = { value = it },
-                placeholder = KettuStrings.t("Leave empty for automatic title"),
-                singleLine = true,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(value.trim()) }) {
-                Text(KettuStrings.t("Save"), color = colors.control)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
+        title = KettuStrings.t("Rename session"),
+        placeholder = KettuStrings.t("Leave empty for automatic title"),
+        dismissLabel = KettuStrings.t("Cancel"),
+        confirmLabel = KettuStrings.t("Save"),
+        onConfirm = { next -> onConfirm(next.trim()) },
     )
 }
 

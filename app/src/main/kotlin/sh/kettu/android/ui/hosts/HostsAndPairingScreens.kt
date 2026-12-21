@@ -64,10 +64,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,9 +89,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -200,12 +209,14 @@ internal fun HostPageTopBar(
     subtitlePlatform: String? = null,
     onBack: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    surfaceColor: Color = Palette.colors.app,
 ) {
     val colors = Palette.colors
     KettuBlurredTopBarContainer(
-        modifier = Modifier.fillMaxWidth(),
-        surfaceColor = colors.app,
-        backgroundAlpha = 0.86f,
+        modifier = modifier.fillMaxWidth(),
+        surfaceColor = surfaceColor,
+        backgroundAlpha = 0.84f,
     ) {
         Row(
             modifier = Modifier
@@ -383,6 +394,65 @@ internal fun HostNavRow(
 }
 
 /** 卡片内部发丝分割线。 */
+/**
+ * Host secondary-page scaffold overlaying [HostPageTopBar] above scrolling content so COUI-Kit's
+ * progressive blur genuinely blurs cards passing underneath the top bar.
+ */
+@Composable
+internal fun HostBlurredPage(
+    title: String,
+    subtitle: String? = null,
+    titlePlatform: String? = null,
+    subtitlePlatform: String? = null,
+    onBack: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+    surfaceColor: Color = Palette.colors.desk,
+    content: @Composable (topOverlayPadding: Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    val couiBackdrop = rememberCouiBackdrop()
+    val statusTop = rememberTopSafeInsetDp()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = if (topBarHeightPx > 0) {
+        with(density) { topBarHeightPx.toDp() }
+    } else {
+        statusTop + 54.dp
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaceColor)
+            .navigationBarsPadding(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .couiBackdrop(couiBackdrop)
+                .background(surfaceColor),
+        ) {
+            content(topBarHeightDp)
+        }
+        CompositionLocalProvider(
+            LocalCouiContentBackdrop provides couiBackdrop,
+            LocalInsideCouiTopAppBarSurface provides true,
+        ) {
+            HostPageTopBar(
+                title = title,
+                subtitle = subtitle,
+                titlePlatform = titlePlatform,
+                subtitlePlatform = subtitlePlatform,
+                onBack = onBack,
+                trailing = trailing,
+                surfaceColor = surfaceColor,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { topBarHeightPx = it.height },
+            )
+        }
+    }
+}
+
 @Composable
 internal fun HostCardDivider(startIndent: Dp = 14.dp) {
     HorizontalDivider(
@@ -734,49 +804,43 @@ fun HostsListScreen(
             hasLocalAndroidUpdate
         )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Computers"),
-            onBack = onBack,
-            trailing = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (onlineHosts.isNotEmpty()) {
-                        if (fleetState.checkingAll) {
-                            Box(
-                                modifier = Modifier.size(36.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                DotMatrix(size = 15.dp, color = colors.ink3)
-                            }
-                        } else {
-                            HostTopBarIconButton(
-                                icon = KettuIcon.Refresh,
-                                onClick = { app.fleetUpdates.checkAll(ui.hosts) },
-                                contentDescription = KettuStrings.t("Check all updates"),
-                            )
+    HostBlurredPage(
+        title = KettuStrings.t("Computers"),
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+            ) {
+                if (onlineHosts.isNotEmpty()) {
+                    if (fleetState.checkingAll) {
+                        Box(
+                            modifier = Modifier.size(40.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DotMatrix(size = 15.dp, color = colors.ink3)
                         }
+                    } else {
+                        HostTopBarIconButton(
+                            icon = KettuIcon.Refresh,
+                            onClick = { app.fleetUpdates.checkAll(ui.hosts) },
+                            contentDescription = KettuStrings.t("Check all updates"),
+                        )
                     }
-                    HostTopBarIconButton(
-                        icon = KettuIcon.Plus,
-                        onClick = { onNavigate(AppRoute.AddComputer) },
-                        contentDescription = KettuStrings.t("Add a computer"),
-                    )
                 }
-            },
-        )
-
+                HostTopBarIconButton(
+                    icon = KettuIcon.Plus,
+                    onClick = { onNavigate(AppRoute.AddComputer) },
+                    contentDescription = KettuStrings.t("Add a computer"),
+                )
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(top = topOverlayPadding + 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (pairingState.dismissedCards.isNotEmpty()) {
@@ -1771,35 +1835,34 @@ fun AddComputerScreen(
         loadOwnRelayHosts()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Add a computer"),
-            onBack = onBack,
-            trailing = if (isSignedIn || ui.ownRelayDiscoveries.isNotEmpty()) {
-                {
-                    HostTopBarIconButton(
-                        icon = KettuIcon.Refresh,
-                        enabled = !loadingDiscovery && !loadingOwnRelay,
-                        onClick = {
-                            scope.launch {
-                                if (isSignedIn) loadAccountComputers()
-                                if (ui.ownRelayDiscoveries.isNotEmpty()) loadOwnRelayHosts()
-                            }
-                        },
-                    )
-                }
-            } else null,
-        )
-
+    HostBlurredPage(
+        title = KettuStrings.t("Add a computer"),
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = if (isSignedIn || ui.ownRelayDiscoveries.isNotEmpty()) {
+            {
+                HostTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    enabled = !loadingDiscovery && !loadingOwnRelay,
+                    onClick = {
+                        scope.launch {
+                            if (isSignedIn) loadAccountComputers()
+                            if (ui.ownRelayDiscoveries.isNotEmpty()) loadOwnRelayHosts()
+                        }
+                    },
+                )
+            }
+        } else null,
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // 同账号发现区域（仅已登录账号展示）
@@ -3110,18 +3173,17 @@ fun PairingScreen(
         startPairing(initialLink)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Pair a computer"),
-            onBack = onBack,
-        )
-
-        // 双模式分段切换：Scan QR / Paste link
+    HostBlurredPage(
+        title = KettuStrings.t("Pair a computer"),
+        onBack = onBack,
+        surfaceColor = colors.desk,
+    ) { topOverlayPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topOverlayPadding),
+        ) {
+            // 双模式分段切换：Scan QR / Paste link
         KettuSegmentedControl(
             options = listOf(
                 PairingTabMode.Scan to KettuStrings.t("Scan QR"),
@@ -3640,6 +3702,7 @@ fun PairingScreen(
                 }
             }
         }
+        }
     }
 
     pairedSuccessHost?.let { paired ->
@@ -3726,9 +3789,10 @@ internal fun PairedHostSuccessSheet(
         ) {
             Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colors.successTint),
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(colors.successTint)
+                    .border(1.dp, colors.success.copy(alpha = 0.22f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 KettuIconView(icon = KettuIcon.CheckCircle, size = 28.dp, tint = colors.success)
@@ -3793,14 +3857,18 @@ internal fun PairedHostSuccessSheet(
 
             // D4 strictly pure one-way connection disclosure (never offers a reverse-pair shortcut).
             HostBanner(
-                text = KettuStrings.tf(
-                    "%@ This %@ can access %@. %@ does not gain access to this %@.",
-                    KettuStrings.t("One-way connection:"),
-                    deviceWord,
-                    host.name,
-                    host.name,
-                    deviceWord,
-                ),
+                text = if (KettuStrings.isChinese()) {
+                    "单向连接：此设备可以访问 ${host.name}，${host.name} 不会获得访问此设备的权限。"
+                } else {
+                    KettuStrings.tf(
+                        "%@ This %@ can access %@. %@ does not gain access to this %@.",
+                        KettuStrings.t("One-way connection:"),
+                        deviceWord,
+                        host.name,
+                        host.name,
+                        deviceWord,
+                    )
+                },
                 icon = KettuIcon.ShieldCheck,
                 tone = "info",
             )
@@ -3815,22 +3883,25 @@ internal fun PairedHostSuccessSheet(
             var deviceNameDraft by remember(host.id) { mutableStateOf(initialDeviceLabel) }
             var savingName by remember { mutableStateOf(false) }
 
-            KettuCard(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = colors.subtle,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = KettuStrings.tf("How %@ sees this %@", host.name, deviceWord),
-                        style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
-                        color = colors.ink2,
-                    )
-                    HostTextField(
-                        value = deviceNameDraft,
-                        onValueChange = { deviceNameDraft = it.take(64) },
-                        placeholder = initialDeviceLabel,
-                    )
-                }
+                Text(
+                    text = if (KettuStrings.isChinese()) {
+                        "${host.name} 看到的这台设备"
+                    } else {
+                        KettuStrings.tf("How %@ sees this %@", host.name, deviceWord)
+                    },
+                    style = KettuType.facts.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                    color = colors.ink2,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                HostTextField(
+                    value = deviceNameDraft,
+                    onValueChange = { deviceNameDraft = it.take(64) },
+                    placeholder = initialDeviceLabel,
+                )
             }
 
             Spacer(Modifier.height(4.dp))

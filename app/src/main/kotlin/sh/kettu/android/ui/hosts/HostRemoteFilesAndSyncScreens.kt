@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,12 +57,15 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
+import sh.kettu.android.ui.common.KettuCouiActionDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
-import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
@@ -196,65 +198,64 @@ internal fun HostFileBrowserScreen(
 
     LaunchedEffect(host.id) { loadRoots() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = if (KettuStrings.isChinese()) "主机文件" else "Host files",
-            subtitle = currentDir?.path ?: hostUi.name,
-            subtitlePlatform = if (currentDir?.path == null) hostUi.platform else null,
-            onBack = {
-                val parent = currentDir?.parent
-                if (parent != null) {
-                    scope.launch { openDir(parent) }
-                } else {
-                    onBack()
+    HostBlurredPage(
+        title = if (KettuStrings.isChinese()) "主机文件" else "Host files",
+        subtitle = currentDir?.path ?: hostUi.name,
+        subtitlePlatform = if (currentDir?.path == null) hostUi.platform else null,
+        onBack = {
+            val parent = currentDir?.parent
+            if (parent != null) {
+                scope.launch { openDir(parent) }
+            } else {
+                onBack()
+            }
+        },
+        surfaceColor = colors.desk,
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.card)
+                        .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
+                        .clickable(enabled = !busy && currentDir != null) {
+                            includeHidden = !includeHidden
+                            currentDir?.path?.let { p -> scope.launch { openDir(p) } }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KettuIconView(
+                        icon = if (includeHidden) KettuIcon.Eye else KettuIcon.EyeOff,
+                        size = 16.dp,
+                        tint = colors.ink,
+                    )
                 }
-            },
-            trailing = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-                            .clickable(enabled = !busy && currentDir != null) {
-                                includeHidden = !includeHidden
-                                currentDir?.path?.let { p -> scope.launch { openDir(p) } }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(
-                            icon = if (includeHidden) KettuIcon.Eye else KettuIcon.EyeOff,
-                            size = 16.dp,
-                            tint = colors.ink,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-                            .clickable(enabled = !busy && currentDir != null) {
-                                newFolderName = ""
-                                showNewFolderDialog = true
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.FolderAdd, size = 16.dp, tint = colors.ink)
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.card)
+                        .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
+                        .clickable(enabled = !busy && currentDir != null) {
+                            newFolderName = ""
+                            showNewFolderDialog = true
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KettuIconView(icon = KettuIcon.FolderAdd, size = 16.dp, tint = colors.ink)
                 }
-            },
-        )
-
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -441,105 +442,82 @@ internal fun HostFileBrowserScreen(
     }
 
     viewingTextFile?.let { (name, text) ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { viewingTextFile = null },
-            title = { Text(text = name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
-                SelectionContainer {
-                    Text(
-                        text = text.take(12_000),
-                        style = KettuType.facts,
-                        color = colors.ink,
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewingTextFile = null }) {
-                    Text(KettuStrings.t("Done"))
-                }
-            },
-        )
+            title = name,
+            confirmLabel = KettuStrings.t("Done"),
+            onConfirm = { viewingTextFile = null },
+            dismissLabel = null,
+            onDismissAction = null,
+        ) {
+            SelectionContainer {
+                Text(
+                    text = text.take(12_000),
+                    style = KettuType.facts,
+                    color = colors.ink,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
+        }
     }
 
     if (showNewFolderDialog) {
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = newFolderName,
             onDismissRequest = { showNewFolderDialog = false },
-            title = { Text(if (KettuStrings.isChinese()) "新建文件夹" else "New folder") },
-            text = {
-                KettuFormTextField(
-                    value = newFolderName,
-                    onValueChange = { newFolderName = it },
-                    singleLine = true,
-                    placeholder = if (KettuStrings.isChinese()) "文件夹名称" else "Folder name",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newFolderName.trim().isNotEmpty() && !busy,
-                    onClick = {
-                        val base = currentDir?.path ?: return@TextButton
-                        val name = newFolderName.trim()
-                        showNewFolderDialog = false
-                        scope.launch {
-                            busy = true
-                            runCatching {
-                                val sep = if (base.contains('\\')) '\\' else '/'
-                                val nextPath = base.trimEnd('/', '\\') + sep + name
-                                host.client.fsMkdir(nextPath)
-                                openDir(base)
-                            }.onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) {
-                    Text(if (KettuStrings.isChinese()) "创建" else "Create")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewFolderDialog = false }) {
-                    Text(KettuStrings.t("Cancel"))
+            title = if (KettuStrings.isChinese()) "新建文件夹" else "New folder",
+            placeholder = if (KettuStrings.isChinese()) "文件夹名称" else "Folder name",
+            confirmLabel = if (KettuStrings.isChinese()) "创建" else "Create",
+            dismissLabel = KettuStrings.t("Cancel"),
+            allowEmpty = false,
+            onConfirm = { raw ->
+                val base = currentDir?.path ?: return@KettuCouiInputDialog
+                if (busy) return@KettuCouiInputDialog
+                val name = raw.trim()
+                if (name.isEmpty()) return@KettuCouiInputDialog
+                newFolderName = name
+                showNewFolderDialog = false
+                scope.launch {
+                    busy = true
+                    runCatching {
+                        val sep = if (base.contains('\\')) '\\' else '/'
+                        val nextPath = base.trimEnd('/', '\\') + sep + name
+                        host.client.fsMkdir(nextPath)
+                        openDir(base)
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
         )
     }
 
     pendingDelete?.let { entry ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(if (KettuStrings.isChinese()) "删除 ${entry.name}？" else "Delete ${entry.name}?") },
-            text = {
-                Text(
-                    if (KettuStrings.isChinese()) "可用时会移入主机回收站。" else "Moves this item to Trash on the host when available.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val dirPath = currentDir?.path
-                        pendingDelete = null
-                        scope.launch {
-                            busy = true
-                            runCatching {
-                                host.client.fsDelete(entry.path, permanently = false)
-                                withContext(Dispatchers.IO) {
-                                    RemoteDownloadCache(context.cacheDir).evictLogicalFile(
-                                        hostId = host.id,
-                                        remotePath = entry.path,
-                                    )
-                                }
-                                if (dirPath != null) openDir(dirPath)
-                            }.onFailure { error = it.message }
-                            busy = false
+            title = if (KettuStrings.isChinese()) "删除 ${entry.name}？" else "Delete ${entry.name}?",
+            message = if (KettuStrings.isChinese()) "可用时会移入主机回收站。" else "Moves this item to Trash on the host when available.",
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                val dirPath = currentDir?.path
+                pendingDelete = null
+                scope.launch {
+                    busy = true
+                    runCatching {
+                        host.client.fsDelete(entry.path, permanently = false)
+                        withContext(Dispatchers.IO) {
+                            RemoteDownloadCache(context.cacheDir).evictLogicalFile(
+                                hostId = host.id,
+                                remotePath = entry.path,
+                            )
                         }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(KettuStrings.t("Cancel"))
+                        if (dirPath != null) openDir(dirPath)
+                    }.onFailure { error = it.message }
+                    busy = false
                 }
             },
         )
@@ -616,36 +594,35 @@ fun HostCloudSyncScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Cloud sync"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                if (busy || sync?.status == "syncing") {
-                    Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                        DotMatrix(size = 14.dp, color = colors.control)
-                    }
-                } else {
-                    KettuButton(
-                        text = KettuStrings.t("Sync now"),
-                        compact = true,
-                        enabled = !busy && sync?.enabled == true && sync?.keyInitialized == true,
-                        onClick = { mutate { host.client.syncNow() } },
-                    )
+    HostBlurredPage(
+        title = KettuStrings.t("Cloud sync"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            if (busy || sync?.status == "syncing") {
+                Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                    DotMatrix(size = 14.dp, color = colors.control)
                 }
-            },
-        )
-
+            } else {
+                KettuButton(
+                    text = KettuStrings.t("Sync now"),
+                    compact = true,
+                    enabled = !busy && sync?.enabled == true && sync?.keyInitialized == true,
+                    onClick = { mutate { host.client.syncNow() } },
+                )
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!error.isNullOrBlank()) {
@@ -995,34 +972,38 @@ fun HostCloudSyncScreen(
 
     // Peer picker for requesting key handoff when multiple peers are online
     if (showPeerPicker && sync != null) {
-        AlertDialog(
+        val st = sync!!
+        KettuCouiActionDialog(
             onDismissRequest = { showPeerPicker = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Choose source computer"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sync!!.onlinePeers.forEach { peer ->
-                        KettuButton(
-                            text = peer.name.ifBlank { peer.hostId },
-                            style = KettuButtonStyle.Subtle,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                showPeerPicker = false
-                                mutate {
-                                    host.client.requestSyncKeyHandoff(peer.hostId).also {
-                                        app.showToast(KettuStrings.t("Key transfer requested"))
-                                    }
+            title = KettuStrings.t("Choose source computer"),
+            actions = listOf(
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Cancel"),
+                        onClick = { showPeerPicker = false },
+                        style = CouiButtonStyle.Secondary,
+                    ),
+                ),
+            ),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                st.onlinePeers.forEach { peer ->
+                    KettuButton(
+                        text = peer.name.ifBlank { peer.hostId },
+                        style = KettuButtonStyle.Subtle,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showPeerPicker = false
+                            mutate {
+                                host.client.requestSyncKeyHandoff(peer.hostId).also {
+                                    app.showToast(KettuStrings.t("Key transfer requested"))
                                 }
-                            },
-                        )
-                    }
+                            }
+                        },
+                    )
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showPeerPicker = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-            },
-        )
+            }
+        }
     }
 }
 

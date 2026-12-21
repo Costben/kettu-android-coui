@@ -342,17 +342,15 @@ private fun HostFolderBrowserContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
-                    .clickable(enabled = !opening, onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(icon = KettuIcon.Close, size = 15.dp, tint = colors.ink)
-            }
+            KettuTopBarIconButton(
+                icon = KettuIcon.Close,
+                contentDescription = KettuStrings.t("Close"),
+                enabled = !opening,
+                onClick = onDismiss,
+                touchSize = 40.dp,
+                iconSize = 16.dp,
+                tint = colors.ink,
+            )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -372,26 +370,20 @@ private fun HostFolderBrowserContent(
             }
 
             // 切换手动路径输入框：预填带尾随分隔符的目录路径，防止防抖后被主机按末斜杠切回父目录
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (editingPath) colors.primaryBg else colors.card)
-                    .border(0.5.dp, if (editingPath) colors.control else colors.line, CircleShape)
-                    .clickable(enabled = !opening) {
-                        editingPath = !editingPath
-                        if (editingPath) {
-                            typedPath = if (shownDir.endsWith(sep)) shownDir else "$shownDir$sep"
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(
-                    icon = KettuIcon.Search,
-                    size = 15.dp,
-                    tint = if (editingPath) colors.control else colors.ink2,
-                )
-            }
+            KettuTopBarIconButton(
+                icon = KettuIcon.Search,
+                contentDescription = KettuStrings.t("Search"),
+                enabled = !opening,
+                onClick = {
+                    editingPath = !editingPath
+                    if (editingPath) {
+                        typedPath = if (shownDir.endsWith(sep)) shownDir else "$shownDir$sep"
+                    }
+                },
+                touchSize = 40.dp,
+                iconSize = 16.dp,
+                tint = if (editingPath) colors.control else colors.ink,
+            )
 
             // 返回上一级目录按钮
             if (parentDir != null) {

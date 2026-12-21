@@ -77,6 +77,26 @@ enum class TextSizeStep(val index: Int, val scale: Float, val label: String) {
     }
 }
 
+/**
+ * In-app display scale (DPI) presets for the COUI branch (`null` follows system density).
+ * Lower values increase information density; higher values enlarge UI elements uniformly.
+ */
+enum class DisplayScaleStep(val index: Int, val scale: Float, val percentLabel: String) {
+    XSmall(0, 0.80f, "80%"),
+    Small(1, 0.85f, "85%"),
+    Compact(2, 0.90f, "90%"),
+    Snug(3, 0.95f, "95%"),
+    Default(4, 1.00f, "100%"),
+    Large(5, 1.05f, "105%"),
+    Larger(6, 1.10f, "110%"),
+    XLarge(7, 1.15f, "115%"),
+    XXLarge(8, 1.25f, "125%");
+
+    companion object {
+        fun fromIndex(index: Int?): DisplayScaleStep? = index?.let { i -> entries.firstOrNull { it.index == i } }
+    }
+}
+
 @OptIn(ExperimentalTextApi::class)
 val KettuMonoFont = FontFamily(
     Font(
@@ -296,6 +316,7 @@ private fun buildMaterialColorScheme(colors: KettuColors) = if (colors.isDark) {
 fun KettuTheme(
     appearance: AppearanceMode = AppearanceMode.System,
     textSizeStep: TextSizeStep? = null,
+    displayScaleStep: DisplayScaleStep? = null,
     languageVersion: Int = 0,
     appIcon: KettuAppIcon = KettuAppIcon.Default,
     themeStore: ThemeStore? = null,
@@ -342,10 +363,13 @@ fun KettuTheme(
     }
     val m3Scheme = remember(colors) { buildMaterialColorScheme(colors) }
 
-    // Text size stays strictly controlled by the user's Appearance setting; themes never override it.
+    // Text size and in-app DPI scale stay controlled by the user's Appearance settings; themes never override them.
     val currentDensity = LocalDensity.current
-    val effectiveDensity = if (textSizeStep != null) {
-        Density(density = currentDensity.density, fontScale = textSizeStep.scale)
+    val effectiveDensity = if (textSizeStep != null || displayScaleStep != null) {
+        Density(
+            density = currentDensity.density * (displayScaleStep?.scale ?: 1f),
+            fontScale = textSizeStep?.scale ?: currentDensity.fontScale,
+        )
     } else {
         currentDensity
     }

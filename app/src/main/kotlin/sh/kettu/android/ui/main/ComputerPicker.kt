@@ -66,6 +66,7 @@ import android.os.Build
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.shape.CouiShape
+import com.itos.coui.sheet.CouiSheetButton
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -584,6 +585,28 @@ internal fun ComputerPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = colors.desk,
+        leadingButton = CouiSheetButton(
+            onClick = onDismiss,
+            label = null,
+            modifier = Modifier.semantics { contentDescription = KettuStrings.t("Close") },
+            icon = { KettuIconView(icon = KettuIcon.Close, size = 18.dp, tint = colors.ink2) },
+        ),
+        titleContent = {
+            Text(
+                text = KettuStrings.t("Computers"),
+                style = KettuType.navTitle.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingButton = CouiSheetButton(
+            onClick = { onNavigate(AppRoute.AddComputer) },
+            label = null,
+            modifier = Modifier.semantics { contentDescription = KettuStrings.t("Add a computer") },
+            icon = { KettuIconView(icon = KettuIcon.Plus, size = 19.dp, tint = colors.ink) },
+        ),
     ) {
         Column(
             modifier = Modifier
@@ -592,44 +615,10 @@ internal fun ComputerPickerSheet(
                 .verticalScroll(scrollState, enabled = draggedHostId == null)
                 .padding(bottom = 12.dp),
         ) {
-            // Left-aligned header: COUI 40dp buttons flush with 16dp cards, title next to close button.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PickerHeaderCircleButton(
-                    icon = KettuIcon.Close,
-                    iconSize = 14.dp,
-                    tint = colors.ink2,
-                    contentDescription = KettuStrings.t("Close"),
-                    onClick = onDismiss,
-                )
-                Text(
-                    text = KettuStrings.t("Computers"),
-                    style = KettuType.navTitle.copy(fontSize = 16.sp, lineHeight = 22.sp),
-                    color = colors.ink,
-                    textAlign = TextAlign.Start,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                PickerHeaderCircleButton(
-                    icon = KettuIcon.Plus,
-                    iconSize = 15.dp,
-                    tint = colors.ink,
-                    contentDescription = KettuStrings.t("Add a computer"),
-                    onClick = { onNavigate(AppRoute.AddComputer) },
-                )
-            }
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (hosts.isNotEmpty()) {
@@ -926,29 +915,6 @@ internal fun ComputerPickerSheet(
             }
         }
     }
-}
-
-/** Top-bar circular button inside [ComputerPickerSheet] backed by COUI-Kit [KettuTopBarIconButton]. */
-@Composable
-private fun PickerHeaderCircleButton(
-    icon: KettuIcon,
-    iconSize: Dp,
-    tint: Color,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    KettuTopBarIconButton(
-        icon = icon,
-        contentDescription = contentDescription,
-        onClick = onClick,
-        modifier = modifier,
-        touchSize = 40.dp,
-        iconSize = iconSize,
-        tint = tint,
-        couiBackdrop = null,
-        fallbackSurfaceColor = Palette.colors.desk,
-    )
 }
 
 /** 电脑选择弹窗内的紧凑选项行（52dp 最小高、22dp 等宽图标槽、完整贴边按压态）。 */

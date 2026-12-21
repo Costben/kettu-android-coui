@@ -35,9 +35,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import android.os.Build
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import com.itos.coui.effect.CouiFloatingMaterial
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.menu.CouiMenuDefaults
+import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
+import sh.kettu.android.ui.common.LocalKettuWindowBackdrop
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -242,7 +250,73 @@ private fun PlanListPopover(
         }
     }
 
-    val popoverShape = RoundedCornerShape(20.dp)
+    val popoverShape = CouiMenuDefaults.shape
+    val dark = colors.isDark
+    val density = LocalDensity.current
+    val windowBackdrop = LocalKettuWindowBackdrop.current
+    val useGlass = Build.VERSION.SDK_INT >= 34 && windowBackdrop != null
+    val glassRenderer = if (useGlass) {
+        remember(windowBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
+    val surfaceModifier = if (useGlass && glassRenderer != null && windowBackdrop != null) {
+        val blurPx = with(density) { 16.dp.toPx() }
+        val glassMat = remember(dark, blurPx) {
+            if (dark) {
+                CouiFloatingMaterial(
+                    firstColor = Color(0xCC242428),
+                    firstBlendMode = android.graphics.BlendMode.SRC_OVER,
+                    secondColor = Color(0x16FFFFFF),
+                    edgeAlpha = 0.30f,
+                    innerGlowAlpha = 0.04f,
+                    secondBlendMode = android.graphics.BlendMode.OVERLAY,
+                    blurRadius = blurPx,
+                    strokeType = 2,
+                    edgeWidthDp = 1.6f,
+                    innerGlowScale = 1.0f,
+                )
+            } else {
+                CouiFloatingMaterial(
+                    firstColor = Color(0xEBFFFFFF),
+                    firstBlendMode = android.graphics.BlendMode.SRC_OVER,
+                    secondColor = Color.Transparent,
+                    edgeAlpha = 0.22f,
+                    innerGlowAlpha = 0.08f,
+                    secondBlendMode = android.graphics.BlendMode.SRC_OVER,
+                    blurRadius = blurPx,
+                    strokeType = 2,
+                    edgeWidthDp = 1.6f,
+                    innerGlowScale = 1.0f,
+                )
+            }
+        }
+        val glassShadow = remember(dark, density.density) {
+            CouiTopAppBarButtonDefaults.shadow(
+                dark = dark,
+                capsule = false,
+                density = density.density,
+                contour = true,
+                search = false,
+                alphaScale = if (dark) 0.55f else 0.75f,
+            )
+        }
+        Modifier.couiGlassPanel(
+            backdrop = windowBackdrop,
+            renderer = glassRenderer,
+            dark = dark,
+            shape = popoverShape,
+            material = glassMat,
+            shadow = glassShadow,
+        )
+    } else {
+        Modifier.kettuRaised(
+            raise = KettuRaise.Popover,
+            shape = popoverShape,
+            fill = colors.raised,
+            borderColor = colors.line,
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -250,12 +324,7 @@ private fun PlanListPopover(
             .widthIn(min = 240.dp, max = 360.dp)
             .fillMaxWidth()
             .heightIn(max = 332.dp)
-            .kettuRaised(
-                raise = KettuRaise.Popover,
-                shape = popoverShape,
-                fill = colors.raised,
-                borderColor = colors.line,
-            ),
+            .then(surfaceModifier),
     ) {
         LazyColumn(
             state = listState,

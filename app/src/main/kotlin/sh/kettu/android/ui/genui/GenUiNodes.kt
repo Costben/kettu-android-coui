@@ -36,11 +36,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import com.itos.coui.picker.CalendarPicker
 import com.itos.coui.picker.CouiCalendarDefaults
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuCheckbox
 import sh.kettu.android.ui.common.KettuRadioButton
 import sh.kettu.android.ui.common.KettuSlider
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1995,36 +1994,26 @@ private fun DatePickerNodeView(node: GenUiNode.DatePicker, ctx: GenUiRenderConte
             }
         }
         var pendingDate by remember(showDialog, initialDate) { mutableStateOf(initialDate) }
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { showDialog = false },
-            containerColor = colors.card,
-            text = {
-                CalendarPicker(
-                    value = pendingDate,
-                    onValueChange = { pendingDate = it },
-                    dark = colors.isDark,
-                    accent = colors.control,
-                    minDate = minDate ?: LocalDate.of(1900, 1, 1),
-                    maxDate = maxDate ?: LocalDate.of(2100, 12, 31),
-                    colors = CouiCalendarDefaults.colors(colors.isDark),
-                )
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = {
+                ctx.onChange(node.bind, GenUiValue.Str(pendingDate.toString()))
+                showDialog = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        ctx.onChange(node.bind, GenUiValue.Str(pendingDate.toString()))
-                        showDialog = false
-                    },
-                ) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-        )
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { showDialog = false },
+        ) {
+            CalendarPicker(
+                value = pendingDate,
+                onValueChange = { pendingDate = it },
+                dark = colors.isDark,
+                accent = colors.control,
+                minDate = minDate ?: LocalDate.of(1900, 1, 1),
+                maxDate = maxDate ?: LocalDate.of(2100, 12, 31),
+                colors = CouiCalendarDefaults.colors(colors.isDark),
+            )
+        }
     }
 }
 

@@ -1,6 +1,5 @@
 package sh.kettu.android.ui.bots
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +30,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -60,6 +58,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
@@ -74,13 +75,11 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.ConnectionStatusDot
-import sh.kettu.android.ui.common.Dialog
-import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.KettuCouiActionDialog
+import sh.kettu.android.ui.common.KettuCouiLoadingDialog
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
-import sh.kettu.android.ui.common.KettuButton
-import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
@@ -993,108 +992,91 @@ internal fun BotDeleteConfirmDialog(
         }
     }
 
-    Dialog(onDismissRequest = { if (!deleting) onDismiss() }) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.card,
-            border = BorderStroke(0.5.dp, colors.line),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.dangerTint),
-                        contentAlignment = Alignment.Center,
+    if (deleting) {
+        KettuCouiLoadingDialog(
+            message = KettuStrings.t("Deleting…"),
+            onDismissRequest = {},
+            dismissOnClickOutside = false,
+        )
+    } else {
+        KettuCouiActionDialog(
+            onDismissRequest = onDismiss,
+            actions = listOf(
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Delete Bot (Keep sessions)"),
+                        onClick = { performDelete(keepSessions = true) },
+                        style = CouiButtonStyle.Primary,
+                        colors = CouiDialogDefaults.primaryActionColors(colors.dangerStrong),
+                    ),
+                ),
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Delete Bot & sessions"),
+                        onClick = { performDelete(keepSessions = false) },
+                        style = CouiButtonStyle.Primary,
+                        colors = CouiDialogDefaults.primaryActionColors(colors.dangerStrong),
+                    ),
+                ),
+                listOf(
+                    CouiDialogAction(
+                        text = KettuStrings.t("Cancel"),
+                        onClick = onDismiss,
+                        style = CouiButtonStyle.Secondary,
+                    ),
+                ),
+            ),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        KettuIconView(icon = KettuIcon.Trash, size = 18.dp, tint = colors.dangerStrong)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.dangerTint),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            KettuIconView(icon = KettuIcon.Trash, size = 18.dp, tint = colors.dangerStrong)
+                        }
+                        Text(
+                            text = KettuStrings.tf("Delete %@?", bot.name),
+                            style = KettuType.navTitle,
+                            color = colors.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
+
                     Text(
-                        text = KettuStrings.tf("Delete %@?", bot.name),
-                        style = KettuType.navTitle,
-                        color = colors.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        text = KettuStrings.t("Choose whether historical work sessions should stay in your project lists as normal sessions."),
+                        style = KettuType.facts,
+                        color = colors.ink2,
                     )
-                }
 
-                Text(
-                    text = KettuStrings.t("Choose whether historical work sessions should stay in your project lists as normal sessions."),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-
-                errorMessage?.let { err ->
-                    KettuCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 12.dp,
-                        backgroundColor = colors.dangerTint,
-                        borderColor = colors.dangerBorder,
-                        padding = PaddingValues(10.dp),
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                text = err,
-                                style = KettuType.facts,
-                                color = colors.danger,
-                            )
+                    errorMessage?.let { err ->
+                        KettuCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 12.dp,
+                            backgroundColor = colors.dangerTint,
+                            borderColor = colors.dangerBorder,
+                            padding = PaddingValues(10.dp),
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = err,
+                                    style = KettuType.facts,
+                                    color = colors.danger,
+                                )
+                            }
                         }
                     }
                 }
-
-                if (deleting) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        DotMatrix(size = 16.dp, color = colors.dangerStrong)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = KettuStrings.t("Deleting…"),
-                            style = KettuType.buttonSmall,
-                            color = colors.ink2,
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KettuButton(
-                            text = KettuStrings.t("Delete Bot (Keep sessions)"),
-                            style = KettuButtonStyle.Danger,
-                            onClick = { performDelete(keepSessions = true) },
-                            modifier = Modifier.fillMaxWidth(),
-                            maxLines = 2,
-                        )
-                        KettuButton(
-                            text = KettuStrings.t("Delete Bot & sessions"),
-                            style = KettuButtonStyle.Danger,
-                            onClick = { performDelete(keepSessions = false) },
-                            modifier = Modifier.fillMaxWidth(),
-                            maxLines = 2,
-                        )
-                        KettuButton(
-                            text = KettuStrings.t("Cancel"),
-                            style = KettuButtonStyle.Subtle,
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        }
+            },
+        )
     }
 }
 

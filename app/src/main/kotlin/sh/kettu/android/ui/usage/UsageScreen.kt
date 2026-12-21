@@ -6,6 +6,8 @@ import com.itos.coui.chip.ChipTabButton
 import com.itos.coui.chip.ChipTabRow
 import com.itos.coui.chip.CouiChipTabItem
 import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.picker.CalendarPicker
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import androidx.compose.foundation.BorderStroke
@@ -48,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -60,6 +63,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalDensity
+import com.itos.coui.topappbar.TopAppBarSurface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +112,9 @@ import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.KettuTopBarIconButton
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.LocalTopBarScrollReporter
 import sh.kettu.android.ui.common.LocalUsageTopBarRefreshState
@@ -113,6 +123,7 @@ import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.kit.client.refreshLimits
 import sh.kettu.kit.client.spendReset
 import sh.kettu.kit.client.syncUsage
@@ -534,151 +545,167 @@ fun UsageTabScreen(
         isZh = isZh,
     )
 
+    val standaloneBackdrop = rememberCouiBackdrop()
+    val density = LocalDensity.current
+    val statusTop = rememberTopSafeInsetDp()
+    var standaloneTopBarHeightPx by remember { mutableIntStateOf(0) }
+    val standaloneTopBarHeightDp = if (standaloneTopBarHeightPx > 0) {
+        with(density) { standaloneTopBarHeightPx.toDp() }
+    } else {
+        (if (onBack != null) statusTop else 0.dp) + 56.dp
+    }
+    val standaloneVeilAlpha by animateFloatAsState(
+        targetValue = if (listScrolled) 1f else 0.68f,
+        animationSpec = tween(durationMillis = 160),
+        label = "usageStandaloneTopBarVeil",
+    )
+
     val standaloneHeaderBlock: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.app)
-                    .padding(
-                        start = if (onBack != null) 8.dp else 16.dp,
-                        end = 16.dp,
-                        top = 10.dp,
-                        bottom = 10.dp,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (onBack != null) {
-                    KettuGlassIconButton(
-                        icon = KettuIcon.Back,
-                        contentDescription = KettuStrings.t("Back"),
-                        onClick = onBack,
-                        hazeState = null,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onBack != null) Modifier.topSafeInsetPadding() else Modifier)
+                .padding(
+                    start = if (onBack != null) 11.dp else 16.dp,
+                    end = 11.dp,
+                    top = 6.dp,
+                    bottom = 8.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (onBack != null) {
+                KettuTopBarIconButton(
+                    icon = KettuIcon.Back,
+                    contentDescription = KettuStrings.t("Back"),
+                    onClick = onBack,
+                    iconSize = 18.dp,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = KettuStrings.t("Usage"),
+                    style = if (onBack != null) KettuType.navTitle else KettuType.pageTitle,
+                    color = colors.ink,
+                )
+                if (usageSubtitle.isNotBlank()) {
                     Text(
-                        text = KettuStrings.t("Usage"),
-                        style = if (onBack != null) KettuType.navTitle else KettuType.pageTitle,
-                        color = colors.ink,
+                        text = usageSubtitle,
+                        style = KettuType.facts.tabular,
+                        color = colors.ink3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (usageSubtitle.isNotBlank()) {
-                        Text(
-                            text = usageSubtitle,
-                            style = KettuType.facts.tabular,
-                            color = colors.ink3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                // Filter button
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(if (activeFilterCount > 0) colors.primaryBg else colors.subtle)
-                        .clickable { showFilterSheet = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(
-                        KettuIcon.Filter,
-                        size = 17.dp,
-                        tint = if (activeFilterCount > 0) colors.primaryInk else colors.ink2,
-                    )
-                }
-
-                // Manual sync button (for pushed secondary route or tablet layout)
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.subtle)
-                        .clickable(enabled = canManualSync) { triggerManualSync() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (syncing) {
-                        DotMatrix(size = 13.dp, color = colors.fox, animated = true)
-                    } else {
-                        KettuIconView(KettuIcon.Refresh, size = 17.dp, tint = colors.ink2)
-                    }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                // 40.dp circles inside 48.dp touch slots (4.dp inset/side): 0.dp yields 8.dp visual gap.
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                // Filter button (COUI-Kit circular glass top-bar button)
+                KettuTopBarIconButton(
+                    icon = KettuIcon.Filter,
+                    contentDescription = KettuStrings.t("Filter"),
+                    onClick = { showFilterSheet = true },
+                    iconSize = 18.dp,
+                    tint = if (activeFilterCount > 0) colors.control else colors.ink,
+                    badgeCount = activeFilterCount,
+                )
+
+                // Manual sync button (COUI-Kit circular glass top-bar button)
+                KettuTopBarIconButton(
+                    icon = KettuIcon.Refresh,
+                    contentDescription = KettuStrings.t("Refresh"),
+                    onClick = { triggerManualSync() },
+                    enabled = canManualSync,
+                    loading = syncing,
+                    iconSize = 18.dp,
+                    tint = colors.ink,
+                )
+            }
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.app)
-            .then(if (onBack != null) Modifier.topSafeInsetPadding() else Modifier),
+            .background(colors.app),
     ) {
-        if (!isPrimaryPhoneTab) {
-            standaloneHeaderBlock()
-        }
-
-        if (allHosts.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        top = if (isPrimaryPhoneTab) topBarOverlayPad + 24.dp else 24.dp,
-                        start = 24.dp,
-                        end = 24.dp,
-                        bottom = if (isPrimaryPhoneTab) 112.dp else 24.dp,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        KettuIconView(KettuIcon.Usage, size = 32.dp, tint = colors.ink3)
-                        Text(
-                            text = trU(isZh, "No computers connected", "尚未连接电脑"),
-                            style = KettuType.navTitle,
-                            color = colors.ink,
-                        )
-                        Text(
-                            text = trU(
-                                isZh,
-                                "Pair a computer to inspect plan limits, daily spend, token breakdowns, and activity heatmaps.",
-                                "配对连接电脑后，即可在此查看套餐限额、每日花费、Token 构成与全年活跃热力图。",
-                            ),
-                            style = KettuType.facts,
-                            color = colors.ink3,
-                        )
-                        KettuButton(
-                            text = trU(isZh, "Add computer", "添加电脑"),
-                            icon = KettuIcon.Plus,
-                            onClick = { onNavigate(AppRoute.AddComputer) },
-                        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (!isPrimaryPhoneTab) Modifier.couiBackdrop(standaloneBackdrop) else Modifier)
+                .background(colors.app),
+        ) {
+            if (allHosts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = if (isPrimaryPhoneTab) {
+                                topBarOverlayPad + 24.dp
+                            } else {
+                                standaloneTopBarHeightDp + 24.dp
+                            },
+                            start = 24.dp,
+                            end = 24.dp,
+                            bottom = if (isPrimaryPhoneTab) 112.dp else 24.dp,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KettuCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            KettuIconView(KettuIcon.Usage, size = 32.dp, tint = colors.ink3)
+                            Text(
+                                text = trU(isZh, "No computers connected", "尚未连接电脑"),
+                                style = KettuType.navTitle,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = trU(
+                                    isZh,
+                                    "Pair a computer to inspect plan limits, daily spend, token breakdowns, and activity heatmaps.",
+                                    "配对连接电脑后，即可在此查看套餐限额、每日花费、Token 构成与全年活跃热力图。",
+                                ),
+                                style = KettuType.facts,
+                                color = colors.ink3,
+                            )
+                            KettuButton(
+                                text = trU(isZh, "Add computer", "添加电脑"),
+                                icon = KettuIcon.Plus,
+                                onClick = { onNavigate(AppRoute.AddComputer) },
+                            )
+                        }
                     }
                 }
-            }
-        } else {
-            val requestBarHeightDp by app.requests.state.collectSliceAsState { it.barHeightDp }
-            val closedBottomSafe = rememberClosedBottomSafeClearanceDp(minBottomWhenNoNavBar = 10.dp)
-            val bottomClearance = if (isPrimaryPhoneTab) {
-                86.dp + closedBottomSafe + requestBarHeightDp.dp + 12.dp
             } else {
-                28.dp + closedBottomSafe
-            }
-            LazyColumn(
-                overscrollEffect = rememberCouiOverscrollEffect(),
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = if (isPrimaryPhoneTab) topBarOverlayPad + 8.dp else 12.dp,
-                    bottom = bottomClearance,
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
+                val requestBarHeightDp by app.requests.state.collectSliceAsState { it.barHeightDp }
+                val closedBottomSafe = rememberClosedBottomSafeClearanceDp(minBottomWhenNoNavBar = 10.dp)
+                val bottomClearance = if (isPrimaryPhoneTab) {
+                    86.dp + closedBottomSafe + requestBarHeightDp.dp + 12.dp
+                } else {
+                    28.dp + closedBottomSafe
+                }
+                LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        top = if (isPrimaryPhoneTab) {
+                            topBarOverlayPad + 8.dp
+                        } else {
+                            standaloneTopBarHeightDp + 10.dp
+                        },
+                        bottom = bottomClearance,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                 // 0. Usage greeting (today's tokens / offline notice + tightest plan limit) & offline host lines
                 item(key = "usage_tab_intro") {
                     UsageHelloHeader(
@@ -996,6 +1023,27 @@ fun UsageTabScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+        }
+
+        if (!isPrimaryPhoneTab) {
+            CompositionLocalProvider(
+                LocalCouiContentBackdrop provides standaloneBackdrop,
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
+                TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { standaloneTopBarHeightPx = it.height },
+                    backdrop = standaloneBackdrop,
+                    gradientColor = colors.app,
+                    backgroundAlpha = standaloneVeilAlpha,
+                    dark = colors.isDark,
+                ) {
+                    standaloneHeaderBlock()
                 }
             }
         }
@@ -2354,7 +2402,7 @@ private fun InteractiveTrendChartCard(
                     ),
                     selected = metric,
                     onSelect = onSelectMetric,
-                    modifier = Modifier.width(136.dp),
+                    modifier = Modifier.width(168.dp),
                 )
             }
 
@@ -4143,171 +4191,57 @@ private fun CustomDateRangeSheet(
                 )
             }
 
-            // Interactive Start / End readout fields
-            Row(
+            // Interactive Start / End COUI segmented selector
+            KettuSegmentedControl(
+                options = listOf(
+                    false to "${KettuStrings.t("Start")} · ${startDate.format(DateTimeFormatter.ISO_LOCAL_DATE)}",
+                    true to "${KettuStrings.t("End")} · ${effectiveEnd.format(DateTimeFormatter.ISO_LOCAL_DATE)}",
+                ),
+                selected = pickingEnd,
+                onSelect = { nextPickingEnd ->
+                    pickingEnd = nextPickingEnd
+                    displayMonth = YearMonth.from(if (nextPickingEnd) effectiveEnd else startDate)
+                },
+            )
+
+            // Native COUI-Kit CalendarPicker synced to the active Start / End bound
+            val pickerValue = if (pickingEnd) effectiveEnd else startDate
+            CalendarPicker(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                DateReadoutBox(
-                    label = KettuStrings.t("Start"),
-                    value = startDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                    highlighted = !pickingEnd,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
-                            pickingEnd = false
-                            displayMonth = YearMonth.from(startDate)
-                        },
-                )
-                DateReadoutBox(
-                    label = KettuStrings.t("End"),
-                    value = effectiveEnd.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                    highlighted = pickingEnd,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
-                            pickingEnd = true
-                            displayMonth = YearMonth.from(effectiveEnd)
-                        },
-                )
-            }
-
-            // Month navigation header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CalendarNavBtn("«") { displayMonth = displayMonth.minusYears(1) }
-                    CalendarNavBtn("‹") { displayMonth = displayMonth.minusMonths(1) }
-                }
-                val monthFmt = DateTimeFormatter.ofPattern(
-                    if (isZh) "yyyy年 M月" else "MMMM yyyy",
-                    if (isZh) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH,
-                )
-                Text(
-                    text = displayMonth.atDay(1).format(monthFmt),
-                    style = KettuType.rowTitle.copy(fontWeight = FontWeight.SemiBold).tabular,
-                    color = colors.ink,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val canNextMonth = displayMonth < YearMonth.from(todayDate)
-                    CalendarNavBtn("›", enabled = canNextMonth) { displayMonth = displayMonth.plusMonths(1) }
-                    CalendarNavBtn("»", enabled = displayMonth.plusYears(1) <= YearMonth.from(todayDate)) {
-                        displayMonth = minOf(displayMonth.plusYears(1), YearMonth.from(todayDate))
-                    }
-                }
-            }
-
-            // Weekday header row
-            val headers = if (isZh) {
-                listOf("一", "二", "三", "四", "五", "六", "日")
-            } else {
-                listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
-            }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                headers.forEach { h ->
-                    Text(
-                        text = h,
-                        style = KettuType.tag,
-                        color = colors.ink3,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            // Month day grid with usage dots
-            val firstOfMonth = displayMonth.atDay(1)
-            val leadingBlank = (firstOfMonth.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7
-            val daysInMonth = displayMonth.lengthOfMonth()
-            val totalCells = leadingBlank + daysInMonth
-            val rowsCount = ceil(totalCells / 7.0).toInt()
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (r in 0 until rowsCount) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        for (c in 0 until 7) {
-                            val cellIdx = r * 7 + c
-                            val dayNum = cellIdx - leadingBlank + 1
-                            if (dayNum !in 1..daysInMonth) {
-                                Spacer(Modifier.weight(1f).height(38.dp))
-                            } else {
-                                val d = displayMonth.atDay(dayNum)
-                                val disabled = d.isAfter(todayDate) || (firstDate != null && d.isBefore(firstDate.withDayOfMonth(1)))
-                                val isStart = d == startDate
-                                val isEnd = d == effectiveEnd
-                                val inBetween = !d.isBefore(startDate) && !d.isAfter(effectiveEnd)
-                                val hasUsage = toStartOfDayMs(d) in usedDays
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(38.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            when {
-                                                isStart || isEnd -> colors.control
-                                                inBetween -> colors.primaryBg
-                                                else -> Color.Transparent
-                                            },
-                                        )
-                                        .clickable(enabled = !disabled) {
-                                            if (pickingEnd) {
-                                                if (d.isBefore(startDate)) {
-                                                    endDate = startDate
-                                                    startDate = d
-                                                } else {
-                                                    endDate = d
-                                                }
-                                                pickingEnd = false
-                                            } else {
-                                                startDate = d
-                                                endDate = null
-                                                pickingEnd = true
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = dayNum.toString(),
-                                        style = KettuType.facts.copy(
-                                            fontWeight = if (isStart || isEnd || d == todayDate) FontWeight.SemiBold else FontWeight.Normal,
-                                        ).tabular,
-                                        color = when {
-                                            disabled -> colors.disabled
-                                            isStart || isEnd -> Color.White
-                                            inBetween -> colors.primaryInk
-                                            d == todayDate -> colors.control
-                                            else -> colors.ink
-                                        },
-                                    )
-                                    if (hasUsage) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .padding(bottom = 4.dp)
-                                                .size(4.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    when {
-                                                        isStart || isEnd -> Color.White.copy(alpha = 0.8f)
-                                                        inBetween -> colors.primaryInk
-                                                        else -> colors.faint
-                                                    },
-                                                ),
-                                        )
-                                    }
-                                }
-                            }
+                value = pickerValue,
+                onValueChange = { d ->
+                    val clamped = d.coerceAtMost(todayDate).let { candidate ->
+                        if (firstDate != null && candidate.isBefore(firstDate.withDayOfMonth(1))) {
+                            firstDate.withDayOfMonth(1)
+                        } else {
+                            candidate
                         }
                     }
-                }
-            }
+                    if (pickingEnd) {
+                        if (clamped.isBefore(startDate)) {
+                            endDate = startDate
+                            startDate = clamped
+                        } else {
+                            endDate = clamped
+                        }
+                    } else {
+                        startDate = clamped
+                        if (endDate != null && clamped.isAfter(endDate)) {
+                            endDate = clamped
+                        }
+                        pickingEnd = true
+                    }
+                    displayMonth = YearMonth.from(clamped)
+                },
+                dark = colors.isDark,
+                accent = colors.control,
+                minDate = firstDate?.withDayOfMonth(1) ?: todayDate.minusYears(5),
+                maxDate = todayDate,
+                today = todayDate,
+            )
 
             Text(
-                text = KettuStrings.t("Days with a dot have usage. The first tap picks the start, the second the end."),
+                text = KettuStrings.t("Pick Start, then End to set a custom range."),
                 style = KettuType.tag,
                 color = colors.ink3,
             )
@@ -4323,56 +4257,6 @@ private fun CustomDateRangeSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(6.dp))
-        }
-    }
-}
-
-@Composable
-private fun DateReadoutBox(
-    label: String,
-    value: String,
-    highlighted: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = Palette.colors
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (highlighted) colors.primaryBg else colors.subtle)
-            .border(
-                0.5.dp,
-                if (highlighted) colors.control.copy(alpha = 0.4f) else colors.line,
-                RoundedCornerShape(10.dp),
-            )
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Text(text = label, style = KettuType.tag, color = colors.ink3)
-        Text(text = value, style = KettuType.mono.copy(fontSize = 13.sp).tabular, color = colors.ink)
-    }
-}
-
-@Composable
-private fun CalendarNavBtn(
-    symbol: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val colors = Palette.colors
-    Surface(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = colors.subtle,
-        border = BorderStroke(0.5.dp, colors.line),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = symbol,
-                style = KettuType.button,
-                color = if (enabled) colors.ink else colors.disabled,
-            )
         }
     }
 }
@@ -4705,26 +4589,12 @@ private fun SmallOptionPill(
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) colors.primaryBg else colors.subtle)
-            .border(0.5.dp, if (selected) colors.control.copy(alpha = 0.35f) else colors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        leading?.invoke()
-        Text(
-            text = label,
-            style = KettuType.pill.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = if (selected) colors.primaryInk else colors.ink2,
-            maxLines = 1,
-        )
-    }
+    KettuChipTab(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        leading = leading,
+    )
 }
 
 // ============================================================================

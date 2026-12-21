@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
@@ -75,9 +74,11 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotWorkAttributionChip
 import sh.kettu.android.ui.bots.resolveBotSessionSourceLabel
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.AttentionCountBadge
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
@@ -232,92 +233,85 @@ fun HostDashboardScreen(
     val archivedCount = remember(hostUi.sessions) { hostUi.archivedSessions.size }
     val syncPendingCount = syncState?.pendingAttentionCount ?: 0
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = hostUi.name,
-            titlePlatform = hostUi.platform,
-            subtitle = hostUi.displayReachLabel(regionSnapshot, app.regions.main).ifBlank { null },
-            onBack = onBack,
-            trailing = {
-                Box {
-                    val moreAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
-                    HostTopBarIconButton(
-                        icon = KettuIcon.More,
-                        onClick = { showOverflowMenu = true },
-                        contentDescription = KettuStrings.t("More"),
-                        modifier = Modifier.couiMenuAnchor(moreAnchor),
+    HostBlurredPage(
+        title = hostUi.name,
+        titlePlatform = hostUi.platform,
+        subtitle = hostUi.displayReachLabel(regionSnapshot, app.regions.main).ifBlank { null },
+        onBack = onBack,
+        trailing = {
+            Box {
+                val moreAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
+                HostTopBarIconButton(
+                    icon = KettuIcon.More,
+                    onClick = { showOverflowMenu = true },
+                    contentDescription = KettuStrings.t("More"),
+                    modifier = Modifier.couiMenuAnchor(moreAnchor),
+                )
+                val menuItems = buildList {
+                    add(
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "new_session",
+                            label = KettuStrings.t("New session here"),
+                            icon = KettuIcon.NewSession,
+                            enabled = online,
+                        ) { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id))) },
                     )
-                    val menuItems = buildList {
+                    if (remoteDesktopStatus?.isReady == true) {
                         add(
                             sh.kettu.android.ui.common.KettuCouiMenuItem(
-                                id = "new_session",
-                                label = KettuStrings.t("New session here"),
-                                icon = KettuIcon.NewSession,
+                                id = "remote_desktop",
+                                label = KettuStrings.t("Remote desktop"),
+                                icon = KettuIcon.Computer,
+                                iconTint = colors.control,
                                 enabled = online,
-                            ) { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id))) },
-                        )
-                        if (remoteDesktopStatus?.isReady == true) {
-                            add(
-                                sh.kettu.android.ui.common.KettuCouiMenuItem(
-                                    id = "remote_desktop",
-                                    label = KettuStrings.t("Remote desktop"),
-                                    icon = KettuIcon.Computer,
-                                    iconTint = colors.control,
-                                    enabled = online,
-                                ) { onNavigate(AppRoute.RemoteDesktop(host.id)) },
-                            )
-                        }
-                        add(
-                            sh.kettu.android.ui.common.KettuCouiMenuItem(
-                                id = "rename",
-                                label = KettuStrings.t("Rename…"),
-                                icon = KettuIcon.Edit,
-                                enabled = online,
-                            ) {
-                                renameDraft = hostUi.name
-                                showRenameDialog = true
-                            },
-                        )
-                        add(
-                            sh.kettu.android.ui.common.KettuCouiMenuItem(
-                                id = "reconnect",
-                                label = KettuStrings.t("Reconnect"),
-                                icon = KettuIcon.Refresh,
-                                enabled = host.remote != null,
-                            ) {
-                                host.remote?.retry()
-                                app.showToast(KettuStrings.t("Reconnecting…"))
-                            },
-                        )
-                        add(
-                            sh.kettu.android.ui.common.KettuCouiMenuItem(
-                                id = "remove",
-                                label = KettuStrings.t("Remove from this device…"),
-                                icon = KettuIcon.Unlink,
-                                iconTint = colors.dangerStrong,
-                                dividerBefore = true,
-                            ) { confirmForget = true },
+                            ) { onNavigate(AppRoute.RemoteDesktop(host.id)) },
                         )
                     }
-                    sh.kettu.android.ui.common.KettuCouiMoreMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { showOverflowMenu = false },
-                        items = menuItems,
-                        anchor = moreAnchor,
+                    add(
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "rename",
+                            label = KettuStrings.t("Rename"),
+                            icon = KettuIcon.Edit,
+                            enabled = online,
+                        ) {
+                            renameDraft = hostUi.name
+                            showRenameDialog = true
+                        },
+                    )
+                    add(
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "reconnect",
+                            label = KettuStrings.t("Reconnect"),
+                            icon = KettuIcon.Refresh,
+                            enabled = host.remote != null,
+                        ) {
+                            host.remote?.retry()
+                            app.showToast(KettuStrings.t("Reconnecting…"))
+                        },
+                    )
+                    add(
+                        sh.kettu.android.ui.common.KettuCouiMenuItem(
+                            id = "remove",
+                            label = KettuStrings.t("Remove from this device…"),
+                            icon = KettuIcon.Unlink,
+                            iconTint = colors.dangerStrong,
+                            dividerBefore = true,
+                        ) { confirmForget = true },
                     )
                 }
-            },
-        )
-
+                sh.kettu.android.ui.common.KettuCouiMoreMenu(
+                    expanded = showOverflowMenu,
+                    onDismissRequest = { showOverflowMenu = false },
+                    items = menuItems,
+                    anchor = moreAnchor,
+                )
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = topOverlayPadding + 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // 顶部主机信息卡
@@ -583,28 +577,29 @@ fun HostDashboardScreen(
                             .padding(horizontal = 16.dp),
                         padding = PaddingValues(0.dp),
                     ) {
-                        // Active route row with live primary/fallback pill
+                        // Active route row with live primary/fallback pill on a single balanced line
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = KettuStrings.t("Current route"),
-                                    style = KettuType.facts,
-                                    color = colors.ink3,
-                                )
-                                Text(
-                                    text = routeStatus.activeLabel,
-                                    style = KettuType.rowTitle,
-                                    color = colors.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = KettuStrings.t("Current route"),
+                                style = KettuType.facts.copy(fontSize = 14.sp),
+                                color = colors.ink3,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = routeStatus.activeLabel,
+                                style = KettuType.rowTitle.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             if (hostUi.linkVisual == HostLinkVisual.Online) {
                                 val badgeText = when {
                                     hostUi.reach is HostReach.Direct -> KettuStrings.t("Direct")
@@ -694,18 +689,15 @@ fun HostDashboardScreen(
                             }
                         }
 
+                        Spacer(Modifier.height(10.dp))
+                        KettuSectionHeader(title = KettuStrings.t("Route override for this device"))
+                        Spacer(Modifier.height(4.dp))
                         KettuCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                             padding = PaddingValues(14.dp),
                         ) {
-                            Text(
-                                text = KettuStrings.t("Route override for this device"),
-                                style = KettuType.rowTitle,
-                                color = colors.ink,
-                            )
-                            Spacer(Modifier.height(8.dp))
                             KettuSegmentedControl(
                                 options = listOf(
                                     "follow" to KettuStrings.t("Follow host"),
@@ -792,10 +784,11 @@ fun HostDashboardScreen(
 
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = KettuStrings.tf(
-                            "On the local network this %@ switches to a direct connection by itself.",
-                            if (KettuStrings.isChinese()) "设备" else "device",
-                        ),
+                        text = if (KettuStrings.isChinese()) {
+                            "在内网中，这台设备会自动切换到直连。"
+                        } else {
+                            KettuStrings.tf("On the local network this %@ switches to a direct connection by itself.", "device")
+                        },
                         style = KettuType.facts,
                         color = colors.ink3,
                         modifier = Modifier.padding(horizontal = 20.dp),
@@ -1075,77 +1068,48 @@ fun HostDashboardScreen(
     }
 
     if (showRenameDialog) {
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = renameDraft,
             onDismissRequest = { showRenameDialog = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename computer"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                HostTextField(
-                    value = renameDraft,
-                    onValueChange = { renameDraft = it.take(64) },
-                    placeholder = hostUi.name,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = renameDraft.trim().isNotEmpty(),
-                    onClick = {
-                        val next = renameDraft.trim()
-                        showRenameDialog = false
-                        scope.launch {
-                            runCatching {
-                                host.client.updateHostSettings(HostSettingsPatch().hostName(next))
-                                app.showToast(KettuStrings.t("Renamed"))
-                            }.onFailure { err ->
-                                app.showToast(err.message ?: KettuStrings.t("Couldn't rename"))
-                            }
-                        }
-                    },
-                ) { Text(KettuStrings.t("Save"), color = colors.control) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
+            title = KettuStrings.t("Rename computer"),
+            placeholder = hostUi.name,
+            confirmLabel = KettuStrings.t("Save"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            allowEmpty = false,
+            maxLength = 64,
+            onConfirm = { raw ->
+                val next = raw.trim()
+                if (next.isEmpty()) return@KettuCouiInputDialog
+                renameDraft = next
+                showRenameDialog = false
+                scope.launch {
+                    runCatching {
+                        host.client.updateHostSettings(HostSettingsPatch().hostName(next))
+                        app.showToast(KettuStrings.t("Renamed"))
+                    }.onFailure { err ->
+                        app.showToast(err.message ?: KettuStrings.t("Couldn't rename"))
+                    }
+                }
             },
         )
     }
 
     if (confirmForget) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmForget = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.tf("Forget %@?", hostUi.name),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "Its cached sessions leave this device, and you will need to pair again to reconnect. Sessions and settings stay safe on %@.",
-                        hostUi.name,
-                    ),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmForget = false
-                        app.removeHost(host.id)
-                        app.showToast(KettuStrings.tf("Removed %@", hostUi.name))
-                        onBack()
-                    },
-                ) {
-                    Text(KettuStrings.t("Forget computer (action)"), color = colors.dangerStrong, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmForget = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
+            title = KettuStrings.tf("Forget %@?", hostUi.name),
+            message = KettuStrings.tf(
+                "Its cached sessions leave this device, and you will need to pair again to reconnect. Sessions and settings stay safe on %@.",
+                hostUi.name,
+            ),
+            confirmLabel = KettuStrings.t("Forget computer (action)"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmForget = false
+                app.removeHost(host.id)
+                app.showToast(KettuStrings.tf("Removed %@", hostUi.name))
+                onBack()
             },
         )
     }
@@ -1168,15 +1132,19 @@ private fun HostConnectionDetailRow(
     ) {
         Text(
             text = label,
-            style = KettuType.rowTitle,
-            color = colors.ink,
+            style = KettuType.facts.copy(fontSize = 14.sp),
+            color = colors.ink3,
             maxLines = 1,
             softWrap = false,
         )
         Text(
             text = value,
-            style = if (mono) KettuType.code else KettuType.facts,
-            color = if (muted) colors.ink3 else colors.ink2,
+            style = if (mono) {
+                KettuType.code.copy(fontSize = 13.sp)
+            } else {
+                KettuType.rowTitle.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            },
+            color = if (muted) colors.ink3 else colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -1196,15 +1164,16 @@ private fun DashboardFigureTile(
     val colors = Palette.colors
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.subtle)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.desk.copy(alpha = if (colors.isDark) 0.55f else 0.72f))
+            .border(0.5.dp, colors.lineSubtle, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = count.toString(),
-            style = KettuType.navTitle.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
+            style = KettuType.navTitle.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold).tabular,
             color = accent,
         )
         Spacer(Modifier.height(2.dp))
@@ -1330,43 +1299,42 @@ fun HostLoadScreen(
     val live = hostUi.liveLoad
     val load = live?.load ?: hostUi.load
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Load"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = if (load != null) {
-                {
-                    Row(
+    HostBlurredPage(
+        title = KettuStrings.t("Load"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = if (load != null) {
+            {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.successTint)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(colors.successTint)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.online),
-                        )
-                        Text(text = KettuStrings.t("Live"), style = KettuType.tag, color = colors.success)
-                    }
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.online),
+                    )
+                    Text(text = KettuStrings.t("Live"), style = KettuType.tag, color = colors.success)
                 }
-            } else null,
-        )
-
+            }
+        } else null,
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (load == null) {
@@ -1814,31 +1782,30 @@ fun HostProjectsScreen(
             .sortedWith(compareBy<Project> { it.missing }.thenByDescending { it.lastOpenedAt })
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Projects"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.Plus,
-                    enabled = online,
-                    onClick = { showAddSheet = true },
-                    contentDescription = KettuStrings.t("Add project"),
-                )
-            },
-        )
-
+    HostBlurredPage(
+        title = KettuStrings.t("Projects"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.Plus,
+                enabled = online,
+                onClick = { showAddSheet = true },
+                contentDescription = KettuStrings.t("Add project"),
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topOverlayPadding + 16.dp,
+                bottom = 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
@@ -2252,32 +2219,26 @@ fun ProjectDetailScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = project.name,
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.NewSession,
-                    enabled = online && !project.missing,
-                    onClick = {
-                        onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id, projectPath = projectPath)))
-                    },
-                )
-            },
-        )
-
+    HostBlurredPage(
+        title = project.name,
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.NewSession,
+                enabled = online && !project.missing,
+                onClick = {
+                    onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id, projectPath = projectPath)))
+                },
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = topOverlayPadding + 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // 项目概览卡 + 快捷入口（New session / Files / Changes / Archived）
@@ -2626,38 +2587,23 @@ fun ProjectDetailScreen(
     }
 
     if (confirmRemoveProject) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { confirmRemoveProject = false },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.tf("Remove %@?", project.name), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    KettuStrings.t("This removes the project from Kettu's list. Your folder and files stay untouched."),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemoveProject = false
-                        scope.launch {
-                            runCatching {
-                                host.client.removeProject(projectPath)
-                                host.refreshAll()
-                                onBack()
-                            }.onFailure {
-                                app.showToast(it.message ?: KettuStrings.t("Could not remove project"))
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Remove"), color = colors.dangerStrong, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemoveProject = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.tf("Remove %@?", project.name),
+            message = KettuStrings.t("This removes the project from Kettu's list. Your folder and files stay untouched."),
+            confirmLabel = KettuStrings.t("Remove"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                confirmRemoveProject = false
+                scope.launch {
+                    runCatching {
+                        host.client.removeProject(projectPath)
+                        host.refreshAll()
+                        onBack()
+                    }.onFailure {
+                        app.showToast(it.message ?: KettuStrings.t("Could not remove project"))
+                    }
                 }
             },
         )
@@ -2723,76 +2669,76 @@ fun HostSessionsScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Sessions"),
-            subtitle = hostUi.name,
-            subtitlePlatform = hostUi.platform,
-            onBack = onBack,
-            trailing = {
-                HostTopBarIconButton(
-                    icon = KettuIcon.NewSession,
-                    enabled = hostUi.linkVisual == HostLinkVisual.Online,
-                    onClick = { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id))) },
-                )
-            },
-        )
-
-        KettuSegmentedControl(
-            options = listOf(
-                "all" to KettuStrings.t("All"),
-                "running" to KettuStrings.t("Running"),
-                "waiting" to KettuStrings.t("Needs you"),
-            ),
-            selected = currentFilter,
-            onSelect = { currentFilter = it },
+    HostBlurredPage(
+        title = KettuStrings.t("Sessions"),
+        subtitle = hostUi.name,
+        subtitlePlatform = hostUi.platform,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+        trailing = {
+            HostTopBarIconButton(
+                icon = KettuIcon.NewSession,
+                enabled = hostUi.linkVisual == HostLinkVisual.Online,
+                onClick = { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = host.id))) },
+            )
+        },
+    ) { topOverlayPadding ->
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        )
+                .fillMaxSize()
+                .padding(top = topOverlayPadding),
+        ) {
+            KettuSegmentedControl(
+                options = listOf(
+                    "all" to KettuStrings.t("All"),
+                    "running" to KettuStrings.t("Running"),
+                    "waiting" to KettuStrings.t("Needs you"),
+                ),
+                selected = currentFilter,
+                onSelect = { currentFilter = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
 
-        if (filtered.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KettuIconView(icon = KettuIcon.Sessions, size = 32.dp, tint = colors.faint)
-                    Text(
-                        text = KettuStrings.t("No matching sessions"),
-                        style = KettuType.body,
-                        color = colors.ink3,
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                overscrollEffect = rememberCouiOverscrollEffect(),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val uniqueSessions = LazyListKeyUtils.deduplicateByKey(filtered) { it.id }
-                items(uniqueSessions, key = { "host_sess_${host.id}_${it.id}" }) { session ->
-                    val matchedProject = if (session.scratch) {
-                        null
-                    } else {
-                        hostUi.projects.firstOrNull { it.path == session.projectPath }
-                    }
-                    KettuCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        padding = PaddingValues(0.dp),
-                    ) {
-                        HostSessionRow(
-                            session = session,
-                            projectName = matchedProject?.name,
-                            projectIcon = matchedProject?.icon,
-                            onClick = { onNavigate(AppRoute.Session(SessionRef(host.id, session.id))) },
-                            onTogglePin = { host.togglePinSession(session.id, !session.isPinned) },
-                            onArchive = { host.archiveSession(session.id) },
+            if (filtered.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KettuIconView(icon = KettuIcon.Sessions, size = 32.dp, tint = colors.faint)
+                        Text(
+                            text = KettuStrings.t("No matching sessions"),
+                            style = KettuType.body,
+                            color = colors.ink3,
                         )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val uniqueSessions = LazyListKeyUtils.deduplicateByKey(filtered) { it.id }
+                    items(uniqueSessions, key = { "host_sess_${host.id}_${it.id}" }) { session ->
+                        val matchedProject = if (session.scratch) {
+                            null
+                        } else {
+                            hostUi.projects.firstOrNull { it.path == session.projectPath }
+                        }
+                        KettuCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            padding = PaddingValues(0.dp),
+                        ) {
+                            HostSessionRow(
+                                session = session,
+                                projectName = matchedProject?.name,
+                                projectIcon = matchedProject?.icon,
+                                onClick = { onNavigate(AppRoute.Session(SessionRef(host.id, session.id))) },
+                                onTogglePin = { host.togglePinSession(session.id, !session.isPinned) },
+                                onArchive = { host.archiveSession(session.id) },
+                            )
+                        }
                     }
                 }
             }
@@ -2923,21 +2869,20 @@ fun ArchivedSessionsScreen(
             .filter { projectPath == null || (!it.scratch && it.projectPath == projectPath) }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        HostPageTopBar(
-            title = KettuStrings.t("Archived sessions"),
-            subtitle = projectPath?.substringAfterLast('/') ?: hostUi.name,
-            subtitlePlatform = if (projectPath == null) hostUi.platform else null,
-            onBack = onBack,
-        )
-
+    HostBlurredPage(
+        title = KettuStrings.t("Archived sessions"),
+        subtitle = projectPath?.substringAfterLast('/') ?: hostUi.name,
+        subtitlePlatform = if (projectPath == null) hostUi.platform else null,
+        onBack = onBack,
+        surfaceColor = colors.desk,
+    ) { topOverlayPadding ->
         if (archived.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topOverlayPadding),
+                contentAlignment = Alignment.Center,
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KettuIconView(icon = KettuIcon.Archive, size = 32.dp, tint = colors.faint)
                     Text(
@@ -2950,7 +2895,12 @@ fun ArchivedSessionsScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = topOverlayPadding + 16.dp,
+                    bottom = 16.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val uniqueArchived = LazyListKeyUtils.deduplicateByKey(archived) { it.id }
@@ -3056,42 +3006,21 @@ fun ArchivedSessionsScreen(
     }
 
     deletingTarget?.let { target ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deletingTarget = null },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("Delete session permanently?"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Text(
-                    text = KettuStrings.tf(
-                        "“%@” and its conversation are deleted on %@.",
-                        target.title?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Untitled session"),
-                        hostUi.name,
-                    ),
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        host.deleteSession(target.id)
-                        app.showToast(KettuStrings.t("Session deleted"))
-                        deletingTarget = null
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingTarget = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
+            title = KettuStrings.t("Delete session permanently?"),
+            message = KettuStrings.tf(
+                "“%@” and its conversation are deleted on %@.",
+                target.title?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Untitled session"),
+                hostUi.name,
+            ),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onConfirm = {
+                host.deleteSession(target.id)
+                app.showToast(KettuStrings.t("Session deleted"))
+                deletingTarget = null
             },
         )
     }

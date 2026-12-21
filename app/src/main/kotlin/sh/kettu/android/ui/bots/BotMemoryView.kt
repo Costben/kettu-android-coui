@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,7 +57,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
@@ -781,29 +780,20 @@ fun BotMemoryView(
     }
 
     deletingEntry?.let { target ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deletingEntry = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete this memory?"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(target.title, style = KettuType.facts, color = colors.ink2) },
-            dismissButton = {
-                TextButton(onClick = { deletingEntry = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val id = target.id
-                        deletingEntry = null
-                        scope.launch {
-                            runCatching { host.client.removeMemory(memoryScope, id) }
-                                .onSuccess { reload() }
-                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.dangerStrong)
+            title = KettuStrings.t("Delete this memory?"),
+            message = target.title,
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val id = target.id
+                deletingEntry = null
+                scope.launch {
+                    runCatching { host.client.removeMemory(memoryScope, id) }
+                        .onSuccess { reload() }
+                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
                 }
             },
         )

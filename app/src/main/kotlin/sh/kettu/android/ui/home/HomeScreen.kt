@@ -1,6 +1,7 @@
 package sh.kettu.android.ui.home
 
 import androidx.activity.compose.ReportDrawnWhen
+import com.itos.coui.shape.CouiShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -113,7 +114,6 @@ import sh.kettu.android.ui.bots.BotAvatarView
 import sh.kettu.android.ui.bots.BotPanelSection
 import sh.kettu.android.ui.bots.BotSettingsTab
 import sh.kettu.android.ui.bots.BotV2Labels
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
@@ -123,6 +123,8 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.KettuDialogTextField
 import sh.kettu.android.ui.common.KettuRaise
 import sh.kettu.android.ui.common.LazyListKeyUtils
@@ -1134,57 +1136,48 @@ fun HomeScreen(
 
     // Per-host picker when opening "Archived sessions" across multiple computers
     if (archivedPickerOpen) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { archivedPickerOpen = false },
-            containerColor = colors.card,
-            title = {
-                Text(
-                    text = KettuStrings.t("Archived sessions"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    visiblePairs.forEach { (host, st) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    archivedPickerOpen = false
-                                    onNavigate(AppRoute.ArchivedSessions(host.id))
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            HostSystemIcon(system = st.platform, size = 18.dp, tint = colors.ink)
-                            Text(
-                                text = st.name,
-                                style = KettuType.rowTitle,
-                                color = colors.ink,
-                                modifier = Modifier.weight(1f),
-                            )
-                            val archivedCount = st.archivedSessions.size
-                            if (archivedCount > 0) {
-                                Text(
-                                    text = archivedCount.toString(),
-                                    style = KettuType.facts.tabular,
-                                    color = colors.ink3,
-                                )
+            title = KettuStrings.t("Archived sessions"),
+            confirmLabel = KettuStrings.t("Cancel"),
+            onConfirm = { archivedPickerOpen = false },
+            dismissLabel = null,
+            onDismissAction = null,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                visiblePairs.forEach { (host, st) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                archivedPickerOpen = false
+                                onNavigate(AppRoute.ArchivedSessions(host.id))
                             }
-                            KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HostSystemIcon(system = st.platform, size = 18.dp, tint = colors.ink)
+                        Text(
+                            text = st.name,
+                            style = KettuType.rowTitle,
+                            color = colors.ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val archivedCount = st.archivedSessions.size
+                        if (archivedCount > 0) {
+                            Text(
+                                text = archivedCount.toString(),
+                                style = KettuType.facts.tabular,
+                                color = colors.ink3,
+                            )
                         }
+                        KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { archivedPickerOpen = false }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-        )
+            }
+        }
     }
 
     // 30-day idle Bots cleanup sheet
@@ -1275,69 +1268,38 @@ fun HomeScreen(
         )
     }
 
-    // 展开树子会话重命名对话框
+    // 展开树子会话重命名对话框（原生 COUI-Kit 底部输入弹窗）
     renamingSession?.let { (host, target) ->
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = renameText,
             onDismissRequest = { renamingSession = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename session"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuDialogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    placeholder = KettuStrings.t("Session name"),
-                    singleLine = true,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { renamingSession = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        host.renameSession(target.id, renameText)
-                        renamingSession = null
-                    },
-                ) {
-                    Text(KettuStrings.t("Save"), color = colors.control)
-                }
+            title = KettuStrings.t("Rename session"),
+            placeholder = KettuStrings.t("Session name"),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Save"),
+            onConfirm = { next ->
+                host.renameSession(target.id, next)
+                renamingSession = null
             },
         )
     }
 
-    // 展开树子会话删除确认对话框（联动 RowDust 粒子消散）
+    // 展开树子会话删除确认对话框（联动 RowDust 粒子消散，原生 COUI-Kit 底部弹窗）
     pendingDeleteSession?.let { (host, target) ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { pendingDeleteSession = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete session?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("This permanently deletes \"%@\".", target.displayTitle),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteSession = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val sid = target.id
-                        pendingDeleteSession = null
-                        if (dustCoordinator != null) {
-                            dustCoordinator.deleteSession(host, sid, context)
-                        } else {
-                            host.deleteSession(sid)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
+            title = KettuStrings.t("Delete session?"),
+            message = KettuStrings.tf("This permanently deletes \"%@\".", target.displayTitle),
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val sid = target.id
+                pendingDeleteSession = null
+                if (dustCoordinator != null) {
+                    dustCoordinator.deleteSession(host, sid, context)
+                } else {
+                    host.deleteSession(sid)
                 }
             },
         )
@@ -1345,35 +1307,21 @@ fun HomeScreen(
 
     // 展开树工作流任务删除确认对话框（联动 RowDust 粒子消散）
     pendingDeleteTask?.let { (host, target) ->
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { pendingDeleteTask = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Delete task?"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                Text(
-                    text = KettuStrings.tf("This permanently deletes \"%@\".", target.title),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteTask = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val tid = target.id
-                        pendingDeleteTask = null
-                        if (dustCoordinator != null) {
-                            dustCoordinator.deleteTask(host, tid, context)
-                        } else {
-                            host.deleteTask(tid)
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Delete"), color = colors.danger)
+            title = KettuStrings.t("Delete task?"),
+            message = KettuStrings.tf("This permanently deletes \"%@\".", target.title),
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { pendingDeleteTask = null },
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            onConfirm = {
+                val tid = target.id
+                pendingDeleteTask = null
+                if (dustCoordinator != null) {
+                    dustCoordinator.deleteTask(host, tid, context)
+                } else {
+                    host.deleteTask(tid)
                 }
             },
         )
@@ -2584,14 +2532,19 @@ private fun HomeProjectRowItem(
         }
     }
 
+    val cardShape = remember { CouiShape(18.dp, 2.2f) }
     SwipeRevealRow(
         itemKey = "proj_${item.id}",
         openedKey = openedSwipeKey,
         onOpenedKeyChange = onOpenedSwipeKeyChange,
         trailingActions = trailingSwipe,
-        contentBackground = colors.app,
-        idleBackground = colors.app,
-        modifier = modifier,
+        contentBackground = colors.card,
+        idleBackground = colors.card,
+        modifier = modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(colors.card, cardShape)
+            .border(0.5.dp, colors.lineSubtle, cardShape),
     ) { isRevealed, close ->
         Box(
             modifier = Modifier
@@ -2631,7 +2584,7 @@ private fun HomeProjectRowItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .alpha(if (offline) 0.48f else 1f)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -2645,7 +2598,7 @@ private fun HomeProjectRowItem(
                                 .offset(x = 3.dp, y = (-3).dp)
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(colors.app),
+                                .background(colors.card),
                             contentAlignment = Alignment.Center,
                         ) {
                             AttentionDot(size = 8.dp)

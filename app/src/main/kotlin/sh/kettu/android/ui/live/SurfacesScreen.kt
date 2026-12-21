@@ -52,7 +52,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -118,11 +117,10 @@ import sh.kettu.android.theme.KettuType
 import androidx.compose.ui.graphics.toArgb
 import sh.kettu.android.theme.LocalActiveThemeFonts
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.AllowLandscapeEffect
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
-import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -729,14 +727,16 @@ fun SurfacesPanelScreen(
                 subtitle = subtitle,
                 onBack = onBack,
                 trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         // `+` Add surface menu: New terminal + Devices on <Host>
                         Box {
                             KettuTopBarIconButton(
                                 icon = KettuIcon.Plus,
                                 contentDescription = KettuStrings.t("New terminal"),
                                 onClick = { addMenuOpen = true },
-                                visualSize = 36.dp,
                                 touchSize = 40.dp,
                                 iconSize = 17.dp,
                                 tint = colors.ink,
@@ -829,7 +829,6 @@ fun SurfacesPanelScreen(
                                     contentDescription = KettuStrings.t("More"),
                                     onClick = { moreMenuOpen = true },
                                     modifier = Modifier.couiMenuAnchor(moreAnchor),
-                                    visualSize = 36.dp,
                                     touchSize = 40.dp,
                                     iconSize = 17.dp,
                                     tint = colors.ink,
@@ -1790,39 +1789,23 @@ fun SurfacesPanelScreen(
     // Rename terminal alert
     val renTerm = renamingTerminal
     if (renTerm != null) {
-        AlertDialog(
+        KettuCouiInputDialog(
+            initialValue = renameDraft,
             onDismissRequest = { renamingTerminal = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Rename terminal"), style = KettuType.navTitle, color = colors.ink) },
-            text = {
-                KettuFormTextField(
-                    value = renameDraft,
-                    onValueChange = { renameDraft = it },
-                    singleLine = true,
-                    placeholder = renTerm.shell,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val nextName = renameDraft.trim()
-                        renamingTerminal = null
-                        scope.launch {
-                            runCatching {
-                                val updated = host.terminals.rename(renTerm.id, nextName)
-                                termTabsState.upsert(updated)
-                                publishTerminals()
-                            }
-                        }
-                    },
-                ) {
-                    Text(KettuStrings.t("Save"), color = colors.control)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { renamingTerminal = null }) {
-                    Text(KettuStrings.t("Cancel"), color = colors.ink2)
+            title = KettuStrings.t("Rename terminal"),
+            placeholder = renTerm.shell,
+            dismissLabel = KettuStrings.t("Cancel"),
+            confirmLabel = KettuStrings.t("Save"),
+            allowEmpty = true,
+            onConfirm = { next ->
+                val nextName = next.trim()
+                renamingTerminal = null
+                scope.launch {
+                    runCatching {
+                        val updated = host.terminals.rename(renTerm.id, nextName)
+                        termTabsState.upsert(updated)
+                        publishTerminals()
+                    }
                 }
             },
         )
