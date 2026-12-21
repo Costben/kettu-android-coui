@@ -18,6 +18,9 @@ class AppUpdateTest {
         assertFalse(AppUpdateHelper.isNewer("0.0.1", "0.0.2"))
         assertTrue(AppUpdateHelper.isNewer("0.0.3", "0.0.3-beta.1"))
         assertFalse(AppUpdateHelper.isNewer("0.0.3-beta.1", "0.0.3"))
+        assertTrue(AppUpdateHelper.isNewer("0.0.39-coui", "0.0.38-coui"))
+        assertFalse(AppUpdateHelper.isNewer("0.0.38-coui", "0.0.38-coui"))
+        assertTrue(AppUpdateHelper.isNewer("0.0.38-coui.1", "0.0.38-coui"))
         assertFalse(AppUpdateHelper.isNewer("not-a-version", "0.0.2"))
     }
 
@@ -26,10 +29,10 @@ class AppUpdateTest {
         val validSha = "a".repeat(64)
         val json = """
             {
-              "version": "0.0.3",
-              "tag": "v0.0.3",
+              "version": "0.0.38-coui",
+              "tag": "v0.0.38-coui",
               "publishedAt": 1795620000000,
-              "url": "https://download.kettu.sh/android/download/v0.0.3/Kettu.apk",
+              "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.38-coui/Kettu-0.0.38-coui.apk",
               "size": 15518548,
               "sha256": "$validSha",
               "notes": "## English\n- **In-app updates**: Check and install.\n\n## 简体中文\n- **在线更新**：自动检查并安装。"
@@ -37,16 +40,29 @@ class AppUpdateTest {
         """.trimIndent()
         val parsed = AppUpdateHelper.parseLatestJson(json)
         assertNotNull(parsed)
-        assertEquals("0.0.3", parsed!!.version)
-        assertEquals("v0.0.3", parsed.tag)
+        assertEquals("0.0.38-coui", parsed!!.version)
+        assertEquals("v0.0.38-coui", parsed.tag)
         assertEquals(15518548L, parsed.sizeBytes)
         assertEquals(validSha, parsed.sha256)
         assertEquals(listOf("In-app updates: Check and install."), parsed.localizedHighlights(chinese = false))
         assertEquals(listOf("在线更新：自动检查并安装。"), parsed.localizedHighlights(chinese = true))
 
-        // 非官方域名必须拒绝
-        val untrusted = json.replace("download.kettu.sh", "evil.example")
+        // GitHub release asset CDN redirects must be allowed
+        assertTrue(AppUpdateHelper.isTrustedDownloadUrl("https://release-assets.githubusercontent.com/github-production-release-asset/1/2"))
+        assertTrue(AppUpdateHelper.isTrustedDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset-1/abc"))
+
+        // 非本仓库域名与路径必须拒绝
+        val untrusted = json.replace("github.com", "evil.example")
         assertNull(AppUpdateHelper.parseLatestJson(untrusted))
+        val otherRepo = json.replace("Costben/kettu-android-coui", "KettuAI/android")
+        assertNull(AppUpdateHelper.parseLatestJson(otherRepo))
+        val upstreamHost = json.replace(
+            "github.com/Costben/kettu-android-coui/releases/download/v0.0.38-coui/Kettu-0.0.38-coui.apk",
+            "download.kettu.sh/android/download/v0.0.38/Kettu.apk",
+        )
+        assertNull(AppUpdateHelper.parseLatestJson(upstreamHost))
+        assertFalse(AppUpdateHelper.isTrustedDownloadUrl("https://github.com/Costben/kettu-android-coui/releases/download/../../other/repo/app.apk"))
+        assertFalse(AppUpdateHelper.isTrustedDownloadUrl("https://user@github.com/Costben/kettu-android-coui/releases/download/v0.0.38-coui/app.apk"))
 
         // HTTP 明文下载必须拒绝
         val insecure = json.replace("https://", "http://")

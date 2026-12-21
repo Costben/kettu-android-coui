@@ -1,0 +1,9 @@
+{
+  "version": "0.0.38-coui",
+  "tag": "v0.0.38-coui",
+  "publishedAt": 1797867495049,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.38-coui/Kettu-0.0.38-coui.apk",
+  "size": 72602657,
+  "sha256": "1c88c39cae92a79a6caf9c88e0c798e451b66445c4dbbd878a8e3ffd11598375",
+  "notes": "## English\n- **COUI-Kit migration**: Migrated floating bottom bar, glass top bars, menus, search fields, and filter chips to COUI-Kit.\n- **Unified dialogs**: Styled bottom-anchored dialogs and aligned custom card content with the 16dp action button rail.\n- **Navigation motion**: Added rounded overlay transitions, dual-edge predictive back, and progressive blur on routine detail top bars.\n- **Project icons**: Added desktop custom image project icons in the top bar switcher menu.\n- **Fixes**: Fixed cross-host blank-label usage merging and release database constructor retention.\n\n## 简体中文\n- **COUI-Kit 适配**：全面迁移悬浮底栏、玻璃顶栏、下拉菜单、搜索栏与筛选标签样式。\n- **弹窗统一**：统一底部弹出弹窗样式与内容缩进，对齐卡片容器与底部操作按钮轨道。\n- **转场与交互**：支持页面切换圆角过渡与双侧预测性返回手势，并将定时任务详情页顶栏改为渐进模糊与图标操作。\n- **项目图标**：支持在项目切换菜单与界面中显示桌面端自定义项目图标。\n- **问题修复**：修复跨主机用量统计合并与发布包启动闪退问题。"
+}

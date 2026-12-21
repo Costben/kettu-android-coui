@@ -641,7 +641,7 @@ internal fun AboutSettingsSubScreen(
                                 (if (zh) "点击立即更新" else "Tap to update")
                         } else {
                             (if (zh) "检查更新" else "Check for updates") to
-                                (if (zh) "从官方下载服务检查 Android 新版本" else "Check download.kettu.sh for newer releases")
+                                (if (zh) "从 Costben/kettu-android-coui (coui) 检查新版本" else "Check Costben/kettu-android-coui (coui) for newer releases")
                         }
                 }
                 SettingsGroupSection(

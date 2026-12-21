@@ -1186,7 +1186,7 @@ class AppUpdateForegroundDownloadTest {
             version = version,
             tag = "v$version",
             publishedAtMs = 1_797_000_000_000L,
-            url = "https://download.kettu.sh/android/Kettu-$version.apk",
+            url = "https://github.com/Costben/kettu-android-coui/releases/download/v$version/Kettu-$version.apk",
             sizeBytes = bytes.size.toLong(),
             sha256 = AppUpdateHelper.sha256Hex(bytes),
             notes = "## English\n- Foreground update download",

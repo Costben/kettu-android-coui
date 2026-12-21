@@ -247,7 +247,7 @@ private data class DownloadCancellationSnapshot(
 
 /**
  * In-app Android update controller:
- * - Throttled automatic (6h) and manual checks against `https://download.kettu.sh/android/latest.json`;
+ * - Throttled automatic (6h) and manual checks against `https://raw.githubusercontent.com/Costben/kettu-android-coui/coui/latest.json`;
  * - Streaming APK download backed by [AppUpdateDownloadService] (`dataSync` foreground service)
  *   with throttled progress notifications, cancel/retry actions, and strict SHA-256 verification;
  * - Android 8.0+ unknown-source install permission flow and Android 10+ background-launch deferral

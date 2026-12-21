@@ -10,7 +10,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * Android 端在线更新元数据（对应 `GET https://download.kettu.sh/android/latest.json`）。
+ * Android 端在线更新元数据（对应 `GET https://raw.githubusercontent.com/Costben/kettu-android-coui/coui/latest.json`）。
  */
 data class AndroidReleaseInfo(
     val version: String,
@@ -74,17 +74,23 @@ data class AndroidReleaseInfo(
  * Android 应用内在线更新核心工具：语义版本比较、元数据解析、来源白名单与 SHA-256 校验。
  */
 object AppUpdateHelper {
-    /** 生产环境 Android 更新检查地址。 */
-    const val DEFAULT_LATEST_URL: String = "https://download.kettu.sh/android/latest.json"
+    /** 生产环境 COUI 分支 Android 更新检查地址。 */
+    const val DEFAULT_LATEST_URL: String =
+        "https://raw.githubusercontent.com/Costben/kettu-android-coui/coui/latest.json"
 
-    private const val TRUSTED_HOST: String = "download.kettu.sh"
+    private const val TRUSTED_GITHUB_HOST: String = "github.com"
+    private const val TRUSTED_GITHUB_RELEASE_PREFIX: String = "/costben/kettu-android-coui/releases/download/"
+    private val TRUSTED_RELEASE_ASSET_HOSTS: Set<String> = setOf(
+        "release-assets.githubusercontent.com",
+        "objects.githubusercontent.com",
+    )
     private val SEMVER_REGEX = Regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+.*)?$")
     private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
     private val strictJson = Json { ignoreUnknownKeys = true; isLenient = false }
 
     /**
-     * 严格解析 `/android/latest.json` 响应体。
-     * 为保证更新安全，默认仅接受 `https://download.kettu.sh/...` 下载地址（单测可通过 [allowAnyHttpsHost] 放宽）。
+     * 严格解析 `latest.json` 响应体。
+     * 为保证更新安全，默认仅接受本仓库 GitHub Releases 下载地址及其签名资产 CDN 跳转域名（单测可通过 [allowAnyHttpsHost] 放宽）。
      */
     fun parseLatestJson(
         jsonText: String,
@@ -151,7 +157,7 @@ object AppUpdateHelper {
         return compareVersions(remoteVersion, currentVersion) > 0
     }
 
-    /** 校验下载地址协议与域名，防止重定向或篡改到非官方来源。 */
+    /** 校验下载地址协议与域名，防止重定向或篡改到非本仓库来源。 */
     fun isTrustedDownloadUrl(url: String, allowAnyHttpsHost: Boolean = false): Boolean {
         val uri = try {
             URI(url)
@@ -159,9 +165,18 @@ object AppUpdateHelper {
             return false
         }
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.rawUserInfo != null) return false
+        if (uri.port != -1 && uri.port != 443) return false
         val host = uri.host?.lowercase(Locale.ROOT) ?: return false
         if (allowAnyHttpsHost) return host.isNotEmpty()
-        return host == TRUSTED_HOST
+        if (host in TRUSTED_RELEASE_ASSET_HOSTS) return true
+        if (host == TRUSTED_GITHUB_HOST) {
+            val rawPath = uri.rawPath ?: return false
+            if (rawPath.contains("..")) return false
+            val normalizedPath = uri.normalize().rawPath?.lowercase(Locale.ROOT) ?: return false
+            return normalizedPath.startsWith(TRUSTED_GITHUB_RELEASE_PREFIX)
+        }
+        return false
     }
 
     /** 计算字节数组的 64 位小写 SHA-256 十六进制摘要。 */
@@ -182,7 +197,7 @@ object AppUpdateHelper {
         return actualHex.equals(expectedHex, ignoreCase = true)
     }
 
-    /** 构造符合 download.kettu.sh 统计规范的客户端 User-Agent，避免命中爬虫过滤并区分应用内升级统计。 */
+    /** 构造更新请求 User-Agent，避免命中爬虫过滤并区分客户端版本与架构。 */
     fun buildUserAgent(version: String, abi: String): String {
         val cleanVersion = version.trim().removePrefix("v").ifEmpty { "0.0.0" }
         val cleanArch = abi.lowercase(Locale.ROOT)
