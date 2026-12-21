@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,7 +75,6 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuHaptics
 import sh.kettu.android.ui.common.kettuShadow
@@ -709,66 +707,37 @@ internal fun HomeHostSectionHeader(
             }
         }
 
-        // 长按分组头快捷菜单（懒挂载，未长按前零 DropdownMenu 节点开销）
+        // 长按分组头快捷菜单（懒挂载，未长按前零菜单节点开销）
         if (menuEverOpened || menuOpen) {
-            DropdownMenu(
+            KettuCouiMoreMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-            ) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = if (collapsed) {
-                                KettuStrings.tf("Expand %@", hostState.name)
-                            } else {
-                                KettuStrings.tf("Collapse %@", hostState.name)
-                            },
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
-                        )
-                    },
-                    leadingIcon = {
-                        KettuIconView(
-                            icon = if (collapsed) KettuIcon.Expand else KettuIcon.Shrink,
-                            size = 16.dp,
-                            tint = colors.ink,
-                        )
-                    },
-                    onClick = {
-                        menuOpen = false
-                        onToggle()
-                    },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = KettuStrings.tf("Show only %@", hostState.name),
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
-                        )
-                    },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.Filter, size = 16.dp, tint = colors.ink) },
-                    onClick = {
-                        menuOpen = false
-                        onShowOnlyHost()
-                    },
-                )
-                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = KettuStrings.t("Computer settings"),
-                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                            color = colors.ink,
-                        )
-                    },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.Settings, size = 16.dp, tint = colors.ink) },
-                    onClick = {
-                        menuOpen = false
-                        onOpenSettings()
-                    },
-                )
-            }
+                items = listOf(
+                    KettuCouiMenuItem(
+                        id = "toggle",
+                        label = if (collapsed) {
+                            KettuStrings.tf("Expand %@", hostState.name)
+                        } else {
+                            KettuStrings.tf("Collapse %@", hostState.name)
+                        },
+                        icon = if (collapsed) KettuIcon.Expand else KettuIcon.Shrink,
+                        onClick = onToggle,
+                    ),
+                    KettuCouiMenuItem(
+                        id = "show_only",
+                        label = KettuStrings.tf("Show only %@", hostState.name),
+                        icon = KettuIcon.Filter,
+                        onClick = onShowOnlyHost,
+                    ),
+                    KettuCouiMenuItem(
+                        id = "settings",
+                        label = KettuStrings.t("Computer settings"),
+                        icon = KettuIcon.Settings,
+                        dividerBefore = true,
+                        onClick = onOpenSettings,
+                    ),
+                ),
+            )
         }
     }
 }

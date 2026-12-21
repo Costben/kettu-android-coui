@@ -28,8 +28,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,14 +89,9 @@ fun ProjectFolderBrowserSheet(
 ) {
     val colors = Palette.colors
     var opening by remember(host.id) { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { !opening },
-    )
-
     ModalBottomSheet(
         onDismissRequest = { if (!opening) onDismiss() },
-        sheetState = sheetState,
+        dismissible = !opening,
         containerColor = colors.app,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },

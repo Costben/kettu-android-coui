@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +37,8 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.kit.model.PromptSuggestion
 import kotlin.math.roundToInt
 
@@ -178,41 +178,33 @@ internal fun SuggestionInlineOverlay(
                 )
             }
 
-            DropdownMenu(
+            KettuCouiMoreMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(KettuStrings.t("Edit this"), style = KettuType.body, color = colors.ink) },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 16.dp, tint = colors.iconInk) },
-                    onClick = {
-                        menuOpen = false
-                        onAccept()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(KettuStrings.t("Send now"), style = KettuType.body, color = colors.ink) },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.Send, size = 16.dp, tint = colors.control) },
-                    onClick = {
-                        menuOpen = false
-                        onSendNow()
-                    },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            KettuStrings.t("Dismiss suggestion"),
-                            style = KettuType.body,
-                            color = colors.dangerStrong,
-                        )
-                    },
-                    leadingIcon = { KettuIconView(icon = KettuIcon.Close, size = 16.dp, tint = colors.dangerStrong) },
-                    onClick = {
-                        menuOpen = false
-                        onDismiss()
-                    },
-                )
-            }
+                items = listOf(
+                    KettuCouiMenuItem(
+                        id = "edit",
+                        label = KettuStrings.t("Edit this"),
+                        icon = KettuIcon.Edit,
+                        iconTint = colors.iconInk,
+                        onClick = onAccept,
+                    ),
+                    KettuCouiMenuItem(
+                        id = "send_now",
+                        label = KettuStrings.t("Send now"),
+                        icon = KettuIcon.Send,
+                        iconTint = colors.control,
+                        onClick = onSendNow,
+                    ),
+                    KettuCouiMenuItem(
+                        id = "dismiss",
+                        label = KettuStrings.t("Dismiss suggestion"),
+                        icon = KettuIcon.Close,
+                        isDestructive = true,
+                        onClick = onDismiss,
+                    ),
+                ),
+            )
         }
     }
 }

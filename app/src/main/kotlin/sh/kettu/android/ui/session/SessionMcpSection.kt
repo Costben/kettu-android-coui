@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -75,8 +74,8 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuCheckbox
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -1764,25 +1763,11 @@ private fun ToolReviewCheckbox(
     on: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        modifier = modifier
-            .size(20.dp)
-            .clip(shape)
-            .then(
-                if (on) {
-                    Modifier.background(colors.control)
-                } else {
-                    Modifier.border(1.5.dp, colors.lineStrong, shape)
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (on) {
-            KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = Color.White)
-        }
-    }
+    KettuCheckbox(
+        checked = on,
+        onCheckedChange = null,
+        modifier = modifier.size(20.dp),
+    )
 }
 
 @Composable

@@ -29,10 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import sh.kettu.android.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.itos.coui.switch.CouiSwitchDefaults
+import com.itos.coui.switch.Switch as CouiSwitch
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -481,46 +481,31 @@ fun RemoteDesktopScreen(
                                 maxLines = 1,
                             )
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = showDisplayMenu,
                             onDismissRequest = { showDisplayMenu = false },
-                            containerColor = Color(0xFF1A1D24),
-                        ) {
-                            session.displays.forEachIndexed { idx, display ->
+                            showSelectionCheckmark = true,
+                            items = session.displays.mapIndexed { idx, display ->
                                 val isSelected = display.index == session.activeDisplayIndex
                                 val label = display.name.ifBlank {
                                     KettuStrings.tf("Display %lld", idx + 1)
                                 }
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(
-                                                text = label,
-                                                style = KettuType.rowTitle.copy(fontSize = 14.sp),
-                                                color = if (isSelected) SkyBannerAccent else HudInk,
-                                            )
-                                            if (display.width > 0 && display.height > 0) {
-                                                Text(
-                                                    text = "${display.width} × ${display.height}",
-                                                    style = KettuType.facts,
-                                                    color = HudInkMuted,
-                                                )
-                                            }
-                                        }
-                                    },
-                                    trailingIcon = if (isSelected) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = SkyBannerAccent) }
+                                KettuCouiMenuItem(
+                                    id = display.index.toString(),
+                                    label = label,
+                                    subtitle = if (display.width > 0 && display.height > 0) {
+                                        "${display.width} × ${display.height}"
                                     } else {
                                         null
                                     },
+                                    selected = isSelected,
                                     onClick = {
-                                        showDisplayMenu = false
                                         controller.selectDisplay(display.index)
                                         viewport = viewport.resetZoom()
                                     },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
 
@@ -1089,15 +1074,11 @@ private fun DiagnosticsHudCard(
                     style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
                     color = HudInk,
                 )
-                Switch(
+                CouiSwitch(
                     checked = session.localCursorPreferred,
                     onCheckedChange = onToggleLocalCursor,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = SkyBannerAccent,
-                        uncheckedThumbColor = HudInkMuted,
-                        uncheckedTrackColor = Color(0x33FFFFFF),
-                    ),
+                    dark = true,
+                    colors = CouiSwitchDefaults.colors(SkyBannerAccent, dark = true),
                 )
             }
         }

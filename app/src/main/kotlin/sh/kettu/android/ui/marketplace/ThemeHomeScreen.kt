@@ -26,11 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import sh.kettu.android.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -64,6 +60,7 @@ import sh.kettu.android.theme.rememberThemeStore
 import sh.kettu.android.theme.toComposeColor
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuSlider
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
@@ -751,7 +748,7 @@ internal fun ThemeOptionsSection(
                                     color = colors.ink3,
                                 )
                             }
-                            Slider(
+                            KettuSlider(
                                 value = numVal.toFloat(),
                                 onValueChange = { raw ->
                                     val snapped = snapRangeValue(raw.toDouble(), option.min, option.max, step)
@@ -760,11 +757,6 @@ internal fun ThemeOptionsSection(
                                     }
                                 },
                                 valueRange = option.min.toFloat()..option.max.toFloat(),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = colors.control,
-                                    activeTrackColor = colors.control,
-                                    inactiveTrackColor = colors.track,
-                                ),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

@@ -37,13 +37,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,7 +94,6 @@ import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.ChildRowMenuKind
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.DustKey
 import sh.kettu.android.ui.common.DustPart
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -154,7 +152,7 @@ import sh.kettu.android.ui.home.ArchiveSessionConfirmSheet
 import sh.kettu.android.ui.home.HomeChild
 import sh.kettu.android.ui.home.HomeNode
 import sh.kettu.android.ui.home.HomeProject
-import sh.kettu.android.ui.home.HomeSessionContextMenuItems
+import sh.kettu.android.ui.home.rememberHomeSessionContextMenuItems
 import sh.kettu.android.ui.home.SessionAgentBubble
 import sh.kettu.android.ui.home.activeRunPlan
 import sh.kettu.android.ui.home.archiveSessionWithUndo
@@ -1782,54 +1780,52 @@ private fun ProjectTreeNodeItem(
 
                 // Full iOS-parity session/task long-press context menu
                 if (menuEverOpened || menuOpen) {
-                    DropdownMenu(
+                    val items = if (session != null) {
+                        rememberHomeSessionContextMenuItems(
+                            app = app,
+                            host = node.host,
+                            session = session,
+                            hasKids = node.children.any { it.session != null },
+                            online = online,
+                            onNavigate = onNavigate,
+                            onPinToggle = { onPinSession(session) },
+                            onMarkReadToggle = { onMarkSessionReadToggle(session) },
+                            onRename = { onRenameSession(session) },
+                            onArchiveAll = { onArchiveSessionAll(session) },
+                            onArchiveOnlyThis = { onArchiveSessionOnly(session) },
+                            onDelete = { onDeleteSession(session) },
+                        )
+                    } else if (task != null) {
+                        listOf(
+                            KettuCouiMenuItem(
+                                id = "pin",
+                                label = if (task.pinnedAt != null) KettuStrings.t("Unpin") else KettuStrings.t("Pin"),
+                                icon = if (task.pinnedAt != null) KettuIcon.Unpin else KettuIcon.Pin,
+                                onClick = { onPinTask(task) },
+                            ),
+                            KettuCouiMenuItem(
+                                id = "archive",
+                                label = KettuStrings.t("Archive"),
+                                icon = KettuIcon.Archive,
+                                onClick = { onArchiveTask(task) },
+                            ),
+                            KettuCouiMenuItem(
+                                id = "delete",
+                                label = KettuStrings.t("Delete…"),
+                                icon = KettuIcon.Trash,
+                                isDestructive = true,
+                                dividerBefore = true,
+                                onClick = { onDeleteTask(task) },
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    KettuCouiMoreMenu(
                         expanded = menuOpen,
                         onDismissRequest = { menuOpen = false },
-                    ) {
-                        if (session != null) {
-                            HomeSessionContextMenuItems(
-                                app = app,
-                                host = node.host,
-                                session = session,
-                                hasKids = node.children.any { it.session != null },
-                                online = online,
-                                onDismiss = { menuOpen = false },
-                                onNavigate = onNavigate,
-                                onPinToggle = { onPinSession(session) },
-                                onMarkReadToggle = { onMarkSessionReadToggle(session) },
-                                onRename = { onRenameSession(session) },
-                                onArchiveAll = { onArchiveSessionAll(session) },
-                                onArchiveOnlyThis = { onArchiveSessionOnly(session) },
-                                onDelete = { onDeleteSession(session) },
-                            )
-                        } else if (task != null) {
-                            DropdownMenuItem(
-                                text = { Text(if (task.pinnedAt != null) KettuStrings.t("Unpin") else KettuStrings.t("Pin"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                leadingIcon = { KettuIconView(icon = if (task.pinnedAt != null) KettuIcon.Unpin else KettuIcon.Pin, size = 16.dp, tint = colors.ink) },
-                                onClick = {
-                                    menuOpen = false
-                                    onPinTask(task)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Archive"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 16.dp, tint = colors.ink) },
-                                onClick = {
-                                    menuOpen = false
-                                    onArchiveTask(task)
-                                },
-                            )
-                            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Delete…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.danger) },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.danger) },
-                                onClick = {
-                                    menuOpen = false
-                                    onDeleteTask(task)
-                                },
-                            )
-                        }
-                    }
+                        items = items,
+                    )
                 }
             }
         }
@@ -1967,72 +1963,65 @@ private fun ProjectTreeChildRow(
         }
 
         if (menuState.hasContextMenu && (menuEverOpened || menuOpen)) {
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-            ) {
-                when (menuState.kind) {
-                    ChildRowMenuKind.FULL_SESSION -> {
-                        val childSession = child.session
-                        if (childSession != null) {
-                            HomeSessionContextMenuItems(
-                                app = app,
-                                host = host,
-                                session = childSession,
-                                hasKids = false,
-                                online = online,
-                                onDismiss = { menuOpen = false },
-                                onNavigate = onNavigate,
-                                onPinToggle = { onPinSession(childSession) },
-                                onMarkReadToggle = { onMarkSessionReadToggle(childSession) },
-                                onRename = { onRenameSession(childSession) },
-                                onArchiveAll = { onArchiveSessionAll(childSession) },
-                                onArchiveOnlyThis = { onArchiveSessionOnly(childSession) },
-                                onDelete = { onDeleteSession(childSession) },
-                            )
-                        }
+            val items = when (menuState.kind) {
+                ChildRowMenuKind.FULL_SESSION -> {
+                    val childSession = child.session
+                    if (childSession != null) {
+                        rememberHomeSessionContextMenuItems(
+                            app = app,
+                            host = host,
+                            session = childSession,
+                            hasKids = false,
+                            online = online,
+                            onNavigate = onNavigate,
+                            onPinToggle = { onPinSession(childSession) },
+                            onMarkReadToggle = { onMarkSessionReadToggle(childSession) },
+                            onRename = { onRenameSession(childSession) },
+                            onArchiveAll = { onArchiveSessionAll(childSession) },
+                            onArchiveOnlyThis = { onArchiveSessionOnly(childSession) },
+                            onDelete = { onDeleteSession(childSession) },
+                        )
+                    } else {
+                        emptyList()
                     }
+                }
 
-                    ChildRowMenuKind.STEP_COPY_ONLY -> {
-                        if (menuState.hasCopyResumeCommand) {
-                            val resumeCmd = menuState.resumeCommand!!
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = KettuStrings.t("Copy resume command"),
-                                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                        color = colors.ink,
-                                    )
-                                },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Terminal, size = 16.dp, tint = colors.ink) },
+                ChildRowMenuKind.STEP_COPY_ONLY -> buildList {
+                    if (menuState.hasCopyResumeCommand) {
+                        val resumeCmd = menuState.resumeCommand!!
+                        add(
+                            KettuCouiMenuItem(
+                                id = "copy_resume",
+                                label = KettuStrings.t("Copy resume command"),
+                                icon = KettuIcon.Terminal,
                                 onClick = {
-                                    menuOpen = false
                                     copyResumeCommandToClipboard(context = context, app = app, resumeCommand = resumeCmd)
                                 },
-                            )
-                        }
-                        if (menuState.hasCopySessionId) {
-                            val copySessionId = menuState.sessionId!!
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = KettuStrings.t("Copy session ID"),
-                                        style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                        color = colors.ink,
-                                    )
-                                },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Copy, size = 16.dp, tint = colors.ink) },
+                            ),
+                        )
+                    }
+                    if (menuState.hasCopySessionId) {
+                        val copySessionId = menuState.sessionId!!
+                        add(
+                            KettuCouiMenuItem(
+                                id = "copy_id",
+                                label = KettuStrings.t("Copy session ID"),
+                                icon = KettuIcon.Copy,
                                 onClick = {
-                                    menuOpen = false
                                     copySessionIdToClipboard(context = context, app = app, sessionId = copySessionId)
                                 },
-                            )
-                        }
+                            ),
+                        )
                     }
-
-                    ChildRowMenuKind.NONE -> Unit
                 }
+
+                ChildRowMenuKind.NONE -> emptyList()
             }
+            KettuCouiMoreMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                items = items,
+            )
         }
     }
 }

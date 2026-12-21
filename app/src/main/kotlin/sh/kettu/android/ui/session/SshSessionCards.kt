@@ -22,8 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import sh.kettu.android.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -934,42 +934,30 @@ internal fun SshExecDockBody(
                                         )
                                     }
                                 }
-                                DropdownMenu(
+                                KettuCouiMoreMenu(
                                     expanded = canaryMenuOpen,
                                     onDismissRequest = { canaryMenuOpen = false },
-                                    containerColor = colors.card,
-                                ) {
-                                    entry.targets.forEach { target ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                ) {
-                                                    Text(
-                                                        text = target.alias,
-                                                        style = KettuType.facts.copy(
-                                                            fontFamily = KettuMonoFont,
-                                                            fontWeight = if (target.alias == canaryAlias) {
-                                                                FontWeight.SemiBold
-                                                            } else {
-                                                                FontWeight.Normal
-                                                            },
-                                                        ),
-                                                        color = colors.ink,
-                                                    )
-                                                    if (target.tier == SshServerTier.PRODUCTION) {
-                                                        SshProdBadge()
-                                                    }
-                                                }
+                                    items = entry.targets.map { target ->
+                                        KettuCouiMenuItem(
+                                            id = target.alias,
+                                            label = target.alias,
+                                            labelStyle = KettuType.facts.copy(
+                                                fontFamily = KettuMonoFont,
+                                                fontWeight = if (target.alias == canaryAlias) {
+                                                    FontWeight.SemiBold
+                                                } else {
+                                                    FontWeight.Normal
+                                                },
+                                            ),
+                                            trailingContent = if (target.tier == SshServerTier.PRODUCTION) {
+                                                { SshProdBadge() }
+                                            } else {
+                                                null
                                             },
-                                            onClick = {
-                                                canaryAlias = target.alias
-                                                canaryMenuOpen = false
-                                            },
+                                            onClick = { canaryAlias = target.alias },
                                         )
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
                     }

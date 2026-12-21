@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,16 +45,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -108,10 +113,16 @@ import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonColors
 import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.checkbox.Checkbox as CouiCheckbox
+import com.itos.coui.checkbox.CouiCheckboxDefaults
 import com.itos.coui.chip.ChipTab as CouiChipTab
 import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.progressbar.ProgressBar as CouiProgressBar
+import com.itos.coui.radiobutton.CouiRadioButtonDefaults
+import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
 import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
 import com.itos.coui.shape.CouiShape
+import com.itos.coui.slider.CouiSliderDefaults
 import com.itos.coui.slider.Slider as CouiSlider
 import com.itos.coui.switch.CouiSwitchDefaults
 import com.itos.coui.switch.Switch as CouiSwitch
@@ -763,8 +774,181 @@ fun KettuButton(
 }
 
 /**
- * COUI-Kit backed segmented control (filled card mode, API 31+).
+ * COUI-Kit backed drop-in replacement for Material 3 `TextButton`, styled with transparent
+ * [CouiButton] chrome and inheriting [LocalContentColor] from its parent dialog or bar.
  */
+@Composable
+fun TextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = Palette.colors
+    val contentColor = LocalContentColor.current
+    val resolvedColor = if (enabled) contentColor else contentColor.copy(alpha = 0.42f)
+    val couiColors = CouiButtonColors(
+        surface = Color.Transparent,
+        content = contentColor,
+        disabledSurface = Color.Transparent,
+        disabledContent = contentColor.copy(alpha = 0.42f),
+    )
+    CouiButton(
+        modifier = modifier.heightIn(min = 38.dp),
+        onClick = onClick,
+        enabled = enabled,
+        dark = colors.isDark,
+        style = CouiButtonStyle.Transparent,
+        colors = couiColors,
+        contentPadding = contentPadding,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides resolvedColor) {
+            ProvideTextStyle(KettuType.buttonSmall.copy(fontWeight = FontWeight.Medium)) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * COUI-Kit backed checkbox. COUI's `Checkbox` is visual-only, so interactive callers pass
+ * [onCheckedChange] to attach accessible toggleable semantics; pass `null` when inside a row
+ * that already handles clicks.
+ */
+@Composable
+fun KettuCheckbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    checkedColor: Color = Palette.colors.control,
+) {
+    val colors = Palette.colors
+    val couiColors = remember(checkedColor, colors.isDark) {
+        CouiCheckboxDefaults.colors(checked = checkedColor, dark = colors.isDark)
+    }
+    val interactiveModifier = if (onCheckedChange != null) {
+        modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Checkbox,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onValueChange = onCheckedChange,
+        )
+    } else {
+        modifier
+    }
+    CouiCheckbox(
+        modifier = interactiveModifier,
+        checked = checked,
+        enabled = enabled,
+        colors = couiColors,
+    )
+}
+
+/**
+ * COUI-Kit backed radio button. COUI's `RadioButton` is visual-only, so interactive callers pass
+ * [onClick] to attach accessible selectable semantics; pass `null` when inside a row that
+ * already handles clicks.
+ */
+@Composable
+fun KettuRadioButton(
+    selected: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selectedColor: Color = Palette.colors.control,
+) {
+    val colors = Palette.colors
+    val couiColors = remember(selectedColor, colors.isDark) {
+        CouiRadioButtonDefaults.colors(selected = selectedColor, dark = colors.isDark)
+    }
+    val interactiveModifier = if (onClick != null) {
+        modifier.selectable(
+            selected = selected,
+            enabled = enabled,
+            role = Role.RadioButton,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        )
+    } else {
+        modifier
+    }
+    CouiRadioButton(
+        modifier = interactiveModifier,
+        selected = selected,
+        enabled = enabled,
+        colors = couiColors,
+    )
+}
+
+/** COUI-Kit backed continuous/range slider mapped to Kettu's theme colors. */
+@Composable
+fun KettuSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    showTickMarks: Boolean = false,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val colors = Palette.colors
+    val sliderColors = remember(colors.control, colors.isDark, enabled) {
+        CouiSliderDefaults.colors(
+            primary = colors.control,
+            dark = colors.isDark,
+            enabled = enabled,
+        )
+    }
+    CouiSlider(
+        modifier = modifier.fillMaxWidth(),
+        value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+        onValueChange = onValueChange,
+        colors = sliderColors,
+        dark = colors.isDark,
+        valueRange = valueRange,
+        steps = steps,
+        showTickMarks = showTickMarks,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished ?: {},
+    )
+}
+
+/**
+ * COUI-Kit backed non-interactive linear progress bar. Pass width modifiers without `.height(...)`
+ * or `.clip(...)` so the COUI track draws cleanly at [thickness].
+ */
+@Composable
+fun KettuProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    thickness: Dp = 4.dp,
+    color: Color = Palette.colors.control,
+    trackColor: Color = Palette.colors.subtle,
+) {
+    val colors = Palette.colors
+    CouiProgressBar(
+        modifier = modifier,
+        progress = progress.coerceIn(0f, 1f),
+        playing = false,
+        bufferedProgress = null,
+        onSeek = null,
+        enabled = true,
+        showConicLight = false,
+        expandBackgroundOnPress = false,
+        dark = colors.isDark,
+        thickness = thickness,
+        color = color,
+        trackColor = trackColor,
+    )
+}
+
+/** COUI-Kit backed segmented control (filled card mode, API 31+). */
 @Composable
 fun <T> KettuSegmentedControl(
     options: List<Pair<T, String>>,

@@ -36,7 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -87,6 +87,9 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import com.itos.coui.picker.CouiPickerDefaults
+import com.itos.coui.picker.WheelPicker
+import com.itos.coui.picker.couiPickerSelectionLines
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
@@ -3580,6 +3583,9 @@ private fun TimeOfDayPicker(
     showPresets: Boolean = true,
 ) {
     val colors = Palette.colors
+    val safeHour = hour.coerceIn(0, 23)
+    val safeMinute = minute.coerceIn(0, 59)
+    val wheelColors = CouiPickerDefaults.wheelColors(colors.isDark)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -3591,26 +3597,48 @@ private fun TimeOfDayPicker(
                 style = KettuType.facts,
                 color = colors.ink3,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StepperIconButton(label = "−", onClick = { onChange((hour + 23) % 24, minute) })
-                Text(
-                    text = "%02d".format(Locale.US, hour),
-                    style = KettuType.mono.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.ink,
-                )
-                StepperIconButton(label = "+", onClick = { onChange((hour + 1) % 24, minute) })
-                Text(text = ":", style = KettuType.mono, color = colors.ink2)
-                StepperIconButton(label = "−", onClick = { onChange(hour, (minute + 55) % 60) })
-                Text(
-                    text = "%02d".format(Locale.US, minute),
-                    style = KettuType.mono.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.ink,
-                )
-                StepperIconButton(label = "+", onClick = { onChange(hour, (minute + 5) % 60) })
-            }
+            Text(
+                text = "%02d:%02d".format(Locale.US, safeHour, safeMinute),
+                style = KettuType.mono.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.ink,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CouiPickerDefaults.height)
+                .couiPickerSelectionLines(color = colors.line),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WheelPicker(
+                value = safeHour,
+                onValueChange = { nextHour -> onChange(nextHour.coerceIn(0, 23), safeMinute) },
+                valueRange = 0..23,
+                label = "",
+                dark = colors.isDark,
+                wrap = true,
+                clockTypeface = true,
+                formatter = { "%02d".format(Locale.US, it) },
+                colors = wheelColors,
+            )
+            Text(
+                text = ":",
+                style = KettuType.navTitle,
+                color = colors.ink2,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            WheelPicker(
+                value = safeMinute,
+                onValueChange = { nextMinute -> onChange(safeHour, nextMinute.coerceIn(0, 59)) },
+                valueRange = 0..59,
+                label = "",
+                dark = colors.isDark,
+                wrap = true,
+                clockTypeface = true,
+                formatter = { "%02d".format(Locale.US, it) },
+                colors = wheelColors,
+            )
         }
         if (showPresets) {
             Row(
@@ -4057,31 +4085,6 @@ private fun LabeledTextField(
     }
 }
 
-@Composable
-private fun StepperIconButton(
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val colors = Palette.colors
-    Surface(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = colors.subtle,
-        border = BorderStroke(0.5.dp, colors.line),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = KettuType.button.copy(fontWeight = FontWeight.SemiBold),
-                color = if (enabled) colors.ink else colors.disabled,
-            )
-        }
-    }
-}
 
 // ============================================================================
 // 时间与提示格式化辅助工具

@@ -24,12 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -185,7 +183,6 @@ internal fun PairingRequestSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val hosts: List<HostModel> = remember(card.id, card.requests) {
         card.requests.mapNotNull { app.hostById(it.hostId) }
@@ -283,10 +280,9 @@ internal fun PairingRequestSheet(
                 app.pairingRequests.dismiss(card)
             }
         },
-        sheetState = sheetState,
+        dismissible = !isBusy,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = colors.card,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.lineStrong) },
     ) {
         Column(
             modifier = Modifier

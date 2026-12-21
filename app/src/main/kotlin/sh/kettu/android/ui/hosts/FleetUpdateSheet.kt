@@ -25,7 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import sh.kettu.android.ui.common.KettuProgressBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -177,15 +177,12 @@ fun FleetUpdateBanner(
 
         if (summary.overallPhase == FleetOverallPhase.Running || summary.overallPhase == FleetOverallPhase.Attention) {
             Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { maxOf(0.05f, summary.progress) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(999.dp)),
+            KettuProgressBar(
+                progress = maxOf(0.05f, summary.progress),
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 4.dp,
                 color = if (summary.overallPhase == FleetOverallPhase.Attention) colors.attDot else colors.primaryInk,
                 trackColor = colors.subtle,
-                strokeCap = StrokeCap.Round,
             )
         }
 
@@ -537,15 +534,12 @@ private fun FleetHostRow(
         // Inline detail banner or progress bar per host phase.
         when (val phase = item.phase) {
             is FleetHostPhase.Downloading -> {
-                LinearProgressIndicator(
-                    progress = { (phase.percent / 100f).coerceIn(0.03f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(999.dp)),
+                KettuProgressBar(
+                    progress = (phase.percent / 100f).coerceIn(0.03f, 1f),
+                    modifier = Modifier.fillMaxWidth(),
+                    thickness = 4.dp,
                     color = colors.primaryInk,
                     trackColor = colors.subtle,
-                    strokeCap = StrokeCap.Round,
                 )
             }
 
@@ -1006,15 +1000,12 @@ private fun LocalAndroidUpdateCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LinearProgressIndicator(
-                    progress = { maxOf(0.03f, state.progress) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(999.dp)),
+                KettuProgressBar(
+                    progress = maxOf(0.03f, state.progress),
+                    modifier = Modifier.weight(1f),
+                    thickness = 4.dp,
                     color = colors.primaryInk,
                     trackColor = colors.subtle,
-                    strokeCap = StrokeCap.Round,
                 )
                 KettuButton(
                     text = KettuStrings.t("Cancel"),

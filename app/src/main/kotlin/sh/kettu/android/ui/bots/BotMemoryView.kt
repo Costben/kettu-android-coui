@@ -20,11 +20,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,7 +61,8 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -617,59 +617,65 @@ fun BotMemoryView(
                                 }
                             }
 
-                            DropdownMenu(
-                                expanded = menuOpen,
-                                onDismissRequest = { menuOpen = false },
-                                containerColor = colors.raised,
-                            ) {
+                            val memoryMenuItems = buildList {
                                 if (entryCanEdit) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Edit"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 16.dp, tint = colors.ink) },
-                                        onClick = {
-                                            menuOpen = false
-                                            editingEntry = entry
-                                            editorInitialEdit = true
-                                            editorOpen = true
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "edit",
+                                            label = KettuStrings.t("Edit"),
+                                            icon = KettuIcon.Edit,
+                                            onClick = {
+                                                editingEntry = entry
+                                                editorInitialEdit = true
+                                                editorOpen = true
+                                            },
+                                        ),
                                     )
                                 }
                                 if (validUrl != null) {
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Open externally"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.OpenLink, size = 16.dp, tint = colors.ink) },
-                                        onClick = {
-                                            menuOpen = false
-                                            openExternalMemoryUrl(context, validUrl)
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "open_external",
+                                            label = KettuStrings.t("Open externally"),
+                                            icon = KettuIcon.OpenLink,
+                                            onClick = { openExternalMemoryUrl(context, validUrl) },
+                                        ),
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("Copy Markdown"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Copy, size = 16.dp, tint = colors.ink) },
-                                    onClick = {
-                                        menuOpen = false
-                                        val md = buildString {
-                                            append("# ${entry.title}\n")
-                                            if (entry.description.isNotBlank()) append("\n_${entry.description}_\n")
-                                            if (entry.body.isNotBlank()) append("\n${entry.body}")
-                                        }
-                                        clipboard.setText(AnnotatedString(md))
-                                        app.showToast(KettuStrings.t("Copied"))
-                                    },
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "copy_md",
+                                        label = KettuStrings.t("Copy Markdown"),
+                                        icon = KettuIcon.Copy,
+                                        onClick = {
+                                            val md = buildString {
+                                                append("# ${entry.title}\n")
+                                                if (entry.description.isNotBlank()) append("\n_${entry.description}_\n")
+                                                if (entry.body.isNotBlank()) append("\n${entry.body}")
+                                            }
+                                            clipboard.setText(AnnotatedString(md))
+                                            app.showToast(KettuStrings.t("Copied"))
+                                        },
+                                    ),
                                 )
                                 if (entryCanDelete) {
-                                    HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                                    DropdownMenuItem(
-                                        text = { Text(KettuStrings.t("Delete"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.dangerStrong) },
-                                        leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.dangerStrong) },
-                                        onClick = {
-                                            menuOpen = false
-                                            deletingEntry = entry
-                                        },
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "delete",
+                                            label = KettuStrings.t("Delete"),
+                                            icon = KettuIcon.Trash,
+                                            isDestructive = true,
+                                            dividerBefore = true,
+                                            onClick = { deletingEntry = entry },
+                                        ),
                                     )
                                 }
                             }
+                            KettuCouiMoreMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                                items = memoryMenuItems,
+                            )
                         }
                     }
                 }

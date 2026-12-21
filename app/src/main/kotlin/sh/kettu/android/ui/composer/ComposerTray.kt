@@ -49,12 +49,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -134,7 +133,8 @@ import sh.kettu.android.ui.bots.BotAvatarView
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.ContextPie
 import sh.kettu.android.ui.common.DashedFolderMark
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuRaise
@@ -3089,64 +3089,37 @@ internal fun ComposerActionControls(
             }
 
             if (state.primaryShowsRunningMenu) {
-                DropdownMenu(
+                val menuOrder = if (steersByDefault) {
+                    listOf(RunningSendMode.STEER, RunningSendMode.QUEUE)
+                } else {
+                    listOf(RunningSendMode.QUEUE, RunningSendMode.STEER)
+                }
+                KettuCouiMoreMenu(
                     expanded = showRunningMenu,
                     onDismissRequest = { showRunningMenu = false },
-                    modifier = Modifier.background(colors.raised),
-                ) {
-                    val menuOrder = if (steersByDefault) {
-                        listOf(RunningSendMode.STEER, RunningSendMode.QUEUE)
-                    } else {
-                        listOf(RunningSendMode.QUEUE, RunningSendMode.STEER)
-                    }
-                    menuOrder.forEach { mode ->
+                    items = menuOrder.map { mode ->
                         if (mode == RunningSendMode.STEER) {
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = KettuStrings.t("Send now"),
-                                            style = KettuType.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                                            color = colors.fox,
-                                        )
-                                        Text(
-                                            text = KettuStrings.t("Sends it into this turn straight away"),
-                                            style = KettuType.tag,
-                                            color = colors.ink3,
-                                        )
-                                    }
-                                },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Bolt, size = 16.dp, tint = colors.fox) },
-                                onClick = {
-                                    showRunningMenu = false
-                                    onSendExplicit(true)
-                                },
+                            KettuCouiMenuItem(
+                                id = "steer",
+                                label = KettuStrings.t("Send now"),
+                                subtitle = KettuStrings.t("Sends it into this turn straight away"),
+                                icon = KettuIcon.Bolt,
+                                iconTint = colors.fox,
+                                labelColor = colors.fox,
+                                onClick = { onSendExplicit(true) },
                             )
                         } else {
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = KettuStrings.t("Queue it"),
-                                            style = KettuType.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                                            color = colors.ink,
-                                        )
-                                        Text(
-                                            text = KettuStrings.t("Sends when this turn ends"),
-                                            style = KettuType.tag,
-                                            color = colors.ink3,
-                                        )
-                                    }
-                                },
-                                leadingIcon = { KettuIconView(icon = KettuIcon.Queue, size = 16.dp, tint = colors.control) },
-                                onClick = {
-                                    showRunningMenu = false
-                                    onSendExplicit(false)
-                                },
+                            KettuCouiMenuItem(
+                                id = "queue",
+                                label = KettuStrings.t("Queue it"),
+                                subtitle = KettuStrings.t("Sends when this turn ends"),
+                                icon = KettuIcon.Queue,
+                                iconTint = colors.control,
+                                onClick = { onSendExplicit(false) },
                             )
                         }
-                    }
-                }
+                    },
+                )
             }
         }
     }

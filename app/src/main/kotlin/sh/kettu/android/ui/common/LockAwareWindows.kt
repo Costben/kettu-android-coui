@@ -1,6 +1,7 @@
 package sh.kettu.android.ui.common
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -8,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +35,6 @@ import androidx.compose.material3.ModalBottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -124,16 +127,37 @@ fun KettuSheetDragHandle(modifier: Modifier = Modifier) {
 internal fun computeSheetTopClearanceDp(statusAndCutoutTopDp: Float): Float =
     statusAndCutoutTopDp.coerceAtLeast(24f) + 24f
 
+private fun kettuOverlayMaterial(dark: Boolean): CouiDialogMaterial = if (dark) {
+    CouiDialogMaterial(
+        mix = Color(0xAD222226),
+        blend = Color(0x8A141418),
+        blurRadius = 110,
+        blendMode = CouiMaterialBlendMode.Overlay,
+    )
+} else {
+    CouiDialogMaterial(
+        mix = Color(0xC2FFFFFF),
+        blend = Color(0x45F2F2F5),
+        blurRadius = 110,
+        blendMode = CouiMaterialBlendMode.ColorDodge,
+    )
+}
+
 /**
  * Kettu-styled bottom sheet backed by COUI-Kit's [CouiBottomSheet] (ColorOS 17 squircle surface,
  * Kawase backdrop blur material on API 33+, spring drag-to-dismiss, and lock-gate dismissal).
+ *
+ * Wide tablet sheets exceeding [CouiSheetDefaults.maxWidth] (`540.dp`) use a full-width Compose
+ * dialog anchored at the bottom with COUI shape, frosted surface, hairline contour, and hardware
+ * window blur on API 31+ because [CouiBottomSheet] clamps width internally before `modifier` and
+ * `CouiDialogWindow` is `internal` in `coui:17.0.1`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(),
+    sheetState: SheetState? = null,
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
     shape: Shape = CouiDialogDefaults.shape,
     containerColor: Color = Palette.colors.card,
@@ -143,6 +167,8 @@ fun ModalBottomSheet(
     dragHandle: @Composable (() -> Unit)? = { KettuSheetDragHandle() },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
+    dismissible: Boolean = true,
+    sheetHeight: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppLocked.current) {
@@ -167,26 +193,121 @@ fun ModalBottomSheet(
         )
     }
     val sheetMaterial = remember(dark, useMaterial) {
-        if (useMaterial) {
-            if (dark) {
-                CouiDialogMaterial(
-                    mix = Color(0xAD222226),
-                    blend = Color(0x8A141418),
-                    blurRadius = 110,
-                    blendMode = CouiMaterialBlendMode.Overlay,
-                )
-            } else {
-                CouiDialogMaterial(
-                    mix = Color(0xC2FFFFFF),
-                    blend = Color(0x45F2F2F5),
-                    blurRadius = 110,
-                    blendMode = CouiMaterialBlendMode.ColorDodge,
-                )
-            }
-        } else {
-            null
-        }
+        if (useMaterial) kettuOverlayMaterial(dark) else null
     }
+    val allowBackDismiss = dismissible && properties.shouldDismissOnBackPress
+    val isWideTabletSheet = sheetMaxWidth != Dp.Unspecified && sheetMaxWidth > CouiSheetDefaults.maxWidth
+
+    if (isWideTabletSheet) {
+        val enterProgress = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            enterProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = COUI_DIALOG_ENTER_DURATION_MS,
+                    easing = CouiDialogEnterEasing,
+                ),
+            )
+        }
+        val cardBorder = if (dark) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            Color.Black.copy(alpha = 0.06f)
+        }
+        val blurSupported = Build.VERSION.SDK_INT >= 31
+        val frostedBg = if (blurSupported && containerColor.alpha > 0.96f) {
+            containerColor.copy(alpha = if (dark) 0.84f else 0.90f)
+        } else {
+            containerColor
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { if (dismissible) onDismissRequest() },
+            properties = DialogProperties(
+                dismissOnBackPress = allowBackDismiss,
+                dismissOnClickOutside = dismissible,
+                securePolicy = properties.securePolicy,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            val view = LocalView.current
+            val density = LocalDensity.current
+            LaunchedEffect(view, blurSupported) {
+                if (blurSupported) {
+                    val window = (view.parent as? DialogWindowProvider)?.window
+                    if (window != null) {
+                        val radiusPx = with(density) { 28.dp.roundToPx() }
+                        runCatching {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                            window.attributes = window.attributes.apply {
+                                blurBehindRadius = radiusPx
+                            }
+                        }
+                    }
+                }
+            }
+            val progress = enterProgress.value
+            val slideOffsetPx = with(density) { 48.dp.toPx() } * (1f - progress)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (dismissible) {
+                                Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onDismissRequest,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+                Box(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = sheetMaxWidth)
+                        .graphicsLayer {
+                            translationY = slideOffsetPx
+                            alpha = progress
+                        }
+                        .kettuShadow(
+                            elevation = 20.dp,
+                            shape = shape,
+                            ambientAlphaLight = 0.08f,
+                            spotAlphaLight = 0.16f,
+                            ambientAlphaDark = 0.36f,
+                            spotAlphaDark = 0.56f,
+                        )
+                        .clip(shape)
+                        .background(frostedBg, shape)
+                        .border(0.5.dp, cardBorder, shape),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (sheetHeight != null) Modifier.height(sheetHeight) else Modifier),
+                    ) {
+                        dragHandle?.invoke()
+                        CompositionLocalProvider(
+                            LocalContentColor provides contentColor,
+                            LocalInsideCouiTopAppBarSurface provides false,
+                            LocalCouiContentBackdrop provides null,
+                        ) {
+                            content()
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val visibleState = remember { mutableStateOf(true) }
     var dismissing by remember { mutableStateOf(false) }
     val latestOnDismiss by rememberUpdatedState(onDismissRequest)
@@ -198,19 +319,28 @@ fun ModalBottomSheet(
         }
     }
 
+    val clampedModifier = if (sheetMaxWidth != Dp.Unspecified && sheetMaxWidth < CouiSheetDefaults.maxWidth) {
+        modifier.widthIn(max = sheetMaxWidth)
+    } else {
+        modifier
+    }
+
     CouiBottomSheet(
-        modifier = modifier,
+        modifier = clampedModifier,
         visible = visibleState,
         onDismissRequest = {
-            if (!dismissing) {
+            if (dismissible && !dismissing) {
                 dismissing = true
                 visibleState.value = false
+            } else if (!dismissible) {
+                visibleState.value = true
             }
         },
         dismissDescription = KettuStrings.t("Dismiss"),
         dark = dark,
-        draggable = true,
-        dismissOnClickOutside = true,
+        sheetHeight = sheetHeight,
+        draggable = dismissible,
+        dismissOnClickOutside = dismissible,
         colors = sheetColors,
         backdrop = if (useMaterial) windowBackdrop else null,
         material = sheetMaterial,
@@ -219,6 +349,9 @@ fun ModalBottomSheet(
         fullPageOverscroll = false,
         scrollableContent = false,
     ) {
+        BackHandler(enabled = !allowBackDismiss) {
+            // Swallow back press while the sheet is marked non-dismissible.
+        }
         CompositionLocalProvider(
             LocalContentColor provides contentColor,
             LocalInsideCouiTopAppBarSurface provides false,
@@ -231,7 +364,9 @@ fun ModalBottomSheet(
 
 /**
  * Kettu-styled alert dialog using COUI-Kit's [CouiDialogDefaults] geometry, typography spacing,
- * hairline contour border, and ColorOS 17 center enter curve, closed while Kettu is locked.
+ * hairline contour border, hardware window blur on API 31+, and ColorOS 17 center enter curve,
+ * closed while Kettu is locked. (`CouiDialogWindow` is `internal` and public `coui.dialog.Dialog`
+ * requires non-empty `CouiDialogAction` rows rather than arbitrary composable button slots.)
  */
 @Composable
 fun AlertDialog(
@@ -328,16 +463,20 @@ fun AlertDialog(
                 .background(frostedBg, shape)
                 .border(0.5.dp, cardBorder, shape),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CouiDialogDefaults.contentPadding)
-                    .padding(
-                        top = CouiDialogDefaults.titleTop,
-                        bottom = CouiDialogDefaults.buttonBottomPadding,
-                    ),
-                horizontalAlignment = if (hasIcon) Alignment.CenterHorizontally else Alignment.Start,
+            CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides false,
+                LocalCouiContentBackdrop provides null,
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CouiDialogDefaults.contentPadding)
+                        .padding(
+                            top = CouiDialogDefaults.titleTop,
+                            bottom = CouiDialogDefaults.buttonBottomPadding,
+                        ),
+                    horizontalAlignment = if (hasIcon) Alignment.CenterHorizontally else Alignment.Start,
+                ) {
                 if (icon != null) {
                     CompositionLocalProvider(LocalContentColor provides iconContentColor) {
                         icon()
@@ -402,6 +541,7 @@ fun AlertDialog(
             }
         }
     }
+}
 }
 
 private const val COUI_DIALOG_ENTER_DURATION_MS = 250

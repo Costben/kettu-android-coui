@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -77,7 +76,8 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.Dialog
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -707,44 +707,28 @@ internal fun BotEditorSheet(
                                 }
                             }
                             if (canPickHost) {
-                                DropdownMenu(
+                                KettuCouiMoreMenu(
                                     expanded = hostMenuExpanded,
                                     onDismissRequest = { hostMenuExpanded = false },
-                                    containerColor = colors.raised,
-                                ) {
-                                    availableHosts.forEach { (candidate, candidateState) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    modifier = Modifier.width(210.dp),
-                                                ) {
+                                    showSelectionCheckmark = true,
+                                    items = availableHosts.map { (candidate, candidateState) ->
+                                        KettuCouiMenuItem(
+                                            id = candidate.id,
+                                            label = candidateState.name,
+                                            selected = candidate.id == targetHost.id,
+                                            leadingContent = {
+                                                Box(contentAlignment = Alignment.Center) {
                                                     HostSystemIcon(
                                                         system = candidateState.platform,
                                                         size = 16.dp,
                                                         tint = colors.ink2,
                                                     )
-                                                    ConnectionStatusDot(candidateState.linkVisual, size = 6.dp)
-                                                    Text(
-                                                        text = candidateState.name,
-                                                        style = KettuType.buttonSmall,
-                                                        color = colors.ink,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                    if (candidate.id == targetHost.id) {
-                                                        KettuIconView(
-                                                            icon = KettuIcon.Check,
-                                                            size = 14.dp,
-                                                            tint = colors.control,
-                                                        )
-                                                    }
                                                 }
                                             },
+                                            trailingContent = {
+                                                ConnectionStatusDot(candidateState.linkVisual, size = 6.dp)
+                                            },
                                             onClick = {
-                                                hostMenuExpanded = false
                                                 selectedHostId = candidate.id
                                                 agentId = defaultAgentIdFor(candidateState.agents)
                                                 model = null
@@ -754,8 +738,8 @@ internal fun BotEditorSheet(
                                                 lastProjectSections = emptyList()
                                             },
                                         )
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
 

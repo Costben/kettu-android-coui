@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -78,7 +77,8 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -1302,27 +1302,28 @@ internal fun SessionDelegateSheet(
                                 KettuIconView(icon = KettuIcon.UpDown, size = 12.dp, tint = colors.faint)
                             }
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = showProjectMenu,
                             onDismissRequest = { showProjectMenu = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("No project"), color = colors.ink) },
-                                onClick = {
-                                    selectedProjectPath = null
-                                    showProjectMenu = false
-                                },
-                            )
-                            targetProjects.forEach { proj ->
-                                DropdownMenuItem(
-                                    text = { Text(proj.name, color = colors.ink) },
-                                    onClick = {
-                                        selectedProjectPath = proj.path
-                                        showProjectMenu = false
-                                    },
+                            items = buildList {
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "__no_project__",
+                                        label = KettuStrings.t("No project"),
+                                        onClick = { selectedProjectPath = null },
+                                    ),
                                 )
-                            }
-                        }
+                                targetProjects.forEach { proj ->
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = proj.path,
+                                            label = proj.name,
+                                            onClick = { selectedProjectPath = proj.path },
+                                        ),
+                                    )
+                                }
+                            },
+                        )
                     }
 
                     HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp, modifier = Modifier.padding(start = 14.dp))
@@ -1361,20 +1362,17 @@ internal fun SessionDelegateSheet(
                                 KettuIconView(icon = KettuIcon.UpDown, size = 12.dp, tint = colors.faint)
                             }
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = showAgentMenu,
                             onDismissRequest = { showAgentMenu = false },
-                        ) {
-                            targetAgents.forEach { (id, name) ->
-                                DropdownMenuItem(
-                                    text = { Text(name, color = colors.ink) },
-                                    onClick = {
-                                        selectedAgentId = id
-                                        showAgentMenu = false
-                                    },
+                            items = targetAgents.map { (id, name) ->
+                                KettuCouiMenuItem(
+                                    id = id,
+                                    label = name,
+                                    onClick = { selectedAgentId = id },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
 
                     if (!selectedProjectPath.isNullOrBlank()) {

@@ -27,11 +27,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,7 +69,8 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AlertDialog
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.DustKey
 import sh.kettu.android.ui.common.DustPart
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -428,54 +428,50 @@ fun ArchivedSessionsRedesignScreen(
                                     { projectFilter = ArchivedProjectFilter.All }
                                 } else null,
                             )
-                            DropdownMenu(
+                            KettuCouiMoreMenu(
                                 expanded = projectMenuOpen,
                                 onDismissRequest = { projectMenuOpen = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.tf("All projects (%d)", allArchived.size), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    trailingIcon = if (projectFilter == ArchivedProjectFilter.All) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control) }
-                                    } else null,
-                                    onClick = {
-                                        projectMenuOpen = false
-                                        projectFilter = ArchivedProjectFilter.All
-                                    },
-                                )
-                                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                                projectFacets.forEach { facet ->
-                                    val selected = projectFilter == facet.filter
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = "${facet.name} (${facet.count})",
-                                                style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                                color = colors.ink,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            when (val f = facet.filter) {
-                                                ArchivedProjectFilter.NoProject -> DashedFolderMark(size = 15.dp, color = colors.iconInk)
-                                                is ArchivedProjectFilter.Project -> ProjectIconMark(
-                                                    icon = hostState.projectIcon(f.path),
-                                                    size = 15.dp,
-                                                    isRepository = hostState.project(f.path)?.isRepository == true,
-                                                )
-                                                ArchivedProjectFilter.All -> KettuIconView(icon = KettuIcon.Folder, size = 15.dp, tint = colors.ink2)
-                                            }
-                                        },
-                                        trailingIcon = if (selected) {
-                                            { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control) }
-                                        } else null,
-                                        onClick = {
-                                            projectMenuOpen = false
-                                            projectFilter = facet.filter
-                                        },
+                                showSelectionCheckmark = true,
+                                items = buildList {
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "__all__",
+                                            label = KettuStrings.tf("All projects (%d)", allArchived.size),
+                                            selected = projectFilter == ArchivedProjectFilter.All,
+                                            onClick = { projectFilter = ArchivedProjectFilter.All },
+                                        ),
                                     )
-                                }
-                            }
+                                    projectFacets.forEachIndexed { idx, facet ->
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "proj_${idx}_${facet.name}",
+                                                label = "${facet.name} (${facet.count})",
+                                                selected = projectFilter == facet.filter,
+                                                dividerBefore = idx == 0,
+                                                leadingContent = { size ->
+                                                    when (val f = facet.filter) {
+                                                        ArchivedProjectFilter.NoProject -> DashedFolderMark(
+                                                            size = 15.dp.coerceAtMost(size),
+                                                            color = colors.iconInk,
+                                                        )
+                                                        is ArchivedProjectFilter.Project -> ProjectIconMark(
+                                                            icon = hostState.projectIcon(f.path),
+                                                            size = 15.dp.coerceAtMost(size),
+                                                            isRepository = hostState.project(f.path)?.isRepository == true,
+                                                        )
+                                                        ArchivedProjectFilter.All -> KettuIconView(
+                                                            icon = KettuIcon.Folder,
+                                                            size = 15.dp.coerceAtMost(size),
+                                                            tint = colors.ink2,
+                                                        )
+                                                    }
+                                                },
+                                                onClick = { projectFilter = facet.filter },
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
                         }
                     }
 
@@ -499,42 +495,35 @@ fun ArchivedSessionsRedesignScreen(
                                     { agentFilter = null }
                                 } else null,
                             )
-                            DropdownMenu(
+                            KettuCouiMoreMenu(
                                 expanded = agentMenuOpen,
                                 onDismissRequest = { agentMenuOpen = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("All agents"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                                    trailingIcon = if (agentFilter == null) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control) }
-                                    } else null,
-                                    onClick = {
-                                        agentMenuOpen = false
-                                        agentFilter = null
-                                    },
-                                )
-                                HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                                agentFacets.forEach { facet ->
-                                    val selected = agentFilter == facet.agentId
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = "${facet.name} (${facet.count})",
-                                                style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                                color = colors.ink,
-                                            )
-                                        },
-                                        leadingIcon = { AgentMark(agentId = facet.agentId, size = 15.dp) },
-                                        trailingIcon = if (selected) {
-                                            { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control) }
-                                        } else null,
-                                        onClick = {
-                                            agentMenuOpen = false
-                                            agentFilter = facet.agentId
-                                        },
+                                showSelectionCheckmark = true,
+                                items = buildList {
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "__all_agents__",
+                                            label = KettuStrings.t("All agents"),
+                                            selected = agentFilter == null,
+                                            onClick = { agentFilter = null },
+                                        ),
                                     )
-                                }
-                            }
+                                    agentFacets.forEachIndexed { idx, facet ->
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = facet.agentId,
+                                                label = "${facet.name} (${facet.count})",
+                                                selected = agentFilter == facet.agentId,
+                                                dividerBefore = idx == 0,
+                                                leadingContent = { size ->
+                                                    AgentMark(agentId = facet.agentId, size = 15.dp.coerceAtMost(size))
+                                                },
+                                                onClick = { agentFilter = facet.agentId },
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -1031,56 +1020,58 @@ private fun ArchivedSessionRowItem(
                 }
 
                 // Long-press context menu
-                DropdownMenu(
+                KettuCouiMoreMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("Open read-only"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.External, size = 16.dp, tint = colors.ink) },
-                        onClick = {
-                            menuOpen = false
-                            onTap()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("Restore"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.Undo, size = 16.dp, tint = colors.ink) },
-                        enabled = online,
-                        onClick = {
-                            menuOpen = false
-                            onRestore()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("Select"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.ink) },
-                        onClick = {
-                            menuOpen = false
-                            onStartSelect()
-                        },
-                    )
-                    if (onCopySessionId != null) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Copy session ID"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Copy, size = 16.dp, tint = colors.ink) },
-                            onClick = {
-                                menuOpen = false
-                                onCopySessionId()
-                            },
+                    items = buildList {
+                        add(
+                            KettuCouiMenuItem(
+                                id = "open_readonly",
+                                label = KettuStrings.t("Open read-only"),
+                                icon = KettuIcon.External,
+                                onClick = onTap,
+                            ),
                         )
-                    }
-                    HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                    DropdownMenuItem(
-                        text = { Text(KettuStrings.t("Delete…"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.danger) },
-                        leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.danger) },
-                        enabled = online,
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
+                        add(
+                            KettuCouiMenuItem(
+                                id = "restore",
+                                label = KettuStrings.t("Restore"),
+                                icon = KettuIcon.Undo,
+                                enabled = online,
+                                onClick = onRestore,
+                            ),
+                        )
+                        add(
+                            KettuCouiMenuItem(
+                                id = "select",
+                                label = KettuStrings.t("Select"),
+                                icon = KettuIcon.Check,
+                                onClick = onStartSelect,
+                            ),
+                        )
+                        if (onCopySessionId != null) {
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "copy_id",
+                                    label = KettuStrings.t("Copy session ID"),
+                                    icon = KettuIcon.Copy,
+                                    onClick = onCopySessionId,
+                                ),
+                            )
+                        }
+                        add(
+                            KettuCouiMenuItem(
+                                id = "delete",
+                                label = KettuStrings.t("Delete…"),
+                                icon = KettuIcon.Trash,
+                                isDestructive = true,
+                                enabled = online,
+                                dividerBefore = true,
+                                onClick = onDelete,
+                            ),
+                        )
+                    },
+                )
             }
         }
     }

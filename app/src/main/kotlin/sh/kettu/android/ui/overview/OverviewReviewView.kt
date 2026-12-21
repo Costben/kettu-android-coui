@@ -45,6 +45,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuCheckbox
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
 import sh.kettu.android.ui.common.KettuButton
@@ -624,22 +625,13 @@ internal fun ReviewItemLeadMark(
 @Composable
 private fun BatchCheckboxCircle(checked: Boolean, enabled: Boolean) {
     val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(20.dp)
-            .clip(CircleShape)
-            .background(if (checked) colors.inkFill else colors.card)
-            .border(
-                width = if (checked) 0.dp else 1.dp,
-                color = if (!enabled) colors.lineSubtle else if (checked) colors.inkFill else colors.lineStrong,
-                shape = CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (checked) {
-            KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = colors.onFill)
-        }
-    }
+    KettuCheckbox(
+        checked = checked,
+        onCheckedChange = null,
+        enabled = enabled,
+        checkedColor = colors.inkFill,
+        modifier = Modifier.size(20.dp),
+    )
 }
 
 @Composable

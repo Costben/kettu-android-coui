@@ -21,11 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import sh.kettu.android.ui.common.KettuCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -1156,13 +1155,10 @@ internal fun ImportFromAgentsSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Checkbox(
+                                KettuCheckbox(
                                     checked = checked,
-                                    onCheckedChange = { if (!busy) selected[candidate.key] = it },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = colors.control,
-                                        uncheckedColor = colors.ink3,
-                                    ),
+                                    onCheckedChange = null,
+                                    enabled = !busy,
                                 )
                                 MarketIconTile(
                                     title = candidate.name,

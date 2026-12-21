@@ -56,11 +56,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -139,7 +138,6 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AllowLandscapeEffect
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -4105,34 +4103,20 @@ private fun CommentsBottomSheet(
                             )
                             KettuIconView(icon = KettuIcon.UpDown, size = 14.dp, tint = colors.faint)
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = sessionPickerExpanded,
                             onDismissRequest = { sessionPickerExpanded = false },
-                            containerColor = colors.card,
-                        ) {
-                            sendTargets.forEach { candidate ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            AgentMark(agentId = candidate.agentId, size = 16.dp)
-                                            Text(
-                                                text = candidate.title ?: KettuStrings.t("New session"),
-                                                color = colors.ink,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
+                            items = sendTargets.map { candidate ->
+                                KettuCouiMenuItem(
+                                    id = candidate.id,
+                                    label = candidate.title ?: KettuStrings.t("New session"),
+                                    leadingContent = { size ->
+                                        AgentMark(agentId = candidate.agentId, size = 16.dp.coerceAtMost(size))
                                     },
-                                    onClick = {
-                                        chosenSessionId = candidate.id
-                                        sessionPickerExpanded = false
-                                    },
+                                    onClick = { chosenSessionId = candidate.id },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
 
                     KettuButton(

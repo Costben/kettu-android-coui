@@ -31,10 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.itos.coui.menu.ProvideCouiMenuBackdrop
+import com.itos.coui.menu.rememberCouiWindowBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,13 +76,16 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuTheme
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuRadioButton
 import sh.kettu.android.theme.SystemBarsFollowTheme
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSegmentedControl
+import sh.kettu.android.ui.common.LocalKettuWindowBackdrop
 import sh.kettu.android.ui.newsession.reconcileNewSessionAgent
 import sh.kettu.android.ui.settings.createSecureScreenObserver
 import sh.kettu.kit.model.AgentStatus
@@ -117,25 +122,36 @@ class ShareActivity : AppCompatActivity() {
                 themeStore = app.themeStore,
             ) {
                 SystemBarsFollowTheme(this@ShareActivity)
-                AppLockGate(lock = app.lock, activity = this@ShareActivity) {
-                    ShareSheetScreen(
-                        app = app,
-                        sharedSubject = sharedSubject,
-                        initialText = sharedText,
-                        sharesFiles = sharedUris.isNotEmpty(),
-                        copies = shared,
-                        onCancel = { finish() },
-                        onAddToDraft = { route ->
-                            copies.handedOff = true
-                            app.navigateTo(route)
-                            startActivity(
-                                Intent(this@ShareActivity, MainActivity::class.java).apply {
-                                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                },
-                            )
-                            finish()
-                        },
-                    )
+                ProvideCouiMenuBackdrop { windowBackdrop ->
+                    val rootCouiBackdrop = rememberCouiWindowBackdrop()
+                    CompositionLocalProvider(LocalKettuWindowBackdrop provides rootCouiBackdrop) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(windowBackdrop),
+                        ) {
+                            AppLockGate(lock = app.lock, activity = this@ShareActivity) {
+                                ShareSheetScreen(
+                                    app = app,
+                                    sharedSubject = sharedSubject,
+                                    initialText = sharedText,
+                                    sharesFiles = sharedUris.isNotEmpty(),
+                                    copies = shared,
+                                    onCancel = { finish() },
+                                    onAddToDraft = { route ->
+                                        copies.handedOff = true
+                                        app.navigateTo(route)
+                                        startActivity(
+                                            Intent(this@ShareActivity, MainActivity::class.java).apply {
+                                                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                            },
+                                        )
+                                        finish()
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -636,40 +652,27 @@ private fun ShareSheetScreen(
                             enabled = onlineHostStates.size > 1,
                             onClick = { hostMenuOpen = true },
                         )
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = hostMenuOpen,
                             onDismissRequest = { hostMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            onlineHostStates.forEach { (host, state) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            HostSystemIcon(state.platform, size = 15.dp, tint = colors.ink2)
-                                            Text(
-                                                text = state.name,
-                                                style = KettuType.body,
-                                                color = colors.ink,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            if (host.id == selectedHostId) {
-                                                KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
-                                            }
-                                        }
+                            showSelectionCheckmark = true,
+                            items = onlineHostStates.map { (host, state) ->
+                                KettuCouiMenuItem(
+                                    id = host.id,
+                                    label = state.name,
+                                    selected = host.id == selectedHostId,
+                                    leadingContent = { size ->
+                                        HostSystemIcon(state.platform, size = 15.dp.coerceAtMost(size), tint = colors.ink2)
                                     },
                                     onClick = {
-                                        hostMenuOpen = false
                                         selectedHostId = host.id
                                         selectedProjectPath = null
                                         selectedAgentId = null
                                         agentUserSelected = false
                                     },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
 
                     HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
@@ -685,61 +688,32 @@ private fun ShareSheetScreen(
                             enabled = activeProjects.isNotEmpty(),
                             onClick = { projectMenuOpen = true },
                         )
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = projectMenuOpen,
                             onDismissRequest = { projectMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = KettuStrings.t("No project"),
-                                            style = KettuType.body,
-                                            color = colors.ink,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (selectedProjectPath == null) {
-                                            KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    projectMenuOpen = false
-                                    selectedProjectPath = null
-                                },
-                            )
-                            activeProjects.forEach { project ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            KettuIconView(icon = KettuIcon.Folder, size = 15.dp, tint = colors.ink2)
-                                            Text(
-                                                text = project.name,
-                                                style = KettuType.body,
-                                                color = colors.ink,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            if (project.path == selectedProjectPath) {
-                                                KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
-                                            }
-                                        }
-                                    },
-                                    onClick = {
-                                        projectMenuOpen = false
-                                        selectedProjectPath = project.path
-                                    },
+                            showSelectionCheckmark = true,
+                            items = buildList {
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "__no_project__",
+                                        label = KettuStrings.t("No project"),
+                                        selected = selectedProjectPath == null,
+                                        onClick = { selectedProjectPath = null },
+                                    ),
                                 )
-                            }
-                        }
+                                activeProjects.forEach { project ->
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = project.path,
+                                            label = project.name,
+                                            icon = KettuIcon.Folder,
+                                            selected = project.path == selectedProjectPath,
+                                            onClick = { selectedProjectPath = project.path },
+                                        ),
+                                    )
+                                }
+                            },
+                        )
                     }
 
                     if (activeAgents.isNotEmpty()) {
@@ -756,40 +730,25 @@ private fun ShareSheetScreen(
                                 enabled = activeAgents.size > 1,
                                 onClick = { agentMenuOpen = true },
                             )
-                            DropdownMenu(
+                            KettuCouiMoreMenu(
                                 expanded = agentMenuOpen,
                                 onDismissRequest = { agentMenuOpen = false },
-                                containerColor = colors.raised,
-                            ) {
-                                activeAgents.forEach { agent ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                AgentMark(agent.id, size = 15.dp)
-                                                Text(
-                                                    text = agent.name,
-                                                    style = KettuType.body,
-                                                    color = colors.ink,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                if (agent.id == selectedAgentId) {
-                                                    KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
-                                                }
-                                            }
+                                showSelectionCheckmark = true,
+                                items = activeAgents.map { agent ->
+                                    KettuCouiMenuItem(
+                                        id = agent.id,
+                                        label = agent.name,
+                                        selected = agent.id == selectedAgentId,
+                                        leadingContent = { size ->
+                                            AgentMark(agent.id, size = 15.dp.coerceAtMost(size))
                                         },
                                         onClick = {
-                                            agentMenuOpen = false
                                             selectedAgentId = agent.id
                                             agentUserSelected = true
                                         },
                                     )
-                                }
-                            }
+                                },
+                            )
                         }
                     }
                 }
@@ -868,23 +827,11 @@ private fun ShareSheetScreen(
 
 @Composable
 private fun ShareRadioDot(selected: Boolean) {
-    val colors = Palette.colors
-    Box(
-        modifier = Modifier
-            .size(20.dp)
-            .clip(CircleShape)
-            .background(if (selected) colors.control else Color.Transparent)
-            .border(
-                width = if (selected) 0.dp else 1.5.dp,
-                color = if (selected) Color.Transparent else colors.lineStrong,
-                shape = CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-        }
-    }
+    KettuRadioButton(
+        selected = selected,
+        onClick = null,
+        modifier = Modifier.size(20.dp),
+    )
 }
 
 @Composable

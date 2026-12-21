@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +62,8 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.DashedFolderMark
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.DustKey
 import sh.kettu.android.ui.common.DustPart
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -871,78 +871,52 @@ internal fun HomeTreeSessionRow(
             }
 
             if (menuEverOpened || menuOpen) {
-                DropdownMenu(
+                val items = if (session != null) {
+                    rememberHomeSessionContextMenuItems(
+                        app = app,
+                        host = node.host,
+                        session = session,
+                        hasKids = node.children.isNotEmpty(),
+                        online = online,
+                        onNavigate = onNavigate,
+                        onPinToggle = { onPinSession(session) },
+                        onMarkReadToggle = { onMarkSessionReadToggle(session) },
+                        onRename = { onRenameSession(session) },
+                        onArchiveAll = { onArchiveSessionAll(session) },
+                        onArchiveOnlyThis = { onArchiveSessionOnly(session) },
+                        onDelete = { onDeleteSession(session) },
+                    )
+                } else if (task != null) {
+                    listOf(
+                        KettuCouiMenuItem(
+                            id = "pin",
+                            label = if (task.pinnedAt != null) KettuStrings.t("Unpin") else KettuStrings.t("Pin"),
+                            icon = if (task.pinnedAt != null) KettuIcon.Unpin else KettuIcon.Pin,
+                            onClick = { onPinTask(task) },
+                        ),
+                        KettuCouiMenuItem(
+                            id = "archive",
+                            label = KettuStrings.t("Archive"),
+                            icon = KettuIcon.Archive,
+                            onClick = { onArchiveTask(task) },
+                        ),
+                        KettuCouiMenuItem(
+                            id = "delete",
+                            label = KettuStrings.t("Delete…"),
+                            icon = KettuIcon.Trash,
+                            isDestructive = true,
+                            dividerBefore = true,
+                            onClick = { onDeleteTask(task) },
+                        ),
+                    )
+                } else {
+                    emptyList()
+                }
+                KettuCouiMoreMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                ) {
-                    if (session != null) {
-                        HomeSessionContextMenuItems(
-                            app = app,
-                            host = node.host,
-                            session = session,
-                            hasKids = node.children.isNotEmpty(),
-                            online = online,
-                            onDismiss = { menuOpen = false },
-                            onNavigate = onNavigate,
-                            onPinToggle = { onPinSession(session) },
-                            onMarkReadToggle = { onMarkSessionReadToggle(session) },
-                            onRename = { onRenameSession(session) },
-                            onArchiveAll = { onArchiveSessionAll(session) },
-                            onArchiveOnlyThis = { onArchiveSessionOnly(session) },
-                            onDelete = { onDeleteSession(session) },
-                        )
-                    } else if (task != null) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = if (task.pinnedAt != null) KettuStrings.t("Unpin") else KettuStrings.t("Pin"),
-                                    style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                    color = colors.ink,
-                                )
-                            },
-                            leadingIcon = {
-                                KettuIconView(
-                                    icon = if (task.pinnedAt != null) KettuIcon.Unpin else KettuIcon.Pin,
-                                    size = 16.dp,
-                                    tint = colors.ink,
-                                )
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onPinTask(task)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = KettuStrings.t("Archive"),
-                                    style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                    color = colors.ink,
-                                )
-                            },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 16.dp, tint = colors.ink) },
-                            onClick = {
-                                menuOpen = false
-                                onArchiveTask(task)
-                            },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = KettuStrings.t("Delete…"),
-                                    style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                    color = colors.danger,
-                                )
-                            },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.danger) },
-                            onClick = {
-                                menuOpen = false
-                                onDeleteTask(task)
-                            },
-                        )
-                    }
-                }
+                    items = items,
+                )
             }
         }
     }

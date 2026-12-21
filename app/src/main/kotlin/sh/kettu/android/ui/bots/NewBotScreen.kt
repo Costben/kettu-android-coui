@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,7 +52,8 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.bottomSafeInsetPadding
@@ -219,44 +219,25 @@ fun NewBotScreen(
                             color = colors.ink,
                         )
                     }
-                    DropdownMenu(
+                    KettuCouiMoreMenu(
                         expanded = examplesMenuOpen,
                         onDismissRequest = { examplesMenuOpen = false },
-                        containerColor = colors.raised,
-                    ) {
-                        BotExampleSpec.ALL.forEach { spec ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        BotAvatarView(
-                                            avatar = spec.avatar,
-                                            name = BotV2Labels.exampleTitle(spec),
-                                            size = 28.dp,
-                                        )
-                                        Column {
-                                            Text(
-                                                text = BotV2Labels.exampleTitle(spec),
-                                                style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                                color = colors.ink,
-                                            )
-                                            Text(
-                                                text = "@${spec.defaultHandle}",
-                                                style = KettuType.tag.copy(fontFamily = KettuMonoFont),
-                                                color = colors.ink3,
-                                            )
-                                        }
-                                    }
+                        items = BotExampleSpec.ALL.map { spec ->
+                            KettuCouiMenuItem(
+                                id = spec.defaultHandle,
+                                label = BotV2Labels.exampleTitle(spec),
+                                subtitle = "@${spec.defaultHandle}",
+                                leadingContent = { size ->
+                                    BotAvatarView(
+                                        avatar = spec.avatar,
+                                        name = BotV2Labels.exampleTitle(spec),
+                                        size = size,
+                                    )
                                 },
-                                onClick = {
-                                    examplesMenuOpen = false
-                                    applyExample(spec)
-                                },
+                                onClick = { applyExample(spec) },
                             )
-                        }
-                    }
+                        },
+                    )
                 }
             }
             HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
@@ -344,24 +325,19 @@ fun NewBotScreen(
                                 )
                                 KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
                             }
-                            DropdownMenu(
+                            KettuCouiMoreMenu(
                                 expanded = hostMenuOpen,
                                 onDismissRequest = { hostMenuOpen = false },
-                                containerColor = colors.raised,
-                            ) {
-                                onlineHostPairs.forEach { (candidate, st) ->
-                                    DropdownMenuItem(
-                                        text = { Text(st.name, style = KettuType.facts, color = colors.ink) },
-                                        trailingIcon = if (candidate.id == host.id) {
-                                            { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                        } else null,
-                                        onClick = {
-                                            selectedHostId = candidate.id
-                                            hostMenuOpen = false
-                                        },
+                                showSelectionCheckmark = true,
+                                items = onlineHostPairs.map { (candidate, st) ->
+                                    KettuCouiMenuItem(
+                                        id = candidate.id,
+                                        label = st.name,
+                                        selected = candidate.id == host.id,
+                                        onClick = { selectedHostId = candidate.id },
                                     )
-                                }
-                            }
+                                },
+                            )
                         }
                     }
                 }
@@ -387,26 +363,23 @@ fun NewBotScreen(
                             Text(text = agentName, style = KettuType.facts.copy(fontWeight = FontWeight.Medium), color = colors.ink)
                             KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = agentMenuOpen,
                             onDismissRequest = { agentMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            availableAgents.forEach { a ->
-                                DropdownMenuItem(
-                                    text = { Text(a.name, style = KettuType.facts, color = colors.ink) },
-                                    trailingIcon = if (a.id == agentId) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                    } else null,
+                            showSelectionCheckmark = true,
+                            items = availableAgents.map { a ->
+                                KettuCouiMenuItem(
+                                    id = a.id,
+                                    label = a.name,
+                                    selected = a.id == agentId,
                                     onClick = {
                                         agentId = a.id
                                         model = ""
                                         effort = ""
-                                        agentMenuOpen = false
                                     },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                     HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
 
@@ -436,34 +409,31 @@ fun NewBotScreen(
                                 KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
                             }
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = modelMenuOpen,
                             onDismissRequest = { modelMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(KettuStrings.t("Agent default"), style = KettuType.facts, color = colors.ink) },
-                                trailingIcon = if (model.isBlank()) {
-                                    { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                } else null,
-                                onClick = {
-                                    model = ""
-                                    modelMenuOpen = false
-                                },
-                            )
-                            modelChoices.forEach { ch ->
-                                DropdownMenuItem(
-                                    text = { Text(ch.name, style = KettuType.facts, color = colors.ink) },
-                                    trailingIcon = if (ch.value == model) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                    } else null,
-                                    onClick = {
-                                        model = ch.value
-                                        modelMenuOpen = false
-                                    },
+                            showSelectionCheckmark = true,
+                            items = buildList {
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "__default__",
+                                        label = KettuStrings.t("Agent default"),
+                                        selected = model.isBlank(),
+                                        onClick = { model = "" },
+                                    ),
                                 )
-                            }
-                        }
+                                modelChoices.forEach { ch ->
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = ch.value,
+                                            label = ch.name,
+                                            selected = ch.value == model,
+                                            onClick = { model = ch.value },
+                                        ),
+                                    )
+                                }
+                            },
+                        )
                     }
                     HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
 
@@ -482,37 +452,21 @@ fun NewBotScreen(
                             BotGrantLevelPill(defaultChatLevel)
                             KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = levelMenuOpen,
                             onDismissRequest = { levelMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            BotGrantLevel.entries.forEach { lvl ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(
-                                                text = BotV2Labels.grantLevelLabel(lvl),
-                                                style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
-                                                color = if (lvl == BotGrantLevel.FULL) colors.dangerStrong else colors.ink,
-                                            )
-                                            Text(
-                                                text = BotV2Labels.grantLevelSummary(lvl),
-                                                style = KettuType.tag,
-                                                color = colors.ink3,
-                                            )
-                                        }
-                                    },
-                                    trailingIcon = if (lvl == defaultChatLevel) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                    } else null,
-                                    onClick = {
-                                        defaultChatLevel = lvl
-                                        levelMenuOpen = false
-                                    },
+                            showSelectionCheckmark = true,
+                            items = BotGrantLevel.entries.map { lvl ->
+                                KettuCouiMenuItem(
+                                    id = lvl.name,
+                                    label = BotV2Labels.grantLevelLabel(lvl),
+                                    subtitle = BotV2Labels.grantLevelSummary(lvl),
+                                    selected = lvl == defaultChatLevel,
+                                    isDestructive = lvl == BotGrantLevel.FULL,
+                                    onClick = { defaultChatLevel = lvl },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }

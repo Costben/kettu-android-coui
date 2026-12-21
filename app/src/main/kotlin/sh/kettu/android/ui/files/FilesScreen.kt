@@ -42,14 +42,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import sh.kettu.android.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import sh.kettu.android.ui.common.KettuProgressBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1210,77 +1208,100 @@ private fun FileContextDropdown(
     onDelete: () -> Unit,
 ) {
     val colors = Palette.colors
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        modifier = Modifier.background(colors.card),
-    ) {
+    val fileMenuItems = buildList {
         if (target.isFolder) {
-            DropdownMenuItem(
-                text = { Text(KettuStrings.t("New file"), style = KettuType.body, color = colors.ink) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.FileAdd, size = 16.dp, tint = colors.iconInk) },
-                onClick = { onDismiss(); onNewFile() },
+            add(
+                KettuCouiMenuItem(
+                    id = "new_file",
+                    label = KettuStrings.t("New file"),
+                    icon = KettuIcon.FileAdd,
+                    onClick = onNewFile,
+                ),
             )
-            DropdownMenuItem(
-                text = { Text(KettuStrings.t("New folder"), style = KettuType.body, color = colors.ink) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.FolderAdd, size = 16.dp, tint = colors.iconInk) },
-                onClick = { onDismiss(); onNewFolder() },
+            add(
+                KettuCouiMenuItem(
+                    id = "new_folder",
+                    label = KettuStrings.t("New folder"),
+                    icon = KettuIcon.FolderAdd,
+                    onClick = onNewFolder,
+                ),
             )
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
         }
+        val sectionDivider = target.isFolder
+        var usedDivider = false
         if (canMention && !target.isFolder) {
-            DropdownMenuItem(
-                text = { Text(KettuStrings.t("Mention in the conversation"), style = KettuType.body, color = colors.ink) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.At, size = 16.dp, tint = colors.control) },
-                onClick = { onDismiss(); onMention() },
+            add(
+                KettuCouiMenuItem(
+                    id = "mention",
+                    label = KettuStrings.t("Mention in the conversation"),
+                    icon = KettuIcon.At,
+                    iconTint = colors.control,
+                    dividerBefore = sectionDivider && !usedDivider,
+                    onClick = onMention,
+                ),
             )
+            usedDivider = true
         }
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Copy path"), style = KettuType.body, color = colors.ink) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.Copy, size = 16.dp, tint = colors.iconInk) },
-            onClick = { onDismiss(); onCopyPath() },
+        add(
+            KettuCouiMenuItem(
+                id = "copy_path",
+                label = KettuStrings.t("Copy path"),
+                icon = KettuIcon.Copy,
+                dividerBefore = sectionDivider && !usedDivider,
+                onClick = onCopyPath,
+            ),
         )
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Copy relative path"), style = KettuType.body, color = colors.ink) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.Link, size = 16.dp, tint = colors.iconInk) },
-            onClick = { onDismiss(); onCopyRelative() },
+        add(
+            KettuCouiMenuItem(
+                id = "copy_relative",
+                label = KettuStrings.t("Copy relative path"),
+                icon = KettuIcon.Link,
+                onClick = onCopyRelative,
+            ),
         )
         if (!target.isFolder && onInstallApk != null) {
-            DropdownMenuItem(
-                text = { Text(KettuStrings.t("Install app"), style = KettuType.body, color = colors.ink) },
-                leadingIcon = { KettuIconView(icon = KettuIcon.Package, size = 16.dp, tint = colors.control) },
-                onClick = { onDismiss(); onInstallApk() },
+            add(
+                KettuCouiMenuItem(
+                    id = "install_apk",
+                    label = KettuStrings.t("Install app"),
+                    icon = KettuIcon.Package,
+                    iconTint = colors.control,
+                    onClick = onInstallApk,
+                ),
             )
         }
-        DropdownMenuItem(
-            text = {
-                Text(
-                    text = if (target.isFolder) KettuStrings.t("Download as ZIP…") else KettuStrings.t("Share…"),
-                    style = KettuType.body,
-                    color = colors.ink,
-                )
-            },
-            leadingIcon = {
-                KettuIconView(
-                    icon = if (target.isFolder) KettuIcon.Archive else KettuIcon.Share,
-                    size = 16.dp,
-                    tint = colors.iconInk,
-                )
-            },
-            onClick = { onDismiss(); onShare() },
+        add(
+            KettuCouiMenuItem(
+                id = "share",
+                label = if (target.isFolder) KettuStrings.t("Download as ZIP…") else KettuStrings.t("Share…"),
+                icon = if (target.isFolder) KettuIcon.Archive else KettuIcon.Share,
+                onClick = onShare,
+            ),
         )
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Rename"), style = KettuType.body, color = colors.ink) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.Rename, size = 16.dp, tint = colors.iconInk) },
-            onClick = { onDismiss(); onRename() },
+        add(
+            KettuCouiMenuItem(
+                id = "rename",
+                label = KettuStrings.t("Rename"),
+                icon = KettuIcon.Rename,
+                dividerBefore = true,
+                onClick = onRename,
+            ),
         )
-        DropdownMenuItem(
-            text = { Text(KettuStrings.t("Delete"), style = KettuType.body, color = colors.dangerStrong) },
-            leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.dangerStrong) },
-            onClick = { onDismiss(); onDelete() },
+        add(
+            KettuCouiMenuItem(
+                id = "delete",
+                label = KettuStrings.t("Delete"),
+                icon = KettuIcon.Trash,
+                isDestructive = true,
+                onClick = onDelete,
+            ),
         )
     }
+    KettuCouiMoreMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        items = fileMenuItems,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2644,14 +2665,12 @@ private fun ApkFileActionPane(
             ) {
                 if (total > 0L) {
                     val fraction = (received.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                    LinearProgressIndicator(
-                        progress = { fraction },
+                    KettuProgressBar(
+                        progress = fraction,
                         color = colors.control,
                         trackColor = colors.subtle,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(999.dp)),
+                        thickness = 5.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
                         text = "${formatApkSize(received)} / ${formatApkSize(total)}",

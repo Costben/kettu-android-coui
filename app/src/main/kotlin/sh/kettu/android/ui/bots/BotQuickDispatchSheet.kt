@@ -15,12 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,8 +47,9 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.KettuButton
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -242,37 +242,22 @@ fun BotQuickDispatchSheet(
                             }
                             KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = targetMenuOpen,
                             onDismissRequest = { targetMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            options.forEach { choice ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(
-                                                text = choice.projectName,
-                                                style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                                color = colors.ink,
-                                            )
-                                            Text(
-                                                text = if (choice.online) choice.hostName else "${choice.hostName} · ${KettuStrings.t("Offline")}",
-                                                style = KettuType.tag,
-                                                color = colors.ink3,
-                                            )
-                                        }
-                                    },
-                                    trailingIcon = if (choice.id == selectedOption?.id) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control) }
-                                    } else null,
+                            showSelectionCheckmark = true,
+                            items = options.map { choice ->
+                                KettuCouiMenuItem(
+                                    id = choice.id,
+                                    label = choice.projectName,
+                                    subtitle = if (choice.online) choice.hostName else "${choice.hostName} · ${KettuStrings.t("Offline")}",
+                                    selected = choice.id == selectedOption?.id,
                                     onClick = {
                                         selectedOptionId = choice.id
-                                        targetMenuOpen = false
                                     },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }

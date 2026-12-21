@@ -36,12 +36,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -93,7 +92,8 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.LazyListKeyUtils
@@ -5568,59 +5568,33 @@ private fun MemoryProviderPickerButton(
             }
         }
 
-        DropdownMenu(
+        KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colors.raised,
-        ) {
-            options.forEach { option ->
-                if (option.dividerBefore) {
-                    HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                }
-                DropdownMenuItem(
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                option.state?.let { st ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(memoryBackendStatusColor(st)),
-                                    )
-                                }
-                                Text(
-                                    text = option.label,
-                                    style = KettuType.facts.copy(
-                                        fontWeight = if (option.id == selected.id) FontWeight.SemiBold else FontWeight.Normal,
-                                    ),
-                                    color = if (option.id == selected.id) colors.control else colors.ink,
-                                )
-                            }
-                            if (!option.subtitle.isNullOrBlank()) {
-                                Text(
-                                    text = option.subtitle,
-                                    style = KettuType.tag,
-                                    color = colors.ink3,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+            showSelectionCheckmark = true,
+            items = options.map { option ->
+                KettuCouiMenuItem(
+                    id = option.id,
+                    label = option.label,
+                    subtitle = option.subtitle,
+                    selected = option.id == selected.id,
+                    dividerBefore = option.dividerBefore,
+                    leadingContent = option.state?.let { st ->
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(memoryBackendStatusColor(st)),
+                            )
                         }
                     },
-                    trailingIcon = if (option.id == selected.id) {
-                        { KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control) }
-                    } else null,
                     onClick = {
-                        expanded = false
                         if (option.id != selected.id) onSelect(option.id)
                     },
                 )
-            }
-        }
+            },
+        )
     }
 }
 

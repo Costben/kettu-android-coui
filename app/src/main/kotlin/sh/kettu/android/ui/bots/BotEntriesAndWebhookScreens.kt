@@ -22,12 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +60,8 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AlertDialog
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -557,28 +557,25 @@ fun BotChannelEntryScreen(
                             Text(text = replyLabel, style = KettuType.facts.copy(fontWeight = FontWeight.Medium), color = colors.ink)
                             KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = replyMenuOpen,
                             onDismissRequest = { replyMenuOpen = false },
-                            containerColor = colors.raised,
-                        ) {
-                            listOf(
+                            showSelectionCheckmark = true,
+                            items = listOf(
                                 BotChannelReplyModes.REVIEW_FIRST to KettuStrings.t("Review before sending"),
                                 BotChannelReplyModes.AUTO to KettuStrings.t("Reply automatically"),
                                 BotChannelReplyModes.KETTU_ONLY to KettuStrings.t("Keep in Kettu only"),
-                            ).forEach { (key, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label, style = KettuType.facts, color = colors.ink) },
-                                    trailingIcon = if (key == replyMode) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                    } else null,
+                            ).map { (key, label) ->
+                                KettuCouiMenuItem(
+                                    id = key,
+                                    label = label,
+                                    selected = key == replyMode,
                                     onClick = {
-                                        replyMenuOpen = false
                                         updateBinding(BotChannelBindingPatch(replyMode = key))
                                     },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
 
                     HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)

@@ -28,8 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import sh.kettu.android.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -1438,115 +1438,56 @@ private fun MarketplaceTopAddMenu(
             icon = KettuIcon.Plus,
             onClick = { onExpandedChange(true) },
         )
-        DropdownMenu(
+        KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
-            containerColor = colors.card,
-        ) {
-            DropdownMenuItem(
-                leadingIcon = { KettuIconView(icon = KettuIcon.Link, size = 18.dp, tint = colors.ink2) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(text = KettuStrings.t("An MCP server"), style = KettuType.rowTitle, color = colors.ink)
-                        Text(
-                            text = KettuStrings.tf("A URL, or a command on %@", hostName),
-                            style = KettuType.tag,
-                            color = colors.ink3,
+            items = listOf(
+                KettuCouiMenuItem(
+                    id = "mcp",
+                    label = KettuStrings.t("An MCP server"),
+                    subtitle = KettuStrings.tf("A URL, or a command on %@", hostName),
+                    icon = KettuIcon.Link,
+                    onClick = onAddMcp,
+                ),
+                KettuCouiMenuItem(
+                    id = "github",
+                    label = KettuStrings.t("From a GitHub repository"),
+                    subtitle = KettuStrings.t("Skills or a plugin, by its link"),
+                    icon = KettuIcon.Github,
+                    onClick = onAddGitHub,
+                ),
+                KettuCouiMenuItem(
+                    id = "folder",
+                    label = KettuStrings.tf("From a folder on %@", hostName),
+                    subtitle = KettuStrings.t("A skill, plugin, workflow or .mcpb file"),
+                    icon = KettuIcon.Folder,
+                    onClick = onAddFolder,
+                ),
+                KettuCouiMenuItem(
+                    id = "theme",
+                    label = KettuStrings.t("A theme file"),
+                    subtitle = KettuStrings.t("A .json or .zip theme package"),
+                    icon = KettuIcon.Appearance,
+                    onClick = onImportThemeFile,
+                ),
+                KettuCouiMenuItem(
+                    id = "import_agents",
+                    label = KettuStrings.t("Import what your agents set up"),
+                    subtitle = if (externalCandidates.isNotEmpty()) {
+                        KettuStrings.tf(
+                            "%lld found in %@",
+                            externalCandidates.size,
+                            formatExternalAgentsSummary(externalCandidates),
                         )
-                    }
-                },
-                onClick = {
-                    onExpandedChange(false)
-                    onAddMcp()
-                },
-            )
-            DropdownMenuItem(
-                leadingIcon = { KettuIconView(icon = KettuIcon.Github, size = 18.dp, tint = colors.ink2) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(text = KettuStrings.t("From a GitHub repository"), style = KettuType.rowTitle, color = colors.ink)
-                        Text(
-                            text = KettuStrings.t("Skills or a plugin, by its link"),
-                            style = KettuType.tag,
-                            color = colors.ink3,
-                        )
-                    }
-                },
-                onClick = {
-                    onExpandedChange(false)
-                    onAddGitHub()
-                },
-            )
-            DropdownMenuItem(
-                leadingIcon = { KettuIconView(icon = KettuIcon.Folder, size = 18.dp, tint = colors.ink2) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = KettuStrings.tf("From a folder on %@", hostName),
-                            style = KettuType.rowTitle,
-                            color = colors.ink,
-                        )
-                        Text(
-                            text = KettuStrings.t("A skill, plugin, workflow or .mcpb file"),
-                            style = KettuType.tag,
-                            color = colors.ink3,
-                        )
-                    }
-                },
-                onClick = {
-                    onExpandedChange(false)
-                    onAddFolder()
-                },
-            )
-            DropdownMenuItem(
-                leadingIcon = { KettuIconView(icon = KettuIcon.Appearance, size = 18.dp, tint = colors.ink2) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = KettuStrings.t("A theme file"),
-                            style = KettuType.rowTitle,
-                            color = colors.ink,
-                        )
-                        Text(
-                            text = KettuStrings.t("A .json or .zip theme package"),
-                            style = KettuType.tag,
-                            color = colors.ink3,
-                        )
-                    }
-                },
-                onClick = {
-                    onExpandedChange(false)
-                    onImportThemeFile()
-                },
-            )
-            HorizontalDivider(color = colors.lineSubtle)
-            DropdownMenuItem(
-                leadingIcon = { KettuIconView(icon = KettuIcon.Search, size = 18.dp, tint = colors.ink2) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = KettuStrings.t("Import what your agents set up"),
-                            style = KettuType.rowTitle,
-                            color = colors.ink,
-                        )
-                        val foundSub = if (externalCandidates.isNotEmpty()) {
-                            KettuStrings.tf(
-                                "%lld found in %@",
-                                externalCandidates.size,
-                                formatExternalAgentsSummary(externalCandidates),
-                            )
-                        } else {
-                            KettuStrings.t("Check your agents' configs")
-                        }
-                        Text(text = foundSub, style = KettuType.tag, color = colors.ink3)
-                    }
-                },
-                onClick = {
-                    onExpandedChange(false)
-                    onImportAgents()
-                },
-            )
-        }
+                    } else {
+                        KettuStrings.t("Check your agents' configs")
+                    },
+                    icon = KettuIcon.Search,
+                    dividerBefore = true,
+                    onClick = onImportAgents,
+                ),
+            ),
+        )
     }
 }
 

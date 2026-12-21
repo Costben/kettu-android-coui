@@ -40,12 +40,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -118,7 +117,8 @@ import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -1777,31 +1777,20 @@ private fun HomeBotsStrip(
                         KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = colors.ink2)
                     }
                     if (onlineHosts.size > 1 && (headerNewBotMenuEverOpened || headerNewBotMenuOpen)) {
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = headerNewBotMenuOpen,
                             onDismissRequest = { headerNewBotMenuOpen = false },
-                        ) {
-                            onlineHosts.forEach { (host, st) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = st.name,
-                                            style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                            color = colors.ink,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                            items = onlineHosts.map { (host, st) ->
+                                KettuCouiMenuItem(
+                                    id = host.id,
+                                    label = st.name,
+                                    leadingContent = { size ->
+                                        HostSystemIcon(system = st.platform, size = 16.dp.coerceAtMost(size), tint = colors.ink)
                                     },
-                                    leadingIcon = {
-                                        HostSystemIcon(system = st.platform, size = 16.dp, tint = colors.ink)
-                                    },
-                                    onClick = {
-                                        headerNewBotMenuOpen = false
-                                        onNewBot(host)
-                                    },
+                                    onClick = { onNewBot(host) },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }
@@ -2174,31 +2163,20 @@ private fun HomeBotsStrip(
                                 )
                             }
                             if (onlineHosts.size > 1 && (emptyNewBotMenuEverOpened || emptyNewBotMenuOpen)) {
-                                DropdownMenu(
+                                KettuCouiMoreMenu(
                                     expanded = emptyNewBotMenuOpen,
                                     onDismissRequest = { emptyNewBotMenuOpen = false },
-                                ) {
-                                    onlineHosts.forEach { (host, st) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = st.name,
-                                                    style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                                    color = colors.ink,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
+                                    items = onlineHosts.map { (host, st) ->
+                                        KettuCouiMenuItem(
+                                            id = host.id,
+                                            label = st.name,
+                                            leadingContent = { size ->
+                                                HostSystemIcon(system = st.platform, size = 16.dp.coerceAtMost(size), tint = colors.ink)
                                             },
-                                            leadingIcon = {
-                                                HostSystemIcon(system = st.platform, size = 16.dp, tint = colors.ink)
-                                            },
-                                            onClick = {
-                                                emptyNewBotMenuOpen = false
-                                                onNewBot(host)
-                                            },
+                                            onClick = { onNewBot(host) },
                                         )
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
                     }

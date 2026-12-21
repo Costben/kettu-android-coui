@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,7 +82,8 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -1043,33 +1043,23 @@ internal fun DecisionCompareSheet(
                             )
                             KettuIconView(icon = KettuIcon.ChevronDown, size = 11.dp, tint = colors.ink3)
                         }
-                        DropdownMenu(
+                        KettuCouiMoreMenu(
                             expanded = showPairMenu,
                             onDismissRequest = { showPairMenu = false },
-                        ) {
-                            allPairs.forEach { (l, r) ->
+                            showSelectionCheckmark = true,
+                            items = allPairs.map { (l, r) ->
                                 val active = l.id == leftId && r.id == rightId
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "${pairLabel(l)} → ${pairLabel(r)}",
-                                            color = if (active) colors.control else colors.ink,
-                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                        )
-                                    },
-                                    trailingIcon = if (active) {
-                                        { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                    } else {
-                                        null
-                                    },
+                                KettuCouiMenuItem(
+                                    id = "${l.id}->${r.id}",
+                                    label = "${pairLabel(l)} → ${pairLabel(r)}",
+                                    selected = active,
                                     onClick = {
                                         leftId = l.id
                                         rightId = r.id
-                                        showPairMenu = false
                                     },
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }

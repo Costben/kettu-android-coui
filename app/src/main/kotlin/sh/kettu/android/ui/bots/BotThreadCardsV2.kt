@@ -18,12 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +57,8 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuGlassStyle
@@ -905,30 +905,22 @@ fun BotTargetAccessCard(
                             KettuIconView(icon = KettuIcon.ChevronDown, size = 12.dp, tint = colors.ink3)
                         }
                     }
-                    DropdownMenu(
+                    KettuCouiMoreMenu(
                         expanded = levelMenuOpen,
                         onDismissRequest = { levelMenuOpen = false },
-                        containerColor = colors.raised,
-                    ) {
-                        allowedLevels.forEach { lvl ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = BotV2Labels.grantLevelLabel(lvl),
-                                        style = KettuType.facts,
-                                        color = if (lvl == BotGrantLevel.FULL) colors.dangerStrong else colors.ink,
-                                    )
-                                },
-                                trailingIcon = if (lvl == selectedLevel) {
-                                    { KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control) }
-                                } else null,
+                        showSelectionCheckmark = true,
+                        items = allowedLevels.map { lvl ->
+                            KettuCouiMenuItem(
+                                id = lvl.name,
+                                label = BotV2Labels.grantLevelLabel(lvl),
+                                selected = lvl == selectedLevel,
+                                isDestructive = lvl == BotGrantLevel.FULL,
                                 onClick = {
                                     selectedLevel = lvl
-                                    levelMenuOpen = false
                                 },
                             )
-                        }
-                    }
+                        },
+                    )
                 }
             }
 

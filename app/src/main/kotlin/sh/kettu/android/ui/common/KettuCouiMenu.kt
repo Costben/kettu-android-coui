@@ -2,6 +2,7 @@ package sh.kettu.android.ui.common
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,11 +23,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.menu.CouiMenuAnchor
@@ -63,6 +66,11 @@ data class KettuCouiMenuItem(
      * COUI's native menu icon slot. Supported on flat menus (no submenus).
      */
     val leadingContent: (@Composable (size: Dp) -> Unit)? = null,
+    val subtitle: String? = null,
+    val labelColor: Color? = null,
+    val labelStyle: TextStyle? = null,
+    val trailingContent: (@Composable () -> Unit)? = null,
+    val isDestructive: Boolean = false,
     val enabled: Boolean = true,
     val selected: Boolean = false,
     val checked: Boolean? = null,
@@ -74,6 +82,7 @@ data class KettuCouiMenuItem(
 private fun KettuCouiMenuItem.toCoui(
     lookup: MutableMap<String, () -> Unit>,
     defaultTint: Color,
+    destructiveTint: Color,
 ): CouiMenuItem<String> {
     lookup[id] = onClick
     return CouiMenuItem(
@@ -84,8 +93,12 @@ private fun KettuCouiMenuItem.toCoui(
         enabled = enabled,
         checked = checked,
         dividerBefore = dividerBefore,
-        iconTint = iconTint ?: if (icon != null) defaultTint else null,
-        children = children.map { it.toCoui(lookup, defaultTint) },
+        iconTint = iconTint ?: if (icon != null) {
+            if (isDestructive) destructiveTint else defaultTint
+        } else {
+            null
+        },
+        children = children.map { it.toCoui(lookup, defaultTint, destructiveTint) },
     )
 }
 
@@ -94,10 +107,12 @@ private fun KettuCouiMenuItem.toCoui(
  * (via root `ProvideCouiMenuBackdrop`), spring open/close physics, spotlight glow, dividers,
  * submenus, scroll bar support, and lock-gate auto-dismissal.
  *
- * When any item supplies [KettuCouiMenuItem.leadingContent], renders inside [DropdownMenu]
- * (built on public COUI glass primitives) with [CouiMenuDefaults.style] row spacing, typography,
- * dividers, and selection checkmark because `CouiMenuItem` only accepts a tinted `ImageVector`
- * and `CouiMenuPopup` is `internal` in `coui:17.0.1`.
+ * When any item supplies [KettuCouiMenuItem.leadingContent], [KettuCouiMenuItem.subtitle],
+ * [KettuCouiMenuItem.trailingContent], [KettuCouiMenuItem.labelStyle], [KettuCouiMenuItem.labelColor],
+ * or an iconless destructive item, renders inside [DropdownMenu] (built on public COUI glass
+ * primitives) with [CouiMenuDefaults.style] row spacing, typography, dividers, and selection
+ * checkmark because `CouiMenuItem` only accepts a tinted `ImageVector` and `CouiMenuPopup` is
+ * `internal` in `coui:17.0.1`.
  */
 @Composable
 fun KettuCouiMoreMenu(
@@ -126,16 +141,30 @@ fun KettuCouiMoreMenu(
         baseStyle.copy(colors = baseStyle.colors.copy(surface = translucentSurface))
     }
     val defaultIconTint = colors.ink2
-    val hasCustomLeading = remember(items) { items.any { it.leadingContent != null } }
+    val destructiveTint = colors.dangerStrong
+    val needsCustomRow = remember(items) {
+        items.any { item ->
+            item.leadingContent != null ||
+                item.subtitle != null ||
+                item.trailingContent != null ||
+                item.labelStyle != null ||
+                item.labelColor != null ||
+                (item.isDestructive && item.icon == null)
+        }
+    }
 
-    if (hasCustomLeading) {
-        KettuCouiLeadingContentMenu(
+    if (needsCustomRow) {
+        KettuCouiCustomMenu(
             expanded = expanded && !locked,
             onDismissRequest = onDismissRequest,
             items = items,
             style = style,
             defaultIconTint = defaultIconTint,
+            destructiveTint = destructiveTint,
+            subtitleColor = colors.ink3,
             modifier = modifier,
+            headerText = headerText,
+            headerTextAlign = headerTextAlign,
             offset = offset,
             maxHeight = maxHeight,
             showSelectionCheckmark = showSelectionCheckmark,
@@ -144,9 +173,9 @@ fun KettuCouiMoreMenu(
         return
     }
 
-    val (couiItems, actionMap) = remember(items, defaultIconTint) {
+    val (couiItems, actionMap) = remember(items, defaultIconTint, destructiveTint) {
         val map = LinkedHashMap<String, () -> Unit>(items.size)
-        val built = items.map { it.toCoui(map, defaultIconTint) }
+        val built = items.map { it.toCoui(map, defaultIconTint, destructiveTint) }
         built to map
     }
 
@@ -171,13 +200,17 @@ fun KettuCouiMoreMenu(
 }
 
 @Composable
-private fun KettuCouiLeadingContentMenu(
+private fun KettuCouiCustomMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     items: List<KettuCouiMenuItem>,
     style: CouiMenuStyle,
     defaultIconTint: Color,
+    destructiveTint: Color,
+    subtitleColor: Color,
     modifier: Modifier,
+    headerText: String?,
+    headerTextAlign: TextAlign,
     offset: DpOffset,
     maxHeight: Dp,
     showSelectionCheckmark: Boolean,
@@ -193,6 +226,19 @@ private fun KettuCouiLeadingContentMenu(
         offset = offset,
         properties = properties,
     ) {
+        if (!headerText.isNullOrBlank()) {
+            Text(
+                text = headerText,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                color = subtitleColor,
+                textAlign = headerTextAlign,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = style.itemTextStyle.copy(fontSize = 12.sp),
+            )
+        }
         items.forEachIndexed { index, item ->
             if (item.dividerBefore && index > 0) {
                 Spacer(
@@ -214,10 +260,13 @@ private fun KettuCouiLeadingContentMenu(
             val contentAlpha = if (item.enabled) 1f else MenuDisabledContentAlpha
             val highlightSelected = item.selected && !showSelectionCheckmark
             val labelColor = when {
-                !item.enabled -> style.colors.onSurface.copy(alpha = contentAlpha)
+                !item.enabled -> (item.labelColor ?: style.colors.onSurface).copy(alpha = contentAlpha)
+                item.labelColor != null -> item.labelColor
+                item.isDestructive -> destructiveTint
                 highlightSelected -> style.colors.primary
                 else -> style.colors.onSurface
             }
+            val resolvedIconTint = item.iconTint ?: if (item.isDestructive) destructiveTint else defaultIconTint
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -260,20 +309,34 @@ private fun KettuCouiLeadingContentMenu(
                                 KettuIconView(
                                     icon = item.icon,
                                     size = MenuItemIconSize,
-                                    tint = item.iconTint ?: defaultIconTint,
+                                    tint = resolvedIconTint,
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.width(MenuItemIconSpacing))
                     }
-                    Text(
-                        text = item.label,
-                        modifier = Modifier.weight(1f),
-                        color = labelColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = style.itemTextStyle,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.label,
+                            color = labelColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = item.labelStyle ?: style.itemTextStyle,
+                        )
+                        if (!item.subtitle.isNullOrBlank()) {
+                            Text(
+                                text = item.subtitle,
+                                color = if (item.enabled) subtitleColor else subtitleColor.copy(alpha = contentAlpha),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = style.itemTextStyle.copy(fontSize = 12.sp),
+                            )
+                        }
+                    }
+                    if (item.trailingContent != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        item.trailingContent.invoke()
+                    }
                     if (showSelectionCheckmark && item.selected) {
                         Spacer(modifier = Modifier.width(MenuItemIconSpacing))
                         if (item.enabled) {

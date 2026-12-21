@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -75,7 +73,8 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuToast
+import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
@@ -787,12 +786,17 @@ fun OverviewScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 74.dp),
         ) { data ->
-            Snackbar(
-                snackbarData = data,
-                containerColor = colors.toast,
-                contentColor = colors.toastInk,
-                actionColor = colors.fox,
-                shape = RoundedCornerShape(12.dp),
+            val toast = remember(data) {
+                KettuToast(
+                    id = System.identityHashCode(data).toLong(),
+                    message = data.visuals.message,
+                    actionLabel = data.visuals.actionLabel,
+                    onAction = { data.performAction() },
+                )
+            }
+            KettuToastBar(
+                toast = toast,
+                onDismiss = { data.dismiss() },
             )
         }
     }

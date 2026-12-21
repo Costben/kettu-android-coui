@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -73,7 +72,6 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.ProjectIconMark
@@ -1106,64 +1104,28 @@ fun BotSortMenuButton(
             }
         }
 
-        DropdownMenu(
+        KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colors.raised,
-        ) {
-            BotSortChoiceItem(
-                icon = KettuIcon.Clock,
-                label = KettuStrings.t("Last conversation"),
-                selected = sortMode == BotSortMode.LastConversation,
-                onClick = {
-                    onSelectSortMode(BotSortMode.LastConversation)
-                    expanded = false
-                },
-            )
-            BotSortChoiceItem(
-                icon = KettuIcon.Activity,
-                label = KettuStrings.t("Status priority"),
-                selected = sortMode == BotSortMode.StatusPriority,
-                onClick = {
-                    onSelectSortMode(BotSortMode.StatusPriority)
-                    expanded = false
-                },
-            )
-        }
+            showSelectionCheckmark = true,
+            items = listOf(
+                KettuCouiMenuItem(
+                    id = "last_conversation",
+                    label = KettuStrings.t("Last conversation"),
+                    icon = KettuIcon.Clock,
+                    selected = sortMode == BotSortMode.LastConversation,
+                    onClick = { onSelectSortMode(BotSortMode.LastConversation) },
+                ),
+                KettuCouiMenuItem(
+                    id = "status_priority",
+                    label = KettuStrings.t("Status priority"),
+                    icon = KettuIcon.Activity,
+                    selected = sortMode == BotSortMode.StatusPriority,
+                    onClick = { onSelectSortMode(BotSortMode.StatusPriority) },
+                ),
+            ),
+        )
     }
-}
-
-@Composable
-private fun BotSortChoiceItem(
-    icon: KettuIcon,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = Palette.colors
-    DropdownMenuItem(
-        text = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.width(196.dp),
-            ) {
-                KettuIconView(icon = icon, size = 15.dp, tint = colors.ink2)
-                Text(
-                    text = label,
-                    style = KettuType.buttonSmall,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (selected) {
-                    KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.control)
-                }
-            }
-        },
-        onClick = onClick,
-    )
 }
 
 /**

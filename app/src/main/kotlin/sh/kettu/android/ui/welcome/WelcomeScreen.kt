@@ -47,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -102,7 +101,8 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -1379,35 +1379,23 @@ private fun WelcomeLanguagePill(
             Text(text = currentLabel, style = KettuType.buttonSmall, color = colors.ink)
             KettuIconView(icon = KettuIcon.ChevronDown, size = 13.dp, tint = colors.ink3)
         }
-        DropdownMenu(
+        KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colors.raised,
-        ) {
-            listOf(
+            showSelectionCheckmark = true,
+            items = listOf(
                 "system" to KettuStrings.t("System"),
                 "en" to "English",
                 "zh-CN" to "简体中文",
-            ).forEach { (code, label) ->
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(text = label, style = KettuType.body, color = colors.ink, modifier = Modifier.weight(1f))
-                            if (currentLocale == code) {
-                                KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
-                            }
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(code)
-                    },
+            ).map { (code, label) ->
+                KettuCouiMenuItem(
+                    id = code,
+                    label = label,
+                    selected = currentLocale == code,
+                    onClick = { onSelect(code) },
                 )
-            }
-        }
+            },
+        )
     }
 }
 

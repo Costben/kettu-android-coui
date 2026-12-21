@@ -30,11 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +71,7 @@ import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuSlider
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.rememberKettuHaptics
@@ -450,7 +449,7 @@ fun BotAvatarPickerSheet(
                                         color = colors.ink3,
                                     )
                                 }
-                                Slider(
+                                KettuSlider(
                                     value = cropScale,
                                     onValueChange = { next ->
                                         cropScale = next
@@ -464,10 +463,6 @@ fun BotAvatarPickerSheet(
                                         cropY = cropY.coerceIn(-maxOffset, maxOffset)
                                     },
                                     valueRange = 1f..3.5f,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = colors.control,
-                                        activeTrackColor = colors.control,
-                                    ),
                                 )
                             }
                         }

@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,14 +84,9 @@ fun HostFolderBrowserSheet(
 ) {
     val colors = Palette.colors
     var opening by remember(host.id) { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { !opening },
-    )
-
     ModalBottomSheet(
         onDismissRequest = { if (!opening) onDismiss() },
-        sheetState = sheetState,
+        dismissible = !opening,
         containerColor = colors.app,
         dragHandle = null,
         // 底部安全距与软键盘抬升由内部 bottomSafeWithImePadding 统一管理，避免双重留白

@@ -57,6 +57,7 @@ import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.KettuCheckbox
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCard
@@ -523,25 +524,11 @@ internal fun BotProjectsSheet(
 
 @Composable
 private fun ProjectCheckbox(selected: Boolean) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(7.dp)
-    Box(
-        modifier = Modifier
-            .size(22.dp)
-            .clip(shape)
-            .then(
-                if (selected) {
-                    Modifier.background(colors.control)
-                } else {
-                    Modifier.border(1.5.dp, colors.lineStrong, shape)
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-        }
-    }
+    KettuCheckbox(
+        checked = selected,
+        onCheckedChange = null,
+        modifier = Modifier.size(22.dp),
+    )
 }
 
 /** Full-width primary action button using Kettu's native 3x3 DotMatrix while busy. */

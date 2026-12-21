@@ -49,13 +49,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import sh.kettu.android.ui.common.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -744,84 +742,83 @@ fun SurfacesPanelScreen(
                                 iconSize = 17.dp,
                                 tint = colors.ink,
                             )
-                            DropdownMenu(
-                                expanded = addMenuOpen,
-                                onDismissRequest = { addMenuOpen = false },
-                                modifier = Modifier.background(colors.card),
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(KettuStrings.t("New terminal"), style = KettuType.body, color = colors.ink) },
-                                    leadingIcon = { KettuIconView(icon = KettuIcon.Terminal, size = 16.dp, tint = colors.iconInk) },
-                                    onClick = {
-                                        addMenuOpen = false
-                                        scope.launch {
-                                            runCatching {
-                                                reopenTerminalsIfNeeded()
-                                                val g = viewportGridSize
-                                                val created = host.terminals.create(
-                                                    projectPath = projectPath,
-                                                    cols = g?.cols ?: TerminalEmulator.DEFAULT_COLS,
-                                                    rows = g?.rows ?: TerminalEmulator.DEFAULT_ROWS,
-                                                    sessionId = sessionRef.sessionId,
-                                                )
-                                                termTabsState.upsert(created)
-                                                publishTerminals()
-                                                activeTab = ActiveSurfaceTab.Terminal(created.id)
-                                            }.onFailure { err ->
-                                                handleTerminalRpcFailure(err)
-                                                app.showToast(err.message ?: KettuStrings.t("Couldn't open terminal"))
+                            val addMenuItems = buildList {
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "new_terminal",
+                                        label = KettuStrings.t("New terminal"),
+                                        icon = KettuIcon.Terminal,
+                                        onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    reopenTerminalsIfNeeded()
+                                                    val g = viewportGridSize
+                                                    val created = host.terminals.create(
+                                                        projectPath = projectPath,
+                                                        cols = g?.cols ?: TerminalEmulator.DEFAULT_COLS,
+                                                        rows = g?.rows ?: TerminalEmulator.DEFAULT_ROWS,
+                                                        sessionId = sessionRef.sessionId,
+                                                    )
+                                                    termTabsState.upsert(created)
+                                                    publishTerminals()
+                                                    activeTab = ActiveSurfaceTab.Terminal(created.id)
+                                                }.onFailure { err ->
+                                                    handleTerminalRpcFailure(err)
+                                                    app.showToast(err.message ?: KettuStrings.t("Couldn't open terminal"))
+                                                }
                                             }
-                                        }
-                                    },
+                                        },
+                                    ),
                                 )
                                 if (allDevices.isNotEmpty()) {
-                                    HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-                                    Text(
-                                        text = KettuStrings.tf("Devices on %@", hostUi.name),
-                                        style = KettuType.tag,
-                                        color = colors.ink3,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    add(
+                                        KettuCouiMenuItem(
+                                            id = "__devices_header__",
+                                            label = KettuStrings.tf("Devices on %@", hostUi.name),
+                                            labelStyle = KettuType.tag,
+                                            labelColor = colors.ink3,
+                                            enabled = false,
+                                            dividerBefore = true,
+                                        ),
                                     )
                                     allDevices.forEach { dev ->
                                         val openedHere = dev.sessionId == sessionRef.sessionId
-                                        DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    Text(dev.name, style = KettuType.body, color = colors.ink, maxLines = 1)
-                                                    val meta = listOfNotNull(
-                                                        dev.osVersion,
-                                                        if (openedHere) KettuStrings.t("Open") else dev.state.name.lowercase(),
-                                                    ).joinToString(" · ")
-                                                    Text(meta, style = KettuType.tag, color = colors.ink3)
-                                                }
-                                            },
-                                            leadingIcon = {
-                                                KettuIconView(
-                                                    icon = if (dev.kind == MobileDevice.Kind.PHYSICAL) KettuIcon.Phone else KettuIcon.Devices,
-                                                    size = 16.dp,
-                                                    tint = if (openedHere) colors.control else colors.iconInk,
-                                                )
-                                            },
-                                            onClick = {
-                                                addMenuOpen = false
-                                                scope.launch {
-                                                    if (openedHere) {
-                                                        activeTab = ActiveSurfaceTab.Device(dev.id)
-                                                    } else {
-                                                        runCatching {
-                                                            val opened = host.devices.open(dev.id, sessionRef.sessionId)
-                                                            allDevices = host.devices.list()
-                                                            activeTab = ActiveSurfaceTab.Device(opened.id)
-                                                        }.onFailure { err ->
-                                                            app.showToast(err.message ?: KettuStrings.t("Couldn't open device"))
+                                        val meta = listOfNotNull(
+                                            dev.osVersion,
+                                            if (openedHere) KettuStrings.t("Open") else dev.state.name.lowercase(),
+                                        ).joinToString(" · ")
+                                        add(
+                                            KettuCouiMenuItem(
+                                                id = "dev_${dev.id}",
+                                                label = dev.name,
+                                                subtitle = meta,
+                                                icon = if (dev.kind == MobileDevice.Kind.PHYSICAL) KettuIcon.Phone else KettuIcon.Devices,
+                                                iconTint = if (openedHere) colors.control else colors.iconInk,
+                                                onClick = {
+                                                    scope.launch {
+                                                        if (openedHere) {
+                                                            activeTab = ActiveSurfaceTab.Device(dev.id)
+                                                        } else {
+                                                            runCatching {
+                                                                val opened = host.devices.open(dev.id, sessionRef.sessionId)
+                                                                allDevices = host.devices.list()
+                                                                activeTab = ActiveSurfaceTab.Device(opened.id)
+                                                            }.onFailure { err ->
+                                                                app.showToast(err.message ?: KettuStrings.t("Couldn't open device"))
+                                                            }
                                                         }
                                                     }
-                                                }
-                                            },
+                                                },
+                                            ),
                                         )
                                     }
                                 }
                             }
+                            KettuCouiMoreMenu(
+                                expanded = addMenuOpen,
+                                onDismissRequest = { addMenuOpen = false },
+                                items = addMenuItems,
+                            )
                         }
 
                         // `•••` contextual menu for the active surface

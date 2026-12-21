@@ -32,21 +32,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import com.itos.coui.picker.CalendarPicker
+import com.itos.coui.picker.CouiCalendarDefaults
+import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCheckbox
+import sh.kettu.android.ui.common.KettuRadioButton
+import sh.kettu.android.ui.common.KettuSlider
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,7 +77,8 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.DropdownMenu
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSwitch
@@ -103,9 +98,7 @@ import sh.kettu.kit.model.formatGenUiMetricValue
 import sh.kettu.kit.model.formatGenUiNumber
 import sh.kettu.kit.model.genUiValuesEqual
 import sh.kettu.kit.model.interpolateGenUiText
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -849,15 +842,11 @@ private fun TableNodeView(node: GenUiNode.Table, ctx: GenUiRenderContext) {
                     ) {
                         if (selectable == GenUiNode.TableSelectable.MULTI) {
                             val allChecked = filteredRows.isNotEmpty() && filteredRows.all { it.id in selectedIds }
-                            Checkbox(
+                            KettuCheckbox(
                                 checked = allChecked,
                                 onCheckedChange = { toggleAllVisible() },
                                 enabled = ctx.interactive,
                                 modifier = Modifier.size(20.dp),
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = colors.control,
-                                    uncheckedColor = colors.ink3,
-                                ),
                             )
                         }
                     }
@@ -929,26 +918,18 @@ private fun TableNodeView(node: GenUiNode.Table, ctx: GenUiRenderContext) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (selectable == GenUiNode.TableSelectable.SINGLE) {
-                                    RadioButton(
+                                    KettuRadioButton(
                                         selected = isSelected,
                                         onClick = { toggleRow(row.id) },
                                         enabled = ctx.interactive,
                                         modifier = Modifier.size(20.dp),
-                                        colors = RadioButtonDefaults.colors(
-                                            selectedColor = colors.control,
-                                            unselectedColor = colors.ink3,
-                                        ),
                                     )
                                 } else {
-                                    Checkbox(
+                                    KettuCheckbox(
                                         checked = isSelected,
                                         onCheckedChange = { toggleRow(row.id) },
                                         enabled = ctx.interactive,
                                         modifier = Modifier.size(20.dp),
-                                        colors = CheckboxDefaults.colors(
-                                            checkedColor = colors.control,
-                                            uncheckedColor = colors.ink3,
-                                        ),
                                     )
                                 }
                             }
@@ -1452,7 +1433,7 @@ private fun SliderNodeView(node: GenUiNode.Slider, ctx: GenUiRenderContext) {
                 color = colors.control,
             )
         }
-        Slider(
+        KettuSlider(
             value = current.toFloat(),
             onValueChange = { v ->
                 val snapped = snap(v.toDouble())
@@ -1462,11 +1443,6 @@ private fun SliderNodeView(node: GenUiNode.Slider, ctx: GenUiRenderContext) {
             },
             valueRange = node.min.toFloat()..node.max.toFloat(),
             enabled = ctx.interactive,
-            colors = SliderDefaults.colors(
-                thumbColor = colors.control,
-                activeTrackColor = colors.control,
-                inactiveTrackColor = colors.track,
-            ),
             modifier = Modifier.fillMaxWidth(),
         )
         if (node.marks.isNotEmpty()) {
@@ -1767,40 +1743,19 @@ private fun SelectNodeView(node: GenUiNode.Select, ctx: GenUiRenderContext) {
                 )
                 KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
             }
-            DropdownMenu(
+            KettuCouiMoreMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-                containerColor = colors.card,
-            ) {
-                node.options.forEach { opt ->
-                    DropdownMenuItem(
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = opt.label,
-                                    style = KettuType.facts.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = if (opt.value == current) FontWeight.SemiBold else FontWeight.Normal,
-                                    ),
-                                    color = if (opt.value == current) colors.control else colors.ink,
-                                )
-                                val optDesc = opt.description
-                                if (!optDesc.isNullOrBlank()) {
-                                    Text(
-                                        text = optDesc,
-                                        style = KettuType.tag,
-                                        color = colors.ink3,
-                                    )
-                                }
-                            }
-                        },
-                        onClick = {
-                            menuOpen = false
-                            ctx.onChange(node.bind, GenUiValue.Str(opt.value))
-                        },
+                items = node.options.map { opt ->
+                    KettuCouiMenuItem(
+                        id = opt.value,
+                        label = opt.label,
+                        subtitle = opt.description,
+                        selected = opt.value == current,
+                        onClick = { ctx.onChange(node.bind, GenUiValue.Str(opt.value)) },
                     )
-                }
-            }
+                },
+            )
         }
     }
 }
@@ -1947,15 +1902,11 @@ private fun CheckboxGroupNodeView(node: GenUiNode.CheckboxGroup, ctx: GenUiRende
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Checkbox(
+                    KettuCheckbox(
                         checked = checked,
-                        onCheckedChange = { toggle(opt.value) },
+                        onCheckedChange = null,
                         enabled = ctx.interactive,
                         modifier = Modifier.size(20.dp),
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = colors.control,
-                            uncheckedColor = colors.ink3,
-                        ),
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -1981,15 +1932,14 @@ private fun CheckboxGroupNodeView(node: GenUiNode.CheckboxGroup, ctx: GenUiRende
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DatePickerNodeView(node: GenUiNode.DatePicker, ctx: GenUiRenderContext) {
     val colors = Palette.colors
     val current = ctx.state[node.bind]?.asStringOrNull().orEmpty()
     var showDialog by remember { mutableStateOf(false) }
 
-    val minMillis = remember(node.min) { parseIsoDateToUtcMillis(node.min) }
-    val maxMillis = remember(node.max) { parseIsoDateToUtcMillis(node.max) }
+    val minDate = remember(node.min) { node.min?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }
+    val maxDate = remember(node.max) { node.max?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -2035,25 +1985,34 @@ private fun DatePickerNodeView(node: GenUiNode.DatePicker, ctx: GenUiRenderConte
     }
 
     if (showDialog) {
-        val initialMillis = remember(current) { parseIsoDateToUtcMillis(current) }
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialMillis,
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    if (minMillis != null && utcTimeMillis < minMillis) return false
-                    if (maxMillis != null && utcTimeMillis > maxMillis) return false
-                    return true
-                }
-            },
-        )
-        DatePickerDialog(
+        val initialDate = remember(current, minDate, maxDate) {
+            val parsed = current.trim().takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: LocalDate.now()
+            when {
+                minDate != null && parsed.isBefore(minDate) -> minDate
+                maxDate != null && parsed.isAfter(maxDate) -> maxDate
+                else -> parsed
+            }
+        }
+        var pendingDate by remember(showDialog, initialDate) { mutableStateOf(initialDate) }
+        AlertDialog(
             onDismissRequest = { showDialog = false },
+            containerColor = colors.card,
+            text = {
+                CalendarPicker(
+                    value = pendingDate,
+                    onValueChange = { pendingDate = it },
+                    dark = colors.isDark,
+                    accent = colors.control,
+                    minDate = minDate ?: LocalDate.of(1900, 1, 1),
+                    maxDate = maxDate ?: LocalDate.of(2100, 12, 31),
+                    colors = CouiCalendarDefaults.colors(colors.isDark),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            ctx.onChange(node.bind, GenUiValue.Str(formatUtcMillisToIsoDate(millis)))
-                        }
+                        ctx.onChange(node.bind, GenUiValue.Str(pendingDate.toString()))
                         showDialog = false
                     },
                 ) {
@@ -2065,21 +2024,9 @@ private fun DatePickerNodeView(node: GenUiNode.DatePicker, ctx: GenUiRenderConte
                     Text(KettuStrings.t("Cancel"), color = colors.ink2)
                 }
             },
-        ) {
-            DatePicker(state = pickerState)
-        }
+        )
     }
 }
-
-private fun parseIsoDateToUtcMillis(raw: String?): Long? {
-    if (raw.isNullOrBlank()) return null
-    return runCatching {
-        LocalDate.parse(raw.trim()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    }.getOrNull()
-}
-
-private fun formatUtcMillisToIsoDate(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
 
 // ============================================================================
 // Action node (button) & compact text field

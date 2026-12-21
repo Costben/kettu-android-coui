@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -188,14 +187,12 @@ fun AppUpdateDialogHost(updater: AppUpdateController) {
                                     color = colors.ink3,
                                 )
                             }
-                            LinearProgressIndicator(
-                                progress = { s.progress },
+                            KettuProgressBar(
+                                progress = s.progress,
                                 color = colors.control,
                                 trackColor = colors.subtle,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(999.dp)),
+                                thickness = 6.dp,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         Row(

@@ -29,12 +29,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import sh.kettu.android.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -78,7 +77,6 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
-import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -1274,68 +1272,64 @@ private fun BotChatRowItem(
                     }
                 }
 
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    containerColor = colors.raised,
-                ) {
+                val chatMenuItems = buildList {
                     if (onRename != null && isOnline) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Rename"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Edit, size = 16.dp, tint = colors.ink) },
-                            onClick = {
-                                menuOpen = false
-                                onRename()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "rename",
+                                label = KettuStrings.t("Rename"),
+                                icon = KettuIcon.Edit,
+                                onClick = onRename,
+                            ),
                         )
                     }
                     if (onSetDefault != null) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Set as default chat"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Home, size = 16.dp, tint = colors.ink) },
-                            onClick = {
-                                menuOpen = false
-                                onSetDefault()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "set_default",
+                                label = KettuStrings.t("Set as default chat"),
+                                icon = KettuIcon.Home,
+                                onClick = onSetDefault,
+                            ),
                         )
                     }
                     if (chat.archived && isOnline) {
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Restore"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.ink) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Undo, size = 16.dp, tint = colors.ink) },
-                            onClick = {
-                                menuOpen = false
-                                onRestore()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "restore",
+                                label = KettuStrings.t("Restore"),
+                                icon = KettuIcon.Undo,
+                                onClick = onRestore,
+                            ),
                         )
                     } else if (canDismiss) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = if (chat.kind == BotChatKind.CHANNEL) KettuStrings.t("Close chat") else KettuStrings.t("Archive"),
-                                    style = KettuType.rowTitle.copy(fontSize = 14.5.sp),
-                                    color = colors.ink,
-                                )
-                            },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Archive, size = 16.dp, tint = colors.ink) },
-                            onClick = {
-                                menuOpen = false
-                                onArchive()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "dismiss",
+                                label = if (chat.kind == BotChatKind.CHANNEL) KettuStrings.t("Close chat") else KettuStrings.t("Archive"),
+                                icon = KettuIcon.Archive,
+                                onClick = onArchive,
+                            ),
                         )
                     }
                     if (canDelete) {
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-                        DropdownMenuItem(
-                            text = { Text(KettuStrings.t("Delete"), style = KettuType.rowTitle.copy(fontSize = 14.5.sp), color = colors.dangerStrong) },
-                            leadingIcon = { KettuIconView(icon = KettuIcon.Trash, size = 16.dp, tint = colors.dangerStrong) },
-                            onClick = {
-                                menuOpen = false
-                                onDelete()
-                            },
+                        add(
+                            KettuCouiMenuItem(
+                                id = "delete",
+                                label = KettuStrings.t("Delete"),
+                                icon = KettuIcon.Trash,
+                                isDestructive = true,
+                                dividerBefore = true,
+                                onClick = onDelete,
+                            ),
                         )
                     }
                 }
+                KettuCouiMoreMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    items = chatMenuItems,
+                )
             }
         }
     }

@@ -23,11 +23,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +51,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
+import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuMarkdown
@@ -190,7 +189,6 @@ internal fun OverviewContextBottomSheet(
     onNavigate: (AppRoute) -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val density = LocalDensity.current
     val screenHeightDp = with(density) { LocalWindowInfo.current.containerSize.height.toDp().value.toInt().coerceAtLeast(360) }
 
@@ -279,9 +277,9 @@ internal fun OverviewContextBottomSheet(
         artifactLoading = false
     }
 
+    // COUI BottomSheet opens directly to content height; the inner Column caps height at 72% screen height.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.card,
     ) {
         Column(
@@ -366,7 +364,7 @@ private fun ContextDiffTabBody(
                 .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp), color = colors.ink3)
+            DotMatrix(size = 20.dp, color = colors.fox, animated = true)
         }
         return
     }
@@ -595,7 +593,7 @@ private fun ContextArtifactTabBody(
                         .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp), color = colors.ink3)
+                    DotMatrix(size = 20.dp, color = colors.fox, animated = true)
                 }
             } else {
                 val previewText = previewMarkdown?.trim()?.takeIf { it.isNotEmpty() }
@@ -669,7 +667,7 @@ private fun ContextThreadTabBody(
                 .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp), color = colors.ink3)
+            DotMatrix(size = 20.dp, color = colors.fox, animated = true)
         }
         return
     }
