@@ -54,3 +54,9 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# R8 full mode strips no-arg constructors of generated RoomDatabase subclasses
+# (e.g. androidx.work.impl.WorkDatabase_Impl) because room-runtime:2.6.1 only keeps the class name.
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
