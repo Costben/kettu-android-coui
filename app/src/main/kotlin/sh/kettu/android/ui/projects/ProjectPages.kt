@@ -1115,11 +1115,23 @@ private fun ProjectTopBar(
                         } else {
                             choice.displayName
                         }
+                        val choiceProject = choice.project
+                        val isChoiceRepo = choiceProject?.isRepository == true || (isCurrent && isRepo)
                         add(
                             KettuCouiMenuItem(
                                 id = "proj_${choicePath ?: "__none__"}",
                                 label = label,
-                                icon = if (choice.project != null) KettuIcon.Folder else KettuIcon.FolderOpen,
+                                leadingContent = { iconSize ->
+                                    if (choiceProject != null) {
+                                        ProjectIconMark(
+                                            icon = choiceProject.icon,
+                                            size = iconSize,
+                                            isRepository = isChoiceRepo,
+                                        )
+                                    } else {
+                                        DashedFolderMark(size = iconSize, color = colors.iconInk)
+                                    }
+                                },
                                 selected = isCurrent,
                                 onClick = { onSwitchProject(choicePath) },
                             ),
