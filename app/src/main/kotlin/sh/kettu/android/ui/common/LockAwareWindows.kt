@@ -469,6 +469,12 @@ fun KettuCouiDialog(
         themeTint = Color.Unspecified,
         content = {
             if (content != null) {
+                val hasHeader = title != null || message != null
+                val horizontalPadding = if (hasHeader) {
+                    CouiDialogDefaults.contentPadding
+                } else {
+                    CouiDialogDefaults.buttonEdgePadding
+                }
                 CompositionLocalProvider(
                     LocalContentColor provides colors.ink2,
                     LocalInsideCouiTopAppBarSurface provides false,
@@ -485,7 +491,10 @@ fun KettuCouiDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    top = if (title == null && message == null) CouiDialogDefaults.titleTop else 0.dp,
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = if (hasHeader) 0.dp else 20.dp,
+                                    bottom = 12.dp,
                                 ),
                             content = content,
                         )
@@ -543,6 +552,12 @@ fun KettuCouiActionDialog(
         themeTint = Color.Unspecified,
         content = {
             if (content != null) {
+                val hasHeader = title != null || message != null
+                val horizontalPadding = if (hasHeader) {
+                    CouiDialogDefaults.contentPadding
+                } else {
+                    CouiDialogDefaults.buttonEdgePadding
+                }
                 CompositionLocalProvider(
                     LocalContentColor provides colors.ink2,
                     LocalInsideCouiTopAppBarSurface provides false,
@@ -559,7 +574,10 @@ fun KettuCouiActionDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    top = if (title == null && message == null) CouiDialogDefaults.titleTop else 0.dp,
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = if (hasHeader) 0.dp else 20.dp,
+                                    bottom = 12.dp,
                                 ),
                             content = content,
                         )

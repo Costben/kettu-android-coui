@@ -146,6 +146,7 @@ fun ApkInstallDialogHost(apkInstaller: ApkInstallController) {
                         subtitle = buildApkSubtitle(s.displayName, s.sizeBytes),
                     )
                     Text(
+                        modifier = Modifier.padding(horizontal = 4.dp),
                         text = KettuStrings.t(
                             "Install this APK using Android’s system package installer, or share the file with another app.",
                         ),
@@ -167,9 +168,9 @@ fun ApkInstallDialogHost(apkInstaller: ApkInstallController) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(colors.primaryBg)
-                            .padding(12.dp),
+                            .padding(14.dp),
                     ) {
                         KettuIconView(icon = KettuIcon.Shield, size = 18.dp, tint = colors.primaryInk)
                         Text(
@@ -248,6 +249,9 @@ private fun ApkInstallDialogHeader(
 ) {
     val colors = Palette.colors
     Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

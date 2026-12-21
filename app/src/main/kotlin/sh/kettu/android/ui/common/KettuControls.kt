@@ -1458,13 +1458,16 @@ fun LinkConfirmationDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(colors.codeBlock),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1500,13 +1503,16 @@ fun LinkConfirmationDialog(
                     color = colors.ink2,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(colors.codeBlock)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                 )
             }
             if (lookalikeUser != null && displaySite != null) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {

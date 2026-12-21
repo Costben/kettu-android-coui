@@ -1029,6 +1029,9 @@ internal fun BotDeleteConfirmDialog(
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -1052,6 +1055,7 @@ internal fun BotDeleteConfirmDialog(
                     }
 
                     Text(
+                        modifier = Modifier.padding(horizontal = 4.dp),
                         text = KettuStrings.t("Choose whether historical work sessions should stay in your project lists as normal sessions."),
                         style = KettuType.facts,
                         color = colors.ink2,
@@ -1060,7 +1064,7 @@ internal fun BotDeleteConfirmDialog(
                     errorMessage?.let { err ->
                         KettuCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = 12.dp,
+                            cornerRadius = 16.dp,
                             backgroundColor = colors.dangerTint,
                             borderColor = colors.dangerBorder,
                             padding = PaddingValues(10.dp),
