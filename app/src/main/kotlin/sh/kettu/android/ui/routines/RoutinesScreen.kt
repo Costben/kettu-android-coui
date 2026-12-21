@@ -37,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +87,8 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.picker.CouiPickerDefaults
 import com.itos.coui.picker.WheelPicker
 import com.itos.coui.picker.couiPickerSelectionLines
@@ -92,7 +96,9 @@ import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
+import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuButton
+import sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
@@ -102,6 +108,8 @@ import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.LocalTopBarScrollReporter
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -115,6 +123,7 @@ import sh.kettu.android.ui.common.remember30FpsTimeMsState
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
 import sh.kettu.android.ui.common.rememberMinScrollBottomPadding
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.kit.client.cancelRun
 import sh.kettu.kit.client.createRoutine
 import sh.kettu.kit.client.deleteRoutine
@@ -1809,142 +1818,69 @@ fun RoutineDetailScreen(
         }
     }
 
-    Column(
+    val detailDensity = LocalDensity.current
+    val detailBackdrop = rememberCouiBackdrop()
+    val detailStatusTop = rememberTopSafeInsetDp()
+    var detailTopBarHeightPx by remember { mutableIntStateOf(0) }
+    val detailTopBarHeightDp = if (detailTopBarHeightPx > 0) {
+        with(detailDensity) { detailTopBarHeightPx.toDp() }
+    } else {
+        detailStatusTop + 54.dp
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.desk),
     ) {
-        // Seamless top bar extending through the status bar
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
+                .fillMaxSize()
+                .couiBackdrop(detailBackdrop)
+                .background(colors.desk),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Back,
-                    contentDescription = KettuStrings.t("Back"),
-                    onClick = onBack,
-                    touchSize = 40.dp,
-                    iconSize = 18.dp,
-                    tint = colors.ink,
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = routine?.name?.ifBlank { KettuStrings.t("Routine") }
-                            ?: KettuStrings.t("Routine"),
-                        style = KettuType.navTitle,
-                        color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            when {
+                loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = detailTopBarHeightDp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = hState.name,
-                            style = KettuType.facts,
-                            color = colors.ink3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (saving) {
-                            DotMatrix(size = 10.dp, color = colors.control, animated = true)
-                        }
+                        DotMatrix(size = 24.dp, color = colors.fox, animated = true)
                     }
                 }
 
-                // Reload routine and runs
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Refresh,
-                    contentDescription = KettuStrings.t("Refresh"),
-                    enabled = host.isOnline && !reloading,
-                    loading = reloading,
-                    onClick = { scope.launch { reloadRoutineAndRuns() } },
-                    touchSize = 40.dp,
-                    iconSize = 16.dp,
-                    tint = colors.ink,
-                )
-
-                // Run now button
-                KettuButton(
-                    text = if (runningNow) KettuStrings.t("Starting…") else KettuStrings.t("Run now"),
-                    icon = KettuIcon.Play,
-                    style = KettuButtonStyle.Primary,
-                    compact = true,
-                    enabled = host.isOnline && routine != null && !runningNow,
-                    onClick = {
-                        runningNow = true
-                        scope.launch {
-                            runCatching { host.client.runNow(routineId) }
-                                .onSuccess { newRun ->
-                                    val next = runs.toMutableList()
-                                    if (next.none { it.id == newRun.id }) next.add(0, newRun)
-                                    runs = next
-                                    autoSave.updateRoutineRunMeta { it.copy(activeRun = newRun) }
-                                    app.showToast(tr(isZh, "Run started", "已触发运行"))
+                loadError != null && routine == null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = detailTopBarHeightDp)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        KettuCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                KettuIconView(KettuIcon.AlertCircle, size = 28.dp, tint = colors.dangerStrong)
+                                SelectionContainer {
+                                    Text(text = loadError.orEmpty(), style = KettuType.body, color = colors.ink)
                                 }
-                                .onFailure { err ->
-                                    app.showToast(err.message ?: tr(isZh, "Could not start run", "启动运行失败"))
-                                }
-                            runningNow = false
-                        }
-                    },
-                )
-
-                // Delete button
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Trash,
-                    contentDescription = KettuStrings.t("Delete"),
-                    enabled = host.isOnline && routine != null,
-                    onClick = { showDeleteConfirm = true },
-                    touchSize = 40.dp,
-                    iconSize = 16.dp,
-                    tint = colors.dangerStrong,
-                )
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-        }
-
-        when {
-            loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    DotMatrix(size = 24.dp, color = colors.fox, animated = true)
-                }
-            }
-
-            loadError != null && routine == null -> {
-                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    KettuCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            KettuIconView(KettuIcon.AlertCircle, size = 28.dp, tint = colors.dangerStrong)
-                            SelectionContainer {
-                                Text(text = loadError.orEmpty(), style = KettuType.body, color = colors.ink)
+                                KettuButton(text = tr(isZh, "Go back", "返回"), onClick = onBack)
                             }
-                            KettuButton(text = tr(isZh, "Go back", "返回"), onClick = onBack)
                         }
                     }
                 }
-            }
 
-            else -> {
-                LazyColumn(
-                    overscrollEffect = rememberCouiOverscrollEffect(),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                else -> {
+                    LazyColumn(
+                        overscrollEffect = rememberCouiOverscrollEffect(),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = detailTopBarHeightDp + 12.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                     // 1. 活跃运行或暂停横幅
                     val activeRun = routine?.activeRun?.takeIf { it.status.isActive }
                     if (activeRun != null) {
@@ -2425,6 +2361,117 @@ fun RoutineDetailScreen(
                 }
             }
         }
+        }
+
+        // Overlaid COUI-Kit progressive blur top bar with 3 uniform neutral/icon action buttons.
+        CompositionLocalProvider(
+            LocalCouiContentBackdrop provides detailBackdrop,
+            LocalInsideCouiTopAppBarSurface provides true,
+        ) {
+            KettuBlurredTopBarContainer(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { detailTopBarHeightPx = it.height },
+                surfaceColor = colors.desk,
+                backgroundAlpha = 0.84f,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .topSafeInsetPadding()
+                        .height(54.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KETTU_TOP_BAR_ACTION_GAP),
+                ) {
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Back,
+                        contentDescription = KettuStrings.t("Back"),
+                        onClick = onBack,
+                        touchSize = 40.dp,
+                        iconSize = 18.dp,
+                        tint = colors.ink,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = routine?.name?.ifBlank { KettuStrings.t("Routine") }
+                                ?: KettuStrings.t("Routine"),
+                            style = KettuType.navTitle,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = hState.name,
+                                style = KettuType.facts,
+                                color = colors.ink3,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (saving) {
+                                DotMatrix(size = 10.dp, color = colors.control, animated = true)
+                            }
+                        }
+                    }
+
+                    // Reload routine and runs
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Refresh,
+                        contentDescription = KettuStrings.t("Refresh"),
+                        enabled = host.isOnline && !reloading,
+                        loading = reloading,
+                        onClick = { scope.launch { reloadRoutineAndRuns() } },
+                        touchSize = 40.dp,
+                        iconSize = 16.dp,
+                        tint = colors.ink,
+                    )
+
+                    // Run now icon button (neutral, no accent fill)
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Play,
+                        contentDescription = KettuStrings.t("Run now"),
+                        enabled = host.isOnline && routine != null && !runningNow,
+                        loading = runningNow,
+                        onClick = {
+                            runningNow = true
+                            scope.launch {
+                                runCatching { host.client.runNow(routineId) }
+                                    .onSuccess { newRun ->
+                                        val next = runs.toMutableList()
+                                        if (next.none { it.id == newRun.id }) next.add(0, newRun)
+                                        runs = next
+                                        autoSave.updateRoutineRunMeta { it.copy(activeRun = newRun) }
+                                        app.showToast(tr(isZh, "Run started", "已触发运行"))
+                                    }
+                                    .onFailure { err ->
+                                        app.showToast(err.message ?: tr(isZh, "Could not start run", "启动运行失败"))
+                                    }
+                                runningNow = false
+                            }
+                        },
+                        touchSize = 40.dp,
+                        iconSize = 16.dp,
+                        tint = colors.ink,
+                    )
+
+                    // Delete button
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Trash,
+                        contentDescription = KettuStrings.t("Delete"),
+                        enabled = host.isOnline && routine != null,
+                        onClick = { showDeleteConfirm = true },
+                        touchSize = 40.dp,
+                        iconSize = 16.dp,
+                        tint = colors.dangerStrong,
+                    )
+                }
+            }
+        }
     }
 
     // Project picker sheet (auto-saves immediately)
@@ -2761,55 +2808,28 @@ fun NewRoutineScreen(
         }
     }
 
-    Column(
+    val newRoutineDensity = LocalDensity.current
+    val newRoutineBackdrop = rememberCouiBackdrop()
+    val newRoutineStatusTop = rememberTopSafeInsetDp()
+    var newRoutineTopBarHeightPx by remember { mutableIntStateOf(0) }
+    val newRoutineTopBarHeightDp = if (newRoutineTopBarHeightPx > 0) {
+        with(newRoutineDensity) { newRoutineTopBarHeightPx.toDp() }
+    } else {
+        newRoutineStatusTop + 54.dp
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.desk),
     ) {
-        // Seamless top bar extending under status bar
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Back,
-                    contentDescription = KettuStrings.t("Back"),
-                    onClick = onBack,
-                    touchSize = 40.dp,
-                    iconSize = 18.dp,
-                    tint = colors.ink,
-                )
-                Text(
-                    text = tr(isZh, "New routine", "新建定时任务"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                    modifier = Modifier.weight(1f),
-                )
-                KettuButton(
-                    text = if (creating) tr(isZh, "Creating…", "创建中…") else tr(isZh, "Create", "创建"),
-                    style = KettuButtonStyle.InkFill,
-                    compact = true,
-                    enabled = canSubmit,
-                    onClick = { createAndOpen() },
-                )
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
+                .fillMaxSize()
+                .couiBackdrop(newRoutineBackdrop)
+                .background(colors.desk)
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 12.dp),
+                .padding(top = newRoutineTopBarHeightDp + 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!submitError.isNullOrBlank()) {
@@ -3041,6 +3061,52 @@ fun NewRoutineScreen(
                     onClick = { createAndOpen() },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+
+        CompositionLocalProvider(
+            LocalCouiContentBackdrop provides newRoutineBackdrop,
+            LocalInsideCouiTopAppBarSurface provides true,
+        ) {
+            KettuBlurredTopBarContainer(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { newRoutineTopBarHeightPx = it.height },
+                surfaceColor = colors.desk,
+                backgroundAlpha = 0.84f,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .topSafeInsetPadding()
+                        .height(54.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KETTU_TOP_BAR_ACTION_GAP),
+                ) {
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Back,
+                        contentDescription = KettuStrings.t("Back"),
+                        onClick = onBack,
+                        touchSize = 40.dp,
+                        iconSize = 18.dp,
+                        tint = colors.ink,
+                    )
+                    Text(
+                        text = tr(isZh, "New routine", "新建定时任务"),
+                        style = KettuType.navTitle,
+                        color = colors.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KettuButton(
+                        text = if (creating) tr(isZh, "Creating…", "创建中…") else tr(isZh, "Create", "创建"),
+                        style = KettuButtonStyle.InkFill,
+                        compact = true,
+                        enabled = canSubmit,
+                        onClick = { createAndOpen() },
+                    )
+                }
             }
         }
     }
