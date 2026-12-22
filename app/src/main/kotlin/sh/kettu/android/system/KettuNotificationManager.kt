@@ -619,6 +619,11 @@ class KettuNotificationManager(
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(lockScreenVersion(CHANNEL_ATTENTION, genericTitle, genericBody, contentPi))
             .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         runCatching { NotificationManagerCompat.from(context).notify(notifId, notif) }
     }
 
@@ -742,6 +747,13 @@ class KettuNotificationManager(
                 }
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            waitingSince = 0L
+            nm.cancel(LIVE_NOTIFICATION_ID)
+            return
+        }
         runCatching { nm.notify(LIVE_NOTIFICATION_ID, builder.build()) }
     }
 
@@ -750,6 +762,11 @@ class KettuNotificationManager(
     private fun notificationId(hostId: String, sessionId: String) = sessionNotificationId(hostId, sessionId)
 
     private fun post(hostId: String, sessionId: String, kind: HostAttention.Kind, notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         shown[key(hostId, sessionId)] = Shown(kind)
         runCatching { NotificationManagerCompat.from(context).notify(notificationId(hostId, sessionId), notification) }
     }
