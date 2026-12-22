@@ -810,9 +810,10 @@ class AppModel(val context: Context) {
                     peers = peerSystem,
                 ).apply {
                     setCellularOnly(lastCellularOnly)
-                    start()
                 }
+                // Register the model before a fast local connection can emit its first Online event.
                 hostModels[known.id] = HostModel(known, ch, deviceCache, this, drafts = drafts)
+                if (adopted == null) ch.start()
             }
         }
 

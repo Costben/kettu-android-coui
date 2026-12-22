@@ -1417,7 +1417,11 @@ class HostModel(
     }
 
     private fun observeRemote(ch: RemoteChannel) {
-        // 先对齐订阅前的当前连接态（例如刚配对完接管的已在线通道，其首个 State(Online) 已在订阅前发出）
+        // The message flow has no replay. Subscribe synchronously before sampling an
+        // adopted channel or allowing a new channel to start, even on a busy dispatcher.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            ch.messages.collect { msg -> handleChannelMessage(msg) }
+        }
         val initialState = ch.connectionState.value
         applyConnectionState(initialState, shouldRefreshIfOnline = initialState is ConnectionState.Online)
 
@@ -1477,13 +1481,6 @@ class HostModel(
                 }
             }
         }
-        // 统一消费非合流的 ChannelMessage 流（1:1 对齐 iOS HostModel.handle）：
-        // 避免 StateFlow 合流吞掉静默断线未恢复重连时的 Reconnecting -> Online 过渡导致永远不刷新
-        scope.launch {
-            ch.messages.collect { msg ->
-                handleChannelMessage(msg)
-            }
-        }
     }
 
     /** 存量已配对但尚未登录账号的 daemon 在线后，后台静默以 existing 模式补登入账（超额不断连、不踢人）。 */
@@ -1536,7 +1533,7 @@ class HostModel(
                 resuming = true
             }
             is ChannelMessage.State -> {
-                val shouldRefresh = msg.state is ConnectionState.Online && !resuming
+                val shouldRefresh = msg.state is ConnectionState.Online && !resuming && !isOnline
                 if (msg.state is ConnectionState.Online) {
                     resuming = false
                 }

@@ -375,11 +375,13 @@ class KettuKeepAliveServiceTest {
                 cMem
             },
         )
+        // Simulate cold startup where the UI dispatcher is busy until after LAN login.
+        val ui = kotlinx.coroutines.test.StandardTestDispatcher()
         val hostModel = HostModel(
             knownHost = knownHost,
             channel = remote,
             deviceCache = null,
-            dispatcher = Dispatchers.Unconfined,
+            dispatcher = ui,
         )
 
         try {
@@ -387,7 +389,10 @@ class KettuKeepAliveServiceTest {
             withTimeout(10_000L) {
                 remote.connectionState.first { it is ConnectionState.Online }
             }
+            ui.scheduler.runCurrent()
             assertEquals(HostLinkVisual.Online, hostModel.state.value.linkVisual)
+
+            assertEquals(1L, hostModel.state.value.connectionEpoch)
 
             // Active running session enables background keepalive on HostModel -> RemoteChannel.
             hostModel.setBackgroundKeepAlive(true)
@@ -400,6 +405,7 @@ class KettuKeepAliveServiceTest {
                 secondConnectionPinged.await()
             }
             assertEquals(ConnectionState.Online, remote.connectionState.value)
+            ui.scheduler.runCurrent()
             assertEquals(HostLinkVisual.Online, hostModel.state.value.linkVisual)
 
             // Returning to foreground keeps connection #2 alive without tearing it down.
@@ -407,6 +413,7 @@ class KettuKeepAliveServiceTest {
             delay(200L)
             assertEquals(2, connectionCount.get())
             assertEquals(ConnectionState.Online, remote.connectionState.value)
+            ui.scheduler.runCurrent()
             assertEquals(HostLinkVisual.Online, hostModel.state.value.linkVisual)
         } finally {
             hostModel.stop()
