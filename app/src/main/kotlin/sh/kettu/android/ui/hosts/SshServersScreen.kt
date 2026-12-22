@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -103,6 +102,7 @@ import sh.kettu.kit.model.SshVaultServer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 private sealed class SshSubView {
     data object Root : SshSubView()
@@ -290,6 +290,7 @@ fun SshServersScreen(
                 },
             ) { topOverlayPadding ->
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -720,6 +721,7 @@ fun SshServerDetailScreen(
         } else null,
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -911,7 +913,6 @@ fun SshHostKeyVerifySheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(
@@ -1072,7 +1073,6 @@ private fun SshServerEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(
@@ -1242,6 +1242,7 @@ private fun SshCredentialsSubPage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -1334,7 +1335,6 @@ private fun SshCredentialsSubPage(
 
         ModalBottomSheet(
             onDismissRequest = { showEditor = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.desk,
         ) {
             Column(
@@ -1558,6 +1558,7 @@ private fun SshAuditLogSubPage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,

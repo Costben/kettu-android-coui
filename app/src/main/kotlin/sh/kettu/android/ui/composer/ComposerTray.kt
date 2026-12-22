@@ -52,7 +52,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -555,23 +554,23 @@ fun ComposerTray(
         onError = { msg -> host.reportActionError(msg) },
     )
 
-    // 显式维护 TextFieldValue（含选区与 IME composing），并在外部草稿变化时当帧同步，避免 1 帧滞后与光标停留在旧前缀
+    // Maintain TextFieldValue (selection + IME composing) explicitly and reconcile external draft updates without reading StateFlow.value in composition.
     val rawDraft = sessionState.draft
     val editorFocusRequester = remember { FocusRequester() }
     var textFieldValue by remember(sessionState.ref.sessionId) {
         mutableStateOf(programmaticDraftValue(rawDraft))
     }
-    val draftSync = reconcileComposerDraft(
-        current = textFieldValue,
-        composedDraft = rawDraft,
-        latestModelDraft = sessionModel.state.value.draft,
-    )
-    val effectiveTextFieldValue = draftSync.value
-    if (draftSync.shouldCommit) {
-        SideEffect {
+    LaunchedEffect(sessionModel, rawDraft) {
+        val draftSync = reconcileComposerDraft(
+            current = textFieldValue,
+            composedDraft = rawDraft,
+            latestModelDraft = sessionModel.state.value.draft,
+        )
+        if (draftSync.shouldCommit) {
             textFieldValue = draftSync.value
         }
     }
+    val effectiveTextFieldValue = textFieldValue
     val draft = effectiveTextFieldValue.text
 
     fun applyProgrammaticDraftValue(nextValue: TextFieldValue, requestFocus: Boolean = false) {
@@ -4227,10 +4226,8 @@ private fun ComposerPlusSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -4351,7 +4348,6 @@ private fun MentionFilePickerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by remember { mutableStateOf("") }
     val filtered = remember(query, paths) {
         if (query.isBlank()) paths.take(40)
@@ -4360,7 +4356,6 @@ private fun MentionFilePickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -4432,7 +4427,6 @@ internal fun SlashCommandsSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by remember { mutableStateOf("") }
     val filtered = remember(query, commands) {
         filterSlashCommands(commands, query)
@@ -4440,7 +4434,6 @@ internal fun SlashCommandsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -4505,10 +4498,8 @@ private fun SentHistorySheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {

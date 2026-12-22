@@ -4,14 +4,34 @@ import sh.kettu.android.ui.common.topSafeInsetPadding
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import android.os.Build
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.drawWithContent
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.chip.ChipTabButton
+import com.itos.coui.chip.ChipTabRow
+import com.itos.coui.chip.CouiChipTabItem
+import com.itos.coui.effect.CouiFloatingRenderer
+import sh.kettu.android.ui.common.rememberKettuHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +59,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.KettuPullToRefreshBox
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -395,12 +415,19 @@ fun ArtifactsTabScreen(
     var renameDraft by remember { mutableStateOf("") }
     var permanentDeleteTarget by remember { mutableStateOf<GalleryArtifactItem?>(null) }
 
-    BackHandler(enabled = selecting || showRecentlyDeleted) {
+    fun closeTitleFilter() {
+        searchOpen = false
+        searchQuery = ""
+    }
+
+    BackHandler(enabled = selecting || showRecentlyDeleted || searchOpen) {
         if (selecting) {
             selecting = false
             selectedKeys = emptySet()
         } else if (showRecentlyDeleted) {
             showRecentlyDeleted = false
+        } else {
+            closeTitleFilter()
         }
     }
 
@@ -737,8 +764,8 @@ fun ArtifactsTabScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.width(8.dp))
                             if (selecting) {
+                                Spacer(Modifier.width(8.dp))
                                 KettuButton(
                                     text = KettuStrings.t("Done"),
                                     style = KettuButtonStyle.Subtle,
@@ -749,125 +776,26 @@ fun ArtifactsTabScreen(
                                         selectedKeys = emptySet()
                                     },
                                 )
-                            } else if (!showRecentlyDeleted) {
-                                RoundToolIconButton(
-                                    icon = KettuIcon.Search,
-                                    active = searchOpen || searchQuery.isNotBlank(),
-                                    contentDescription = KettuStrings.t("Filter by title"),
-                                    onClick = {
-                                        searchOpen = !searchOpen
-                                        if (!searchOpen) searchQuery = ""
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                RoundToolIconButton(
-                                    icon = KettuIcon.Refresh,
-                                    active = refreshing,
-                                    contentDescription = KettuStrings.t("Refresh"),
-                                    onClick = {
-                                        refreshing = true
-                                        refreshTick++
-                                    },
-                                )
                             }
                         }
                     }
 
-                    // Expandable title filter bar (live gallery only)
                     if (!showRecentlyDeleted) {
-                        item(key = "search_bar", contentType = "search_bar") {
-                            AnimatedVisibility(visible = searchOpen) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.subtle)
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Search, size = 16.dp, tint = colors.ink3)
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        if (searchQuery.isEmpty()) {
-                                            Text(
-                                                text = KettuStrings.t("Filter by title"),
-                                                style = KettuType.button,
-                                                color = colors.faint,
-                                            )
-                                        }
-                                        BasicTextField(
-                                            value = searchQuery,
-                                            onValueChange = { searchQuery = it },
-                                            singleLine = true,
-                                            textStyle = KettuType.button.copy(color = colors.ink),
-                                            cursorBrush = SolidColor(colors.control),
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    }
-                                    if (searchQuery.isNotEmpty()) {
-                                        KettuIconView(
-                                            icon = KettuIcon.XCircle,
-                                            size = 16.dp,
-                                            tint = colors.ink3,
-                                            modifier = Modifier.clickable { searchQuery = "" },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Kind chips (All, Pages, Documents, Slides, Canvases) + Filter & Sort buttons
                         item(key = "filter_bar", contentType = "filter_bar") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 10.dp, bottom = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(start = 16.dp, end = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    val chips = listOf(
-                                        ArtifactTabFilter.ALL to KettuStrings.t("All"),
-                                        ArtifactTabFilter.PAGES to KettuStrings.t("Pages"),
-                                        ArtifactTabFilter.DOCUMENTS to KettuStrings.t("Documents"),
-                                        ArtifactTabFilter.SLIDES to KettuStrings.t("Slides"),
-                                        ArtifactTabFilter.SHEETS to KettuStrings.t("Sheets"),
-                                        ArtifactTabFilter.CANVASES to KettuStrings.t("Canvases"),
-                                    )
-                                    chips.forEach { (kind, label) ->
-                                        ArtifactFilterChip(
-                                            label = label,
-                                            selected = activeFilter == kind,
-                                            onClick = { activeFilter = kind },
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Row(
-                                    modifier = Modifier.padding(end = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    RoundToolIconButton(
-                                        icon = KettuIcon.Filter,
-                                        active = selectedAgents.isNotEmpty() || selectedProjects.isNotEmpty(),
-                                        contentDescription = KettuStrings.t("Filter"),
-                                        onClick = { showFilterSheet = true },
-                                    )
-                                    RoundToolIconButton(
-                                        icon = KettuIcon.Sort,
-                                        active = sortMode != ArtifactSortMode.RECENTLY_OPENED || groupMode != ArtifactGroupMode.FLAT,
-                                        contentDescription = KettuStrings.t("Sort and layout"),
-                                        onClick = { showSortSheet = true },
-                                    )
-                                }
-                            }
+                            ArtifactFilterBar(
+                                selected = activeFilter,
+                                onSelect = { activeFilter = it },
+                                searchOpen = searchOpen,
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                onToggleSearch = {
+                                    if (searchOpen) closeTitleFilter() else searchOpen = true
+                                },
+                                filtered = selectedAgents.isNotEmpty() || selectedProjects.isNotEmpty(),
+                                onFilter = { showFilterSheet = true },
+                                sorted = sortMode != ArtifactSortMode.RECENTLY_OPENED || groupMode != ArtifactGroupMode.FLAT,
+                                onSort = { showSortSheet = true },
+                            )
                         }
                     }
 
@@ -1049,12 +977,12 @@ fun ArtifactsTabScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             ) {
                                                 HostSystemIcon(
-                                                    system = first.host.state.value.platform,
+                                                    system = hostStateById[first.host.id]?.platform,
                                                     size = 12.dp,
                                                     tint = colors.ink3,
                                                 )
                                                 Text(
-                                                    text = first.host.state.value.name,
+                                                    text = hostStateById[first.host.id]?.name ?: first.host.id,
                                                     style = KettuType.facts,
                                                     color = colors.ink3,
                                                 )
@@ -1123,7 +1051,10 @@ fun ArtifactsTabScreen(
                     offlineHosts.forEach { host ->
                         item(key = "offline_${host.id}") {
                             Text(
-                                text = KettuStrings.tf("%@ is offline. Its artifacts show here once it is back.", host.state.value.name),
+                                text = KettuStrings.tf(
+                                    "%@ is offline. Its artifacts show here once it is back.",
+                                    hostStateById[host.id]?.name ?: host.id,
+                                ),
                                 style = KettuType.facts,
                                 color = colors.ink3,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -1136,7 +1067,7 @@ fun ArtifactsTabScreen(
                             item(key = "err_${host.id}") {
                                 SelectionContainer {
                                     Text(
-                                        text = "${host.state.value.name}: $err",
+                                        text = "${hostStateById[host.id]?.name ?: host.id}: $err",
                                         style = KettuType.facts,
                                         color = colors.danger,
                                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -1198,7 +1129,6 @@ fun ArtifactsTabScreen(
     if (showSortSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSortSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             Column(
@@ -1275,7 +1205,6 @@ fun ArtifactsTabScreen(
         }
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             Column(
@@ -1414,7 +1343,6 @@ fun ArtifactsTabScreen(
         val copyPathValue = item.artifact.copyablePath()
         ModalBottomSheet(
             onDismissRequest = { actionTarget = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             Column(
@@ -2137,13 +2065,20 @@ private fun ArtifactGalleryCard(
         }
 
         // 所属项目与主机信息
+        val hostNameLabel = if (showHostName) {
+            key(item.host.id, item.host.state) {
+                item.host.state.collectAsState().value.name
+            }
+        } else {
+            null
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(top = 2.dp),
         ) {
             Text(
-                text = if (showHostName) "$projectName · ${item.host.state.value.name}" else projectName,
+                text = if (hostNameLabel != null) "$projectName · $hostNameLabel" else projectName,
                 style = KettuType.tag,
                 color = colors.faint,
                 maxLines = 1,
@@ -2646,6 +2581,200 @@ private fun ArtifactsEmptyGuide(onNavigate: (AppRoute) -> Unit) {
 }
 
 @Composable
+private fun ArtifactFilterBar(
+    selected: ArtifactTabFilter,
+    onSelect: (ArtifactTabFilter) -> Unit,
+    searchOpen: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onToggleSearch: () -> Unit,
+    filtered: Boolean,
+    onFilter: () -> Unit,
+    sorted: Boolean,
+    onSort: () -> Unit,
+) {
+    val colors = Palette.colors
+    val haptics = rememberKettuHaptics()
+    val tabs = listOf(
+        ArtifactTabFilter.ALL to KettuStrings.t("All"),
+        ArtifactTabFilter.PAGES to KettuStrings.t("Pages"),
+        ArtifactTabFilter.DOCUMENTS to KettuStrings.t("Documents"),
+        ArtifactTabFilter.SLIDES to KettuStrings.t("Slides"),
+        ArtifactTabFilter.SHEETS to KettuStrings.t("Sheets"),
+        ArtifactTabFilter.CANVASES to KettuStrings.t("Canvases"),
+    )
+    fun select(tab: ArtifactTabFilter) {
+        if (tab != selected) {
+            haptics.segmentTick()
+            onSelect(tab)
+        }
+    }
+    val backdrop = rememberCouiBackdrop()
+    val searchRenderer = remember(backdrop) {
+        if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer.standalone() }.getOrNull() else null
+    }
+    val sortRenderer = remember(backdrop) {
+        if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer.standalone() }.getOrNull() else null
+    }
+    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            Spacer(Modifier.matchParentSize().couiBackdrop(backdrop).background(colors.app))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val searchIcon = if (searchOpen) KettuIcon.Close else KettuIcon.Search
+            val searchLabel = if (searchOpen) KettuStrings.t("Close") else KettuStrings.t("Filter by title")
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                if (!searchOpen) {
+                    if (Build.VERSION.SDK_INT >= 34 && searchRenderer != null && sortRenderer != null) {
+                        ChipTabRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            items = remember(tabs) { tabs.map { (key, label) -> CouiChipTabItem(key = key, label = label) } },
+                            selectedKey = selected,
+                            onSelectedKeyChange = { if (it is ArtifactTabFilter) select(it) },
+                            backdrop = backdrop,
+                            dark = colors.isDark,
+                            itemSpacing = 6.dp,
+                            contentColor = colors.ink2,
+                            selectedColor = colors.inkFill,
+                            selectedContentColor = colors.onFill,
+                        )
+                    } else {
+                        val scroll = rememberScrollState()
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .drawWithContent {
+                                    drawContent()
+                                    val fade = minOf(16.dp.toPx(), size.width / 2)
+                                    if (fade > 0 && scroll.canScrollBackward) {
+                                        drawRect(Brush.horizontalGradient(listOf(colors.app, Color.Transparent), endX = fade))
+                                    }
+                                    if (fade > 0 && scroll.canScrollForward) {
+                                        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, colors.app), startX = size.width - fade))
+                                    }
+                                }
+                                .horizontalScroll(scroll)
+                                .padding(start = 16.dp, end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            tabs.forEach { (tab, label) ->
+                                sh.kettu.android.ui.common.KettuChipTab(
+                                    label = label,
+                                    selected = selected == tab,
+                                    onClick = { select(tab) },
+                                    modifier = Modifier.height(32.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = searchOpen,
+                    enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
+                    exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
+                ) {
+                    ArtifactTitleFilter(query, onQueryChange, filtered, onFilter)
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 34 && searchRenderer != null && sortRenderer != null) {
+                val searchTint = if (filtered || searchOpen) colors.control else colors.ink2
+                val sortTint = if (sorted) colors.control else colors.ink2
+                ChipTabButton(
+                    onClick = onToggleSearch,
+                    contentDescription = searchLabel,
+                    backdrop = backdrop,
+                    dark = colors.isDark,
+                    contentColor = searchTint,
+                    renderer = searchRenderer,
+                ) {
+                    KettuIconView(icon = searchIcon, size = 17.dp, tint = searchTint)
+                }
+                ChipTabButton(
+                    onClick = onSort,
+                    contentDescription = KettuStrings.t("Sort and layout"),
+                    backdrop = backdrop,
+                    dark = colors.isDark,
+                    contentColor = sortTint,
+                    renderer = sortRenderer,
+                ) {
+                    KettuIconView(icon = KettuIcon.Sort, size = 17.dp, tint = sortTint)
+                }
+            } else {
+                RoundToolIconButton(searchIcon, filtered || searchOpen, searchLabel, 32.dp, onToggleSearch)
+                RoundToolIconButton(KettuIcon.Sort, sorted, KettuStrings.t("Sort and layout"), 32.dp, onSort)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtifactTitleFilter(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    filtered: Boolean,
+    onFilter: () -> Unit,
+) {
+    val colors = Palette.colors
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val hint = KettuStrings.t("Filter by title")
+    val clear = KettuStrings.t("Clear")
+    val filters = KettuStrings.t("Filter")
+    LaunchedEffect(focus) { focus.requestFocus() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp)
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(colors.subtle)
+            .border(0.5.dp, colors.line, CircleShape)
+            .padding(start = 10.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KettuIconView(icon = KettuIcon.Search, size = 16.dp, tint = colors.ink3)
+        Spacer(Modifier.width(6.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = KettuType.button.copy(color = colors.ink, fontSize = 14.sp),
+            cursorBrush = SolidColor(colors.control),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = hint },
+            decorationBox = { input ->
+                Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(hint, style = KettuType.button.copy(fontSize = 14.sp), color = colors.faint, maxLines = 1)
+                    }
+                    input()
+                }
+            },
+        )
+        if (query.isNotEmpty()) {
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = clear }
+                    .clickable { onQueryChange(""); focus.requestFocus() },
+                contentAlignment = Alignment.Center,
+            ) {
+                KettuIconView(icon = KettuIcon.XCircle, size = 15.dp, tint = colors.ink3)
+            }
+        }
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = filters }
+                .clickable { focusManager.clearFocus(); onFilter() },
+            contentAlignment = Alignment.Center,
+        ) {
+            KettuIconView(icon = KettuIcon.Filter, size = 16.dp, tint = if (filtered) colors.control else colors.ink2)
+        }
+    }
+}
+
+@Composable
 private fun ArtifactFilterChip(
     label: String,
     selected: Boolean,
@@ -2665,6 +2794,7 @@ private fun RoundToolIconButton(
     icon: KettuIcon,
     active: Boolean,
     contentDescription: String,
+    touchSize: Dp = 40.dp,
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
@@ -2672,7 +2802,8 @@ private fun RoundToolIconButton(
         icon = icon,
         contentDescription = contentDescription,
         onClick = onClick,
-        touchSize = 40.dp,
+        visualSize = touchSize,
+        touchSize = touchSize,
         iconSize = 17.dp,
         tint = if (active) colors.control else colors.ink2,
     )

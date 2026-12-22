@@ -35,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -411,7 +410,6 @@ internal fun RequestSheetHost(
     val colors = Palette.colors
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     key(requestSnapshot.sheetOpenNonce) {
         val initialEntryIds = entries.map { it.id }
@@ -457,7 +455,6 @@ internal fun RequestSheetHost(
 
         ModalBottomSheet(
             onDismissRequest = { app.requests.closeSheet() },
-            sheetState = sheetState,
             containerColor = colors.app,
             dragHandle = null,
         ) {

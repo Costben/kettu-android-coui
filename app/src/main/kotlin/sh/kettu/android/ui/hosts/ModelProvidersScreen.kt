@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -104,6 +103,7 @@ import sh.kettu.kit.model.ProviderTestInput
 import sh.kettu.kit.model.ProviderTestOutcome
 import sh.kettu.kit.model.ProviderTestResult
 import sh.kettu.kit.model.ProviderUpdatePatch
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Model Providers management screen for one computer (`g11-computers`).
@@ -220,6 +220,7 @@ fun ModelProvidersScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -603,6 +604,7 @@ fun ModelProviderDetailScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -1124,7 +1126,6 @@ fun ModelProviderDetailScreen(
     if (showKeySheet && provider != null) {
         ModalBottomSheet(
             onDismissRequest = { showKeySheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             Column(
@@ -1274,7 +1275,6 @@ fun ModelProviderDetailScreen(
         if (current != null) {
             ModalBottomSheet(
                 onDismissRequest = { editingModelContext = null },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = colors.card,
             ) {
                 Column(
@@ -1499,7 +1499,6 @@ private fun AddModelProviderSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(

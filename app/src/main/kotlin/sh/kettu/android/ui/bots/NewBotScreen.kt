@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,7 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +55,7 @@ import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.bottomSafeInsetPadding
 import sh.kettu.android.ui.common.collectKeyedHostStates
 import sh.kettu.android.ui.common.filterEffectiveOnlineHosts
@@ -71,6 +71,7 @@ import sh.kettu.kit.model.BotLimits
 import sh.kettu.kit.model.ConfigOption
 import sh.kettu.kit.model.ConfigValue
 import sh.kettu.kit.model.menuAgents
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Push-style Bot creation wizard matching iOS `NewBotPage.swift`:
@@ -244,6 +245,7 @@ fun NewBotScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -562,28 +564,19 @@ fun NewBotScreen(
             // ROLE.md editor
             item(key = "newbot_role") {
                 BotFormSectionCard(title = "ROLE.md") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                    ) {
-                        if (roleMarkdown.isEmpty()) {
-                            Text(
-                                text = KettuStrings.t("Instructions, responsibilities, and delivery rules for this Bot…"),
-                                style = KettuType.facts,
-                                color = colors.faint,
-                            )
-                        }
-                        BasicTextField(
-                            value = roleMarkdown,
-                            onValueChange = { roleMarkdown = it },
-                            minLines = 5,
-                            maxLines = 14,
-                            textStyle = KettuType.code.copy(fontSize = 13.sp, color = colors.ink),
-                            cursorBrush = SolidColor(colors.control),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    KettuFormTextField(
+                        value = roleMarkdown,
+                        onValueChange = { roleMarkdown = it },
+                        placeholder = KettuStrings.t("Instructions, responsibilities, and delivery rules for this Bot…"),
+                        mono = true,
+                        singleLine = false,
+                        minLines = 5,
+                        maxLines = 14,
+                        showBorder = false,
+                        containerColor = Color.Transparent,
+                        contentPadding = PaddingValues(14.dp),
+                        textStyle = KettuType.code.copy(fontSize = 13.sp, color = colors.ink),
+                    )
                 }
             }
 
@@ -682,30 +675,15 @@ internal fun BotInlineField(
     mono: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Palette.colors
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.subtle)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
-    ) {
-        if (value.isEmpty()) {
-            Text(
-                text = placeholder,
-                style = if (mono) KettuType.code.copy(fontSize = 13.sp) else KettuType.facts,
-                color = colors.faint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = (if (mono) KettuType.code.copy(fontSize = 13.sp) else KettuType.facts).copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.control),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    KettuFormTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        mono = mono,
+        singleLine = true,
+        showBorder = false,
+        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+        textStyle = (if (mono) KettuType.code.copy(fontSize = 13.sp) else KettuType.facts).copy(color = Palette.colors.ink),
+        modifier = modifier,
+    )
 }

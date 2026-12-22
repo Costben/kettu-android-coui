@@ -51,7 +51,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -2607,7 +2606,6 @@ fun SessionInfoSheet(
     val sessionState by sessionModel.state.collectAsState()
     val hostState by host.state.collectAsState()
     val planDisplayMode = host.app?.state?.collectAsState()?.value?.planLimitDisplayMode ?: PlanLimitDisplayMode.USED
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val view = sessionState.sessionView
     val summary = sessionState.summary
@@ -2683,7 +2681,6 @@ fun SessionInfoSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.card,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {

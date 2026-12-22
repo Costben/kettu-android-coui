@@ -21,11 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.ui.common.KettuCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -1100,7 +1100,6 @@ internal fun ImportFromAgentsSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selected = remember(candidates) {
         mutableStateMapOf<String, Boolean>().apply {
             candidates.forEach { put(it.key, true) }
@@ -1114,7 +1113,7 @@ internal fun ImportFromAgentsSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = sheetState,
+        dismissible = !busy,
     ) {
         Column(
             modifier = Modifier
@@ -1355,7 +1354,6 @@ internal fun AddFromFolderSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var kind by remember { mutableStateOf("skill") }
     var pathDraft by remember { mutableStateOf("") }
     var skillPreview by remember { mutableStateOf<LocalSkillPreview?>(null) }
@@ -1363,7 +1361,7 @@ internal fun AddFromFolderSheet(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, dismissible = !busy) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

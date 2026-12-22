@@ -34,8 +34,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -796,7 +796,8 @@ fun BotSettingsScreen(
         }
 
         confirmMoveHost?.let { target ->
-            val targetName = target.state.value.name
+            val targetHostState by key(target.id, target.state) { target.state.collectAsState() }
+            val targetName = targetHostState.name
             KettuCouiDialog(
                 onDismissRequest = { confirmMoveHost = null },
                 title = KettuStrings.tf("Move %@ to %@?", bot.name, targetName),
@@ -976,7 +977,6 @@ private fun BotIdentityEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.app,
     ) {
         Column(
@@ -1149,7 +1149,6 @@ private fun BotRoleEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.app,
     ) {
         Column(
@@ -2386,7 +2385,6 @@ fun BotAddResourceSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.app,
     ) {
         Column(

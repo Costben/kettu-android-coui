@@ -26,8 +26,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -102,7 +102,11 @@ fun BotChannelsSheet(
     }
     val channels = hostState.botChannels
     val isOnline = host.isOnline
-    val activeLocale = if (KettuStrings.isChinese()) "zh-CN" else Locale.getDefault().toLanguageTag()
+    val activeLocale = if (KettuStrings.isChinese()) {
+        "zh-CN"
+    } else {
+        LocalConfiguration.current.locales[0].toLanguageTag()
+    }
 
     val testingKeys = remember { mutableStateMapOf<String, Boolean>() }
     val testResults = remember { mutableStateMapOf<String, BotChannelTestResult>() }
@@ -117,7 +121,6 @@ fun BotChannelsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(

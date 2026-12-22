@@ -39,7 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -368,6 +367,7 @@ private fun HostAgentsManagePage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -595,7 +595,6 @@ private fun AddCustomAgentSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -828,6 +827,7 @@ private fun HostHarnessesManagePage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -1001,7 +1001,6 @@ private fun HostHarnessesManagePage(
     installMethodTarget?.let { target ->
         ModalBottomSheet(
             onDismissRequest = { installMethodTarget = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.desk,
         ) {
             Column(
@@ -1414,6 +1413,7 @@ fun HarnessDetailScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -1739,6 +1739,7 @@ fun HarnessLogScreen(
         surfaceColor = colors.desk,
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -2038,6 +2039,7 @@ private fun HostRemoteAccessPage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -3169,7 +3171,6 @@ private fun PairedDeviceSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -3546,6 +3547,7 @@ private fun HostUpdatesPage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -4779,6 +4781,7 @@ private fun HostMemoryPage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -5643,7 +5646,6 @@ internal fun MemoryEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -5925,7 +5927,6 @@ private fun MemoryImportSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -6225,6 +6226,7 @@ private fun HostSharingPage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -6725,6 +6727,7 @@ private fun HostReportProblemPage(
         surfaceColor = colors.desk,
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -7205,6 +7208,7 @@ fun AgentDetailScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -9105,6 +9109,7 @@ fun HostNotificationsScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,

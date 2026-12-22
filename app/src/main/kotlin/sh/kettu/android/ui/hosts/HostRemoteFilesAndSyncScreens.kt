@@ -95,6 +95,7 @@ import sh.kettu.kit.model.HostFsListDirResult
 import sh.kettu.kit.model.HostFsRoot
 import java.io.File
 import java.util.UUID
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 通用文件导出/分享辅助 + 主机全盘文件浏览页 + E2EE 云同步管理页
@@ -249,6 +250,7 @@ internal fun HostFileBrowserScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -616,6 +618,7 @@ fun HostCloudSyncScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,

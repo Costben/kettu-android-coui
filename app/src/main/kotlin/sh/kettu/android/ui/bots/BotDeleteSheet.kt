@@ -23,7 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,7 +137,7 @@ fun BotDeleteSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!deleting && !exporting) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dismissible = !deleting && !exporting,
         containerColor = colors.app,
     ) {
         Column(

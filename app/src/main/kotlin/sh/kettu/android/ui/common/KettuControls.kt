@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -106,6 +107,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -946,20 +948,40 @@ fun KettuProgressBar(
     trackColor: Color = Palette.colors.subtle,
 ) {
     val colors = Palette.colors
-    CouiProgressBar(
-        modifier = modifier,
-        progress = progress.coerceIn(0f, 1f),
-        playing = false,
-        bufferedProgress = null,
-        onSeek = null,
-        enabled = true,
-        showConicLight = false,
-        expandBackgroundOnPress = false,
-        dark = colors.isDark,
-        thickness = thickness,
-        color = color,
-        trackColor = trackColor,
-    )
+    val clamped = progress.coerceIn(0f, 1f)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        CouiProgressBar(
+            modifier = modifier,
+            progress = clamped,
+            playing = false,
+            bufferedProgress = null,
+            onSeek = null,
+            enabled = true,
+            showConicLight = false,
+            expandBackgroundOnPress = false,
+            dark = colors.isDark,
+            thickness = thickness,
+            color = color,
+            trackColor = trackColor,
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .height(thickness)
+                .clip(CircleShape)
+                .background(trackColor),
+        ) {
+            if (clamped > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(clamped)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(color),
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -1562,6 +1584,19 @@ fun KettuDialogTextField(
     )
 }
 
+/** Expands a child past its parent's horizontal padding so edge-to-edge chrome and internal margins align cleanly. */
+fun Modifier.bleedHorizontal(padding: Dp): Modifier = this.layout { measurable, constraints ->
+    val padPx = padding.roundToPx()
+    val widened = constraints.copy(
+        minWidth = (constraints.minWidth + padPx * 2).coerceAtLeast(0),
+        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + padPx * 2 else constraints.maxWidth,
+    )
+    val placeable = measurable.measure(widened)
+    layout(placeable.width - padPx * 2, placeable.height) {
+        placeable.place(-padPx, 0)
+    }
+}
+
 /** COUI-Kit backed rounded form text field for sheets, cards, and settings pages. */
 @Composable
 fun KettuFormTextField(
@@ -1578,6 +1613,14 @@ fun KettuFormTextField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
+    showBorder: Boolean = true,
+    containerColor: Color = Palette.colors.subtle,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    textStyle: TextStyle? = null,
+    prefix: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -1586,8 +1629,25 @@ fun KettuFormTextField(
     val resolvedMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(resolvedMinLines)
     val fieldShape = CouiShape(14.dp, 2.2f)
     val borderColor = if (isError) colors.dangerStrong else colors.line
-    val baseStyle = if (mono) KettuType.code else KettuType.body
-    val textStyle = baseStyle.copy(color = if (enabled) colors.ink else colors.faint)
+    val baseStyle = textStyle ?: if (mono) KettuType.code else KettuType.body
+    val resolvedColor = if (enabled) {
+        if (baseStyle.color != Color.Unspecified) baseStyle.color else colors.ink
+    } else {
+        colors.faint
+    }
+    val resolvedTextStyle = baseStyle.copy(color = resolvedColor)
+    val fieldSurfaceModifier = when {
+        showBorder -> Modifier
+            .fillMaxWidth()
+            .clip(fieldShape)
+            .background(containerColor)
+            .border(if (isError) 1.dp else 0.5.dp, borderColor, fieldShape)
+        containerColor != Color.Transparent -> Modifier
+            .fillMaxWidth()
+            .clip(fieldShape)
+            .background(containerColor)
+        else -> Modifier.fillMaxWidth()
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1602,14 +1662,11 @@ fun KettuFormTextField(
             )
         }
         CouiTextField(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(fieldShape)
-                .background(colors.subtle)
-                .border(if (isError) 1.dp else 0.5.dp, borderColor, fieldShape),
+            modifier = fieldSurfaceModifier,
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
+            readOnly = readOnly,
             minLines = if (singleLine) 1 else resolvedMinLines,
             maxLines = resolvedMaxLines,
             keyboardOptions = keyboardOptions,
@@ -1621,14 +1678,17 @@ fun KettuFormTextField(
             },
             dark = colors.isDark,
             colors = CouiTextFieldDefaults.colors(colors.isDark).copy(
-                text = colors.ink,
+                text = resolvedColor,
                 placeholder = colors.faint,
                 cursor = colors.control,
                 disabled = colors.faint,
             ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            textStyle = textStyle,
+            contentPadding = contentPadding,
+            textStyle = resolvedTextStyle,
             placeholder = placeholder.takeIf { it.isNotEmpty() },
+            leading = leading,
+            prefix = prefix,
+            trailing = trailing,
         )
         if (!supportingText.isNullOrBlank()) {
             Text(
@@ -1652,16 +1712,25 @@ fun KettuSearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     surfaceColor: Color = Palette.colors.app,
+    enabled: Boolean = true,
+    initialExpanded: Boolean = false,
+    onSearch: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    loading: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(initialExpanded) }
     val searchBarState = rememberCouiSearchBarState(expanded || query.isNotEmpty())
     val searchBackdrop = rememberCouiBackdrop()
     val searchColors = CouiSearchBarDefaults.colors(dark = colors.isDark)
 
-    val bar: @Composable (Modifier) -> Unit = { barModifier ->
-        Box(modifier = barModifier) {
+    // Keep the search bar in a fixed composition slot so toggling loading or trailing never recreates focus/IME state.
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -1674,9 +1743,13 @@ fun KettuSearchField(
                 query = query,
                 onQueryChange = onQueryChange,
                 onExpandedChange = { next ->
-                    expanded = next
-                    if (!next && query.isNotEmpty()) {
-                        onQueryChange("")
+                    if (!next && onCancel != null) {
+                        onCancel()
+                    } else {
+                        expanded = next
+                        if (!next && query.isNotEmpty()) {
+                            onQueryChange("")
+                        }
                     }
                 },
                 placeholder = placeholder,
@@ -1684,22 +1757,23 @@ fun KettuSearchField(
                 clearDescription = KettuStrings.t("Clear"),
                 dark = colors.isDark,
                 backdrop = searchBackdrop,
+                onSearch = onSearch ?: {},
                 colors = searchColors,
+                enabled = enabled,
             )
         }
-    }
-
-    if (trailing != null) {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            bar(Modifier.weight(1f))
+        if (loading) {
+            Spacer(Modifier.width(8.dp))
+            DotMatrix(
+                size = 15.dp,
+                color = colors.control,
+                modifier = if (trailing == null) Modifier.padding(end = 16.dp) else Modifier,
+            )
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
             trailing()
         }
-    } else {
-        bar(modifier.fillMaxWidth())
     }
 }
 

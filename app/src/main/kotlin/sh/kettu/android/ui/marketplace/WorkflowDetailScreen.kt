@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -101,6 +100,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // WorkflowDetailScreen：Workflow 详情页（流程图、步骤指派、依赖、审批、启停与启动）
@@ -245,6 +245,7 @@ fun WorkflowDetailScreen(
     ) { topOverlayPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 92.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -760,7 +761,6 @@ fun WorkflowDetailScreen(
     pinStepTarget?.let { step ->
         ModalBottomSheet(
             onDismissRequest = { pinStepTarget = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.desk,
         ) {
             Column(
@@ -926,7 +926,6 @@ private fun WorkflowFileSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var loaded by remember(entry.id, entry.hash, entry.approval) { mutableStateOf(initialFile) }
     var loading by remember(entry.id, entry.hash, entry.approval) { mutableStateOf(initialFile == null) }
     var failure by remember(entry.id, entry.hash, entry.approval) { mutableStateOf<String?>(null) }
@@ -963,7 +962,6 @@ private fun WorkflowFileSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.card,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {

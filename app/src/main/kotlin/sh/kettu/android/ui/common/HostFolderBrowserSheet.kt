@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,8 +88,6 @@ fun HostFolderBrowserSheet(
         dismissible = !opening,
         containerColor = colors.app,
         dragHandle = null,
-        // 底部安全距与软键盘抬升由内部 bottomSafeWithImePadding 统一管理，避免双重留白
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         HostFolderBrowserContent(
             host = host,

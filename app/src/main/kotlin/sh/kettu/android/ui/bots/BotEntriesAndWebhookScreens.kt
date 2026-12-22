@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,12 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +60,7 @@ import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -87,6 +83,7 @@ import sh.kettu.kit.model.PluginText
 import sh.kettu.kit.model.cleanBotWebhookAuthHeader
 import sh.kettu.kit.model.isValidBotWebhookAuthHeaderInput
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 1. BotChannelEntryScreen (1:1 & shared channel credentials, /pair, owners, groups, safety)
@@ -188,6 +185,7 @@ fun BotChannelEntryScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -658,7 +656,7 @@ private fun BotChannelConnectSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dismissible = !saving,
         containerColor = colors.app,
     ) {
         Column(
@@ -696,24 +694,16 @@ private fun BotChannelConnectSheet(
                         style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
                         color = colors.ink,
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        BasicTextField(
-                            value = values[field.key].orEmpty(),
-                            onValueChange = { values[field.key] = it },
-                            singleLine = true,
-                            visualTransformation = if (field.isSecret) PasswordVisualTransformation() else VisualTransformation.None,
-                            textStyle = KettuType.code.copy(fontSize = 13.sp, color = colors.ink),
-                            cursorBrush = SolidColor(colors.control),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    KettuFormTextField(
+                        value = values[field.key].orEmpty(),
+                        onValueChange = { values[field.key] = it },
+                        mono = true,
+                        secret = field.isSecret,
+                        singleLine = true,
+                        containerColor = colors.card,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        textStyle = KettuType.code.copy(fontSize = 13.sp, color = colors.ink),
+                    )
                     if (!desc.isNullOrBlank()) {
                         Text(text = desc, style = KettuType.tag, color = colors.ink3)
                     }
@@ -845,6 +835,7 @@ fun BotWebhookDetailScreen(
             (authMode == BotWebhookAuthMode.TOKEN && normalizedHeaderForCompare != webhook.authHeader.orEmpty())
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -940,30 +931,17 @@ fun BotWebhookDetailScreen(
                             onValueChange = { name = it.take(80) },
                             placeholder = KettuStrings.t("Webhook name"),
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.subtle)
-                                .padding(horizontal = 11.dp, vertical = 9.dp),
-                        ) {
-                            if (instruction.isEmpty()) {
-                                Text(
-                                    text = KettuStrings.t("Instruction when triggered…"),
-                                    style = KettuType.facts,
-                                    color = colors.faint,
-                                )
-                            }
-                            BasicTextField(
-                                value = instruction,
-                                onValueChange = { instruction = it },
-                                minLines = 3,
-                                maxLines = 10,
-                                textStyle = KettuType.facts.copy(color = colors.ink),
-                                cursorBrush = SolidColor(colors.control),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        KettuFormTextField(
+                            value = instruction,
+                            onValueChange = { instruction = it },
+                            placeholder = KettuStrings.t("Instruction when triggered…"),
+                            singleLine = false,
+                            minLines = 3,
+                            maxLines = 10,
+                            showBorder = false,
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+                            textStyle = KettuType.facts.copy(color = colors.ink),
+                        )
                         BotInlineField(
                             value = callbackUrl,
                             onValueChange = { callbackUrl = it },
@@ -1239,7 +1217,7 @@ fun BotNewWebhookSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dismissible = !busy,
         containerColor = colors.app,
     ) {
         Column(
@@ -1271,31 +1249,17 @@ fun BotNewWebhookSheet(
                 onValueChange = { name = it.take(80) },
                 placeholder = KettuStrings.t("Webhook name (e.g. GitHub CI)"),
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 11.dp, vertical = 9.dp),
-            ) {
-                if (instruction.isEmpty()) {
-                    Text(
-                        text = KettuStrings.t("What should the Bot do when this webhook fires?"),
-                        style = KettuType.facts,
-                        color = colors.faint,
-                    )
-                }
-                BasicTextField(
-                    value = instruction,
-                    onValueChange = { instruction = it },
-                    minLines = 3,
-                    maxLines = 8,
-                    textStyle = KettuType.facts.copy(color = colors.ink),
-                    cursorBrush = SolidColor(colors.control),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            KettuFormTextField(
+                value = instruction,
+                onValueChange = { instruction = it },
+                placeholder = KettuStrings.t("What should the Bot do when this webhook fires?"),
+                singleLine = false,
+                minLines = 3,
+                maxLines = 8,
+                containerColor = colors.card,
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
+                textStyle = KettuType.facts.copy(color = colors.ink),
+            )
             BotInlineField(
                 value = callbackUrl,
                 onValueChange = { callbackUrl = it },
@@ -1402,7 +1366,6 @@ fun BotWebhookSecretSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.app,
     ) {
         Column(

@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,7 +134,6 @@ internal fun MarketPublishWizardSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var step by remember { mutableStateOf(PublishStep.Choose) }
     var pathDraft by remember(initialPath) { mutableStateOf(initialPath.orEmpty()) }
@@ -214,7 +212,7 @@ internal fun MarketPublishWizardSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = sheetState,
+        dismissible = !busy,
     ) {
         Column(
             modifier = Modifier

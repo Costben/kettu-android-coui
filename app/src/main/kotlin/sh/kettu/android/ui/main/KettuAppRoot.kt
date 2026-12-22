@@ -58,7 +58,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -2164,11 +2163,15 @@ private fun TabletMainShell(
             )
         }
         is AppRoute.BotPage -> {
-            val botName = app.hostById(detailRoute.hostId)?.state?.value?.bot(detailRoute.botId)?.name
+            val botHost = app.hostById(detailRoute.hostId)
+            val botState = botHost?.let { h -> key(h.id, h.state) { h.state.collectAsState().value } }
+            val botName = botState?.bot(detailRoute.botId)?.name
             TabletColumn3Context.Bot(hostId = detailRoute.hostId, botId = detailRoute.botId, name = botName)
         }
         is AppRoute.BotChat -> {
-            val botName = app.hostById(detailRoute.hostId)?.state?.value?.bot(detailRoute.botId)?.name
+            val botHost = app.hostById(detailRoute.hostId)
+            val botState = botHost?.let { h -> key(h.id, h.state) { h.state.collectAsState().value } }
+            val botName = botState?.bot(detailRoute.botId)?.name
             TabletColumn3Context.Bot(hostId = detailRoute.hostId, botId = detailRoute.botId, name = botName)
         }
         is AppRoute.Overview -> TabletColumn3Context.None
@@ -2573,7 +2576,6 @@ private fun TabletMainShell(
         if (newSessionRoute != null) {
             ModalBottomSheet(
                 onDismissRequest = onBack,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 sheetMaxWidth = TABLET_NEW_SESSION_SHEET_MAX_WIDTH,
                 containerColor = colors.app,
             ) {

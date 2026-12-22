@@ -37,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -866,7 +865,6 @@ fun SessionMcpServerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var insight by remember(server.serverId) { mutableStateOf<SessionMcpServerInsight?>(null) }
     var loadingInsight by remember(server.serverId) { mutableStateOf(true) }
 
@@ -888,7 +886,6 @@ fun SessionMcpServerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.card,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -1393,7 +1390,6 @@ fun SessionMcpToolReviewSheet(
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
     val hostState by host.state.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var diffs by remember(serverId) { mutableStateOf<List<SessionMcpToolDiff>?>(null) }
     var readError by remember(serverId) { mutableStateOf<String?>(null) }
@@ -1443,7 +1439,6 @@ fun SessionMcpToolReviewSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.desk,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -1869,7 +1864,6 @@ private fun SessionMcpSignInSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hostState by host.state.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val isBrowserFlow = server.spec.oauthFlow == "browser"
     val serverTitle = server.title.ifBlank { server.name }
@@ -1944,7 +1938,6 @@ private fun SessionMcpSignInSheet(
 
     ModalBottomSheet(
         onDismissRequest = ::cancelAndDismiss,
-        sheetState = sheetState,
         containerColor = colors.card,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {

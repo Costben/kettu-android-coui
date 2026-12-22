@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -552,7 +551,6 @@ internal fun ComputerPickerSheet(
 ) {
     val colors = Palette.colors
     val kettuHaptics = rememberKettuHaptics()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
 
     // Direct hold-and-drag reorder state for paired computers (All & Manage computers stay fixed).
@@ -583,7 +581,6 @@ internal fun ComputerPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.desk,
         leadingButton = CouiSheetButton(
             onClick = onDismiss,

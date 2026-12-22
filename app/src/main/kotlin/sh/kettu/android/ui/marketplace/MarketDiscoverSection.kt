@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import sh.kettu.android.ui.common.bleedHorizontal
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -853,19 +854,6 @@ private fun DiscoverCatalogErrorCard(
                 onClick = onRetry,
             )
         }
-    }
-}
-
-/** Expands a child past its parent's horizontal padding so edge-to-edge scrolling and internal margins align cleanly. */
-internal fun Modifier.bleedHorizontal(padding: Dp): Modifier = this.layout { measurable, constraints ->
-    val padPx = padding.roundToPx()
-    val widened = constraints.copy(
-        minWidth = (constraints.minWidth + padPx * 2).coerceAtLeast(0),
-        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + padPx * 2 else constraints.maxWidth,
-    )
-    val placeable = measurable.measure(widened)
-    layout(placeable.width - padPx * 2, placeable.height) {
-        placeable.place(-padPx, 0)
     }
 }
 

@@ -23,13 +23,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,12 +63,14 @@ import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuFormTextField
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.main.SecondaryTopBar
 import sh.kettu.kit.client.installedPanelPlugins
@@ -91,6 +92,7 @@ import sh.kettu.kit.model.PluginViewTone
 import sh.kettu.kit.model.parsedCode
 import sh.kettu.kit.model.parsedTone
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Native Declarative Plugin Panel Screen (`ui/plugins/PluginPanelScreen.kt`)
@@ -145,8 +147,9 @@ fun PluginPanelScreen(
     var pendingConfirm by remember { mutableStateOf<PendingActionConfirmation?>(null) }
     var moreMenuOpen by remember { mutableStateOf(false) }
 
+    val panelHostState by host.state.collectAsState()
     val resolvedSessionId = sessionRef?.sessionId
-    val resolvedProjectPath = remember(projectPath, sessionRef, host.state.value.sessions) {
+    val resolvedProjectPath = remember(projectPath, sessionRef, panelHostState.sessions) {
         projectPath ?: sessionRef?.let { host.sessionSummary(it.sessionId)?.folder }
     }
 
@@ -252,7 +255,7 @@ fun PluginPanelScreen(
         ?: plugin?.contents?.shownTitle(locale)
         ?: currentFrame.panelId.viewId
     val subtitle = plugin?.contents?.shownTitle(locale)?.takeIf { it != screenTitle }
-        ?: host.state.value.name
+        ?: panelHostState.name
 
     Column(
         modifier = Modifier
@@ -425,6 +428,7 @@ private fun PluginListViewBody(
     }
 
     LazyColumn(
+        overscrollEffect = rememberCouiOverscrollEffect(),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -466,31 +470,13 @@ private fun PluginListViewBody(
 
         if (content.rows.size > 8) {
             item(key = "filter_box") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.subtle)
-                        .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.ink3)
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
-                            Text(KettuStrings.t("Filter…"), style = KettuType.body, color = colors.faint)
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = KettuType.body.copy(color = colors.ink),
-                            cursorBrush = SolidColor(colors.control),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
+                KettuSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = KettuStrings.t("Filter…"),
+                    surfaceColor = colors.app,
+                    modifier = Modifier.bleedHorizontal(16.dp),
+                )
             }
         }
 

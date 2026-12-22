@@ -33,11 +33,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -336,9 +336,10 @@ fun ChangesPanelScreen(
         }
     }
 
-    val hostName = host.state.value.name
-    val projectName = remember(projectPath, hostName) {
-        host.state.value.projectName(projectPath).ifBlank { projectPath.substringAfterLast('/').ifBlank { projectPath } }
+    val hostUiState by host.state.collectAsState()
+    val hostName = hostUiState.name
+    val projectName = remember(projectPath, hostUiState.projects, hostName) {
+        hostUiState.projectName(projectPath).ifBlank { projectPath.substringAfterLast('/').ifBlank { projectPath } }
     }
     val currentStatus = status
     val ghState = tools?.gh?.state
@@ -346,7 +347,7 @@ fun ChangesPanelScreen(
         currentStatus?.nextStep(pullRequest = pullRequest, gh = ghState)
     }
     val tickedFiles = remember(files, unticked) { files.filter { it.path !in unticked } }
-    val sessionBranch = remember(sessionRef, host.state.value.sessions) {
+    val sessionBranch = remember(sessionRef, hostUiState.sessions) {
         sessionRef?.let { ref -> host.sessionSummary(ref.sessionId)?.worktree?.branch }
     }
 
@@ -652,7 +653,7 @@ fun ChangesPanelScreen(
     if (commitPush != null && currentStatus != null) {
         ModalBottomSheet(
             onDismissRequest = { if (busyAction == null) commitSheetAndPush = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            dismissible = busyAction == null,
             containerColor = colors.card,
         ) {
             CommitModalSheet(
@@ -701,7 +702,6 @@ fun ChangesPanelScreen(
     if (showBranchSheet && currentStatus != null) {
         ModalBottomSheet(
             onDismissRequest = { showBranchSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             SwitchBranchModalSheet(
@@ -727,7 +727,6 @@ fun ChangesPanelScreen(
     if (showCreatePrSheet && currentStatus != null) {
         ModalBottomSheet(
             onDismissRequest = { showCreatePrSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             CreatePullRequestModalSheet(

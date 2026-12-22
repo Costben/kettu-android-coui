@@ -70,6 +70,7 @@ import sh.kettu.kit.model.SwarmMemberColorKey
 import sh.kettu.kit.model.swarmMemberColorOf
 import sh.kettu.kit.model.stripSwarmPostTitle
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 private fun boardMessageInvolves(message: SwarmBoardMessage, focusId: String): Boolean {
     if (message.from.equals(focusId, ignoreCase = true)) return true
@@ -189,6 +190,7 @@ internal fun SwarmBoardSection(
                     LazyListKeyUtils.uniqueScopedKeys("msg", filteredMessages) { it.id }
                 }
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp),

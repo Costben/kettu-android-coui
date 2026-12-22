@@ -41,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -535,94 +534,94 @@ fun ProjectPageScreen(
                             }
 
                             val deduplicatedGroups = LazyListKeyUtils.deduplicateAcrossSections(
-                                    sections = groups.map { it.kind to it.items },
-                                    keyOf = { it.stableListKey },
-                                )
-                                deduplicatedGroups.forEachIndexed { groupIdx, (groupKind, groupItems) ->
-                                    val headerTitle = projectGroupTitle(groupKind, pinnedShown)
-                                    if (headerTitle != null) {
-                                        item(key = "hdr_${groupIdx}_${groupKind}", contentType = "project_group_header") {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                Text(
-                                                    text = headerTitle,
-                                                    style = KettuType.section.copy(fontSize = 14.sp),
-                                                    color = colors.ink2,
-                                                )
-                                                Text(
-                                                    text = groupItems.size.toString(),
-                                                    style = KettuType.facts,
-                                                    color = colors.ink3,
-                                                )
-                                            }
+                                sections = groups.map { it.kind to it.items },
+                                keyOf = { it.stableListKey },
+                            )
+                            deduplicatedGroups.forEachIndexed { groupIdx, (groupKind, groupItems) ->
+                                val headerTitle = projectGroupTitle(groupKind, pinnedShown)
+                                if (headerTitle != null) {
+                                    item(key = "hdr_${groupIdx}_${groupKind}", contentType = "project_group_header") {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                text = headerTitle,
+                                                style = KettuType.section.copy(fontSize = 14.sp),
+                                                color = colors.ink2,
+                                            )
+                                            Text(
+                                                text = groupItems.size.toString(),
+                                                style = KettuType.facts,
+                                                color = colors.ink3,
+                                            )
                                         }
-                                    }
-                                    items(
-                                        items = groupItems,
-                                        key = { "proj_${groupIdx}_${groupKind}_${it.stableListKey}" },
-                                        contentType = { node -> if (node.isTask) "project_task_row" else "project_session_row" },
-                                    ) { node ->
-                                        val isExpanded = remember(node.id, foldedParents, node.defaultOpen) {
-                                            val folded = node.id in foldedParents
-                                            if (node.defaultOpen) !folded else folded
-                                        }
-                                        ProjectTreeNodeItem(
-                                            app = app,
-                                            node = node,
-                                            online = online,
-                                            expanded = isExpanded,
-                                            nowMs = nowMs,
-                                            requestSnapshot = requestSnapshot,
-                                            openedSwipeKey = openedSwipeKey,
-                                            onOpenedSwipeKeyChange = { openedSwipeKey = it },
-                                            onToggleExpand = { app.toggleFoldParent(node.id) },
-                                            onNavigate = onNavigate,
-                                            onOpenSession = { sid -> onNavigate(AppRoute.Session(SessionRef(host.id, sid))) },
-                                            onOpenTask = { tid -> onNavigate(AppRoute.Task(TaskRef(host.id, tid))) },
-                                            onPinSession = { s -> host.togglePinSession(s.id, !s.isPinned) },
-                                            onMarkSessionReadToggle = { s -> host.markSessionUnread(s.id, !s.isUnread) },
-                                            onRenameSession = { s ->
-                                                renamingSession = s
-                                                renameText = s.title.orEmpty()
-                                            },
-                                            onArchiveSessionAll = { s ->
-                                                handleArchiveSessionRequest(app, host, s) { ask ->
-                                                    archiveSessionAsk = ask
-                                                }
-                                            },
-                                            onArchiveSessionOnly = { s ->
-                                                archiveSessionWithUndo(app, host, s, cascadeChildren = false)
-                                            },
-                                            onDeleteSession = { s -> pendingDeleteSession = s },
-                                            onPinTask = { t -> host.togglePinTask(t.id, t.pinnedAt == null) },
-                                            onArchiveTask = { t -> host.archiveTask(t.id, true) },
-                                            onDeleteTask = { t -> pendingDeleteTask = t },
-                                        )
                                     }
                                 }
-
-                                if (archivedCount > 0 && trimmedQuery.isEmpty()) {
-                                    item(key = "archived_foot", contentType = "project_archived_foot") {
-                                        ProjectArchivedFootRow(
-                                            count = archivedCount,
-                                            onClick = {
-                                                onNavigate(
-                                                    AppRoute.ArchivedSessions(
-                                                        hostId = host.id,
-                                                        projectPath = activePath,
-                                                        noProject = activePath == null,
-                                                    ),
-                                                )
-                                            },
-                                        )
+                                items(
+                                    items = groupItems,
+                                    key = { "proj_${groupIdx}_${groupKind}_${it.stableListKey}" },
+                                    contentType = { node -> if (node.isTask) "project_task_row" else "project_session_row" },
+                                ) { node ->
+                                    val isExpanded = remember(node.id, foldedParents, node.defaultOpen) {
+                                        val folded = node.id in foldedParents
+                                        if (node.defaultOpen) !folded else folded
                                     }
+                                    ProjectTreeNodeItem(
+                                        app = app,
+                                        node = node,
+                                        online = online,
+                                        expanded = isExpanded,
+                                        nowMs = nowMs,
+                                        requestSnapshot = requestSnapshot,
+                                        openedSwipeKey = openedSwipeKey,
+                                        onOpenedSwipeKeyChange = { openedSwipeKey = it },
+                                        onToggleExpand = { app.toggleFoldParent(node.id) },
+                                        onNavigate = onNavigate,
+                                        onOpenSession = { sid -> onNavigate(AppRoute.Session(SessionRef(host.id, sid))) },
+                                        onOpenTask = { tid -> onNavigate(AppRoute.Task(TaskRef(host.id, tid))) },
+                                        onPinSession = { s -> host.togglePinSession(s.id, !s.isPinned) },
+                                        onMarkSessionReadToggle = { s -> host.markSessionUnread(s.id, !s.isUnread) },
+                                        onRenameSession = { s ->
+                                            renamingSession = s
+                                            renameText = s.title.orEmpty()
+                                        },
+                                        onArchiveSessionAll = { s ->
+                                            handleArchiveSessionRequest(app, host, s) { ask ->
+                                                archiveSessionAsk = ask
+                                            }
+                                        },
+                                        onArchiveSessionOnly = { s ->
+                                            archiveSessionWithUndo(app, host, s, cascadeChildren = false)
+                                        },
+                                        onDeleteSession = { s -> pendingDeleteSession = s },
+                                        onPinTask = { t -> host.togglePinTask(t.id, t.pinnedAt == null) },
+                                        onArchiveTask = { t -> host.archiveTask(t.id, true) },
+                                        onDeleteTask = { t -> pendingDeleteTask = t },
+                                    )
                                 }
                             }
+
+                            if (archivedCount > 0 && trimmedQuery.isEmpty()) {
+                                item(key = "archived_foot", contentType = "project_archived_foot") {
+                                    ProjectArchivedFootRow(
+                                        count = archivedCount,
+                                        onClick = {
+                                            onNavigate(
+                                                AppRoute.ArchivedSessions(
+                                                    hostId = host.id,
+                                                    projectPath = activePath,
+                                                    noProject = activePath == null,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         }
                     }
                 }
@@ -2121,10 +2120,8 @@ private fun ProjectBotsAtWorkSheet(
     onOpenBot: (hostId: String, botId: String) -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.desk,
     ) {
         Column(
@@ -2577,6 +2574,7 @@ fun ProjectWorktreesScreen(
         HorizontalDivider(thickness = 0.5.dp, color = colors.line)
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

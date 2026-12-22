@@ -22,8 +22,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1374,7 +1375,7 @@ fun BotChannelReplyCard(
     if (editingOpen) {
         ModalBottomSheet(
             onDismissRequest = { if (!busy) editingOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            dismissible = !busy,
             containerColor = colors.card,
         ) {
             Column(
@@ -1787,10 +1788,14 @@ fun BotWorkReadOnlyBar(
     var showCopyDialog by remember { mutableStateOf(false) }
     var copying by remember { mutableStateOf(false) }
 
+    val botHostState by key(host.id, host.state) { host.state.collectAsState() }
+    val homeHostState = homeHost?.let { hh ->
+        key(hh.id, hh.state) { hh.state.collectAsState().value }
+    }
     val botDisplayName = bot?.name ?: botRef.botName ?: KettuStrings.t("Bot")
-    val resolvedChatId = remember(bot, botRef.requestId, host.state.value.botRequests) {
+    val resolvedChatId = remember(bot, botRef.requestId, botHostState.botRequests, homeHostState?.botRequests) {
         val req = botRef.requestId?.let { rid ->
-            (homeHost ?: host).state.value.botRequests.firstOrNull { it.id == rid }
+            (homeHostState ?: botHostState).botRequests.firstOrNull { it.id == rid }
         }
         req?.source?.chatId?.takeIf { it.isNotBlank() }
             ?: bot?.defaultChat?.id

@@ -30,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,6 +92,7 @@ import sh.kettu.kit.model.groupDoneByChat
 import sh.kettu.kit.model.groupDoneByDay
 import sh.kettu.kit.model.notDoneBuckets
 import sh.kettu.kit.model.oneLineError
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 1. BotTasksView (Live forward-flow tasks + bottom floating Not-Done dock)
@@ -204,6 +204,7 @@ fun BotTasksView(
             .background(colors.app),
     ) {
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -989,7 +990,6 @@ private fun BotNotDoneSheet(
     val colors = Palette.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.app,
     ) {
         Column(
@@ -1090,7 +1090,7 @@ fun BotMoveRequestSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!moving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dismissible = !moving,
         containerColor = colors.app,
     ) {
         Column(
@@ -1280,6 +1280,7 @@ fun BotDoneIssuesScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1413,6 +1414,7 @@ fun BotTaskDetailScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -1897,6 +1899,7 @@ fun BotWorkRecordScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -63,6 +63,7 @@ import sh.kettu.kit.model.HostAdminEvent
 import sh.kettu.kit.model.HostDetails
 import sh.kettu.kit.model.HostSettings
 import sh.kettu.kit.remote.DevicePlatform
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Read-only view of a host's Computer use state: whether it is enabled, pause-on-use, the stop
@@ -156,6 +157,7 @@ internal fun HostComputerUsePage(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,

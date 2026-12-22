@@ -43,6 +43,7 @@ import sh.kettu.kit.client.setBuiltInSkillsOff
 import sh.kettu.kit.model.BuiltInSkill
 import sh.kettu.kit.model.MarketSettings
 import sh.kettu.kit.model.McpStatus
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // MarketBuiltinScreen: "Built into Kettu" management page (built-in MCP status
@@ -104,6 +105,7 @@ fun MarketBuiltinScreen(
         surfaceColor = colors.desk,
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

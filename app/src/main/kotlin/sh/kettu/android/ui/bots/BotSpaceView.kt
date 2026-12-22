@@ -30,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,6 +83,7 @@ import sh.kettu.kit.model.FilePath
 import sh.kettu.kit.model.MediaKind
 import sh.kettu.kit.model.MediaRead
 import java.io.File
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Dedicated Bot Space browser matching iOS `BotSpaceView` (`BotSpaceAndRecordViews.swift`):
@@ -182,6 +182,7 @@ fun BotSpaceView(
     val hasAnyFiles = current != null && current.totalFileCount > 0
 
     LazyColumn(
+        overscrollEffect = rememberCouiOverscrollEffect(),
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app),
@@ -575,7 +576,6 @@ private fun BotSpaceFilePreviewSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(

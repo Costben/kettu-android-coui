@@ -33,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -129,7 +128,6 @@ internal fun SessionOutlineSheet(
 ) {
     val colors = Palette.colors
     val clipboard = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by remember { mutableStateOf("") }
 
     val filtered = remember(entries, query) {
@@ -150,7 +148,6 @@ internal fun SessionOutlineSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -287,7 +284,6 @@ internal fun SessionBranchesSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var result by remember(sessionId) { mutableStateOf(initialResult) }
     var loading by remember(sessionId) { mutableStateOf(initialResult == null) }
@@ -313,7 +309,6 @@ internal fun SessionBranchesSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -645,7 +640,6 @@ internal fun SessionExportSheet(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var format by remember { mutableStateOf(SessionExportFormat.MARKDOWN) }
     val exportedText = remember(format, sessionId, title, hostName, agentId, agentName, entries) {
@@ -685,7 +679,6 @@ internal fun SessionExportSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -816,7 +809,6 @@ internal fun ForkChoiceSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var busyMode by remember { mutableStateOf<ForkWorktreeMode?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -855,7 +847,6 @@ internal fun ForkChoiceSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -989,7 +980,6 @@ internal fun SessionDelegateSheet(
     val scope = rememberCoroutineScope()
     val appState by app.state.collectAsState()
     val originHostState by originHost.state.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val allHosts = appState.hosts
     val hostStates = allHosts.associate { it.id to it.state.collectAsState().value }
@@ -1157,7 +1147,6 @@ internal fun SessionDelegateSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -1509,10 +1498,8 @@ internal fun SessionViewersSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {

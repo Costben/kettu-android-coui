@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -87,7 +86,6 @@ fun ImportSessionsSheet(
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
     val hostState by host.state.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val agents = remember(hostState.agents) {
         hostState.agents.menuAgents().filter { it.capabilities?.listSessions == true }
@@ -150,7 +148,7 @@ fun ImportSessionsSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!running) onDismiss() },
-        sheetState = sheetState,
+        dismissible = !running,
         containerColor = colors.app,
         dragHandle = null,
     ) {

@@ -86,6 +86,7 @@ import sh.kettu.kit.model.BotChannelView
 import sh.kettu.kit.model.BotGrantLevel
 import sh.kettu.kit.model.BotView
 import sh.kettu.kit.model.PermissionScope
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Aggregated Bot item paired with its owning Home Host state, channels, pin state, and activity time. */
 internal data class ScopedBotItem(
@@ -328,6 +329,7 @@ fun BotsListScreen(
             )
         } else {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,

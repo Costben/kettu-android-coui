@@ -25,13 +25,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -81,6 +78,7 @@ import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -382,7 +380,7 @@ internal fun BotEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dismissible = !saving,
         containerColor = colors.desk,
     ) {
         Column(
@@ -1104,7 +1102,6 @@ private fun BotHarnessModelPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(
@@ -1477,32 +1474,20 @@ private fun EditorTextInput(
     maxLines: Int = if (singleLine) 1 else 6,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
-    val colors = Palette.colors
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = minHeightDp.dp),
-        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
-    ) {
-        if (value.isEmpty()) {
-            Text(
-                text = placeholder,
-                style = textStyle.copy(color = colors.faint),
-                maxLines = if (singleLine) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            textStyle = textStyle,
-            cursorBrush = SolidColor(colors.control),
-            keyboardOptions = keyboardOptions,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    KettuFormTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        singleLine = singleLine,
+        minLines = if (!singleLine && minHeightDp >= 64) 3 else 1,
+        maxLines = maxLines,
+        showBorder = false,
+        containerColor = Color.Transparent,
+        contentPadding = PaddingValues(0.dp),
+        textStyle = textStyle,
+        keyboardOptions = keyboardOptions,
+        modifier = modifier.heightIn(min = minHeightDp.dp),
+    )
 }
 
 @Composable

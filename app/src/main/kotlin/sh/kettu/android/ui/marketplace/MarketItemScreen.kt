@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,6 +73,8 @@ import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.KettuToast
+import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.kit.client.addCommunityWorkflow
@@ -121,6 +122,7 @@ import sh.kettu.kit.model.SkillSource
 import sh.kettu.kit.model.StepBy
 import sh.kettu.kit.model.WorkflowOrigin
 import sh.kettu.kit.model.WorkflowEntry
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** MCP 服务器安装与 OAuth 登录流弹窗阶段模型（配置 -> 确认/等待浏览器或设备码 -> 就绪）。 */
 internal sealed interface McpInstallFlowStage {
@@ -685,6 +687,7 @@ fun MarketItemScreen(
             },
         ) { topOverlayPadding ->
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -1094,17 +1097,22 @@ fun MarketItemScreen(
             }
         }
 
-        // Bottom Snackbar after one-tap Skill/Workflow install
+        // Bottom toast bar after one-tap Skill/Workflow install
         snackbarState?.let { (msg, onAction) ->
-            MarketSnackbarBar(
-                message = msg,
-                actionLabel = if (onAction != null) KettuStrings.t("Change") else null,
-                onAction = {
-                    val act = onAction
-                    snackbarState = null
-                    act?.invoke()
-                },
-                modifier = Modifier.align(Alignment.BottomCenter),
+            val actionLabel = if (onAction != null) KettuStrings.t("Change") else null
+            val toast = remember(msg, actionLabel, onAction) {
+                KettuToast(
+                    message = msg,
+                    actionLabel = actionLabel,
+                    onAction = onAction,
+                )
+            }
+            KettuToastBar(
+                toast = toast,
+                onDismiss = { snackbarState = null },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
             )
         }
     }
@@ -2120,7 +2128,6 @@ internal fun MarketMcpInstallFlowSheet(
 
     ModalBottomSheet(
         onDismissRequest = ::cancelWaitingAndClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(
@@ -2990,7 +2997,6 @@ internal fun SkillAgentsChoiceSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.desk,
     ) {
         Column(

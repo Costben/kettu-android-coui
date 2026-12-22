@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +57,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuRaise
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.ProjectIconMark
@@ -385,34 +384,15 @@ fun EditProjectSheet(
                                 style = KettuType.tag.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                 color = colors.ink3,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.card)
-                                    .border(0.8.dp, colors.lineStrong, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                if (displayName.isEmpty()) {
-                                    Text(
-                                        text = folderName,
-                                        style = KettuType.body,
-                                        color = colors.faint,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = displayName,
-                                    onValueChange = { displayName = it },
-                                    singleLine = true,
-                                    textStyle = KettuType.body.copy(color = colors.ink),
-                                    cursorBrush = SolidColor(colors.control),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
+                            KettuFormTextField(
+                                value = displayName,
+                                onValueChange = { displayName = it },
+                                placeholder = folderName,
+                                singleLine = true,
+                                containerColor = colors.card,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
 

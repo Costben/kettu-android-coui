@@ -112,6 +112,7 @@ import sh.kettu.kit.model.startValues
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 会话 Board / Sub-sessions / 新建子会话 / Model Requests 面板
@@ -261,6 +262,7 @@ fun BoardPanelScreen(
             }
         } else {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -758,6 +760,7 @@ fun SubSessionsPanelScreen(
             }
         } else {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1387,6 +1390,7 @@ fun ModelRequestsPanelScreen(
                 }
 
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1571,6 +1575,7 @@ fun ModelRequestsPanelScreen(
                         val hScroll = rememberScrollState()
                         SelectionContainer {
                             LazyColumn(
+                                overscrollEffect = rememberCouiOverscrollEffect(),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(colors.codeBlock)

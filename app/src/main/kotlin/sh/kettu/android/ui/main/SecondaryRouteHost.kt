@@ -765,8 +765,8 @@ fun SecondaryRouteHost(
 
         is AppRoute.InstalledThemeDetail -> {
             val host = route.hostId?.let(::resolveHost)
-                ?: app.state.value.hosts.firstOrNull { it.isOnline }
-                ?: app.state.value.hosts.firstOrNull()
+                ?: appState.hosts.firstOrNull { it.isOnline }
+                ?: appState.hosts.firstOrNull()
             ThemeHomeScreen(
                 app = app,
                 host = host,

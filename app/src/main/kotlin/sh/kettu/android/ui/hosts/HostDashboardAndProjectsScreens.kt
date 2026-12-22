@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1933,7 +1932,6 @@ fun HostProjectsScreen(
     if (showAddSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAddSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             AddProjectPathBrowserSheet(
@@ -2894,6 +2892,7 @@ fun ArchivedSessionsScreen(
             }
         } else {
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,

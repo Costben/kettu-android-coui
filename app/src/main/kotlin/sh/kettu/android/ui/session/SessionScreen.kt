@@ -61,8 +61,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -3461,10 +3461,8 @@ private fun SessionTitleMenuSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -3702,7 +3700,6 @@ private fun SessionPanelsGridSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     data class PanelTile(val kind: SessionPanelKind, val icon: KettuIcon, val label: String, val badge: Int = 0)
     val tiles = listOf(
         PanelTile(SessionPanelKind.Files, KettuIcon.Folder, KettuStrings.t("Files")),
@@ -3717,7 +3714,6 @@ private fun SessionPanelsGridSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -3781,7 +3777,6 @@ private fun WorktreeInspectRemoveSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var inspection by remember { mutableStateOf<WorktreeInspection?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -3801,7 +3796,6 @@ private fun WorktreeInspectRemoveSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -3950,7 +3944,6 @@ private fun SideChatSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var agents by remember(sessionId) { mutableStateOf<List<SideChatAgent>>(emptyList()) }
     var selectedAgentId by remember(sessionId) { mutableStateOf(sideChat?.answerAgent) }
@@ -3972,7 +3965,6 @@ private fun SideChatSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = colors.card,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -4326,7 +4318,7 @@ private fun RoutineRunBanner(
         PermissionScope.Level.READ -> KettuStrings.t("Read")
         PermissionScope.Level.EDIT -> KettuStrings.t("Edit")
         PermissionScope.Level.COMMANDS -> KettuStrings.t("Commands")
-    }.lowercase(java.util.Locale.getDefault())
+    }.lowercase(LocalConfiguration.current.locales[0])
     val runWhen = remember(runRef.runTime) {
         runRef.runTime?.let { formatRoutineBannerTime(it) }
     }

@@ -75,6 +75,7 @@ import sh.kettu.kit.model.TaskDeliveryEntry
 import sh.kettu.kit.model.TaskNeed
 import sh.kettu.kit.model.TaskStatus
 import sh.kettu.kit.model.TaskView
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Four-state work bucket used by Home greeting ready counts and [OverviewDetailScreen]. */
 internal enum class OverviewBucket {
@@ -254,6 +255,7 @@ fun OverviewDetailScreen(
             )
 
             LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

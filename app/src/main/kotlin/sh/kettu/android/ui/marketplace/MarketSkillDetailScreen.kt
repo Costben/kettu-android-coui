@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import sh.kettu.android.ui.common.KettuCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -76,6 +75,7 @@ import sh.kettu.kit.model.SkillFilesResult
 import sh.kettu.kit.model.SkillSource
 import sh.kettu.kit.model.SkillTerminalRow
 import sh.kettu.kit.model.SkillUpdateInfo
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // MarketSkillDetailScreen: Installed Skill page (Who can use it + Also in the
@@ -257,6 +257,7 @@ fun MarketSkillDetailScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 6.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -733,11 +734,9 @@ private fun SkillFilesViewerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
     ) {
         Column(
             modifier = Modifier

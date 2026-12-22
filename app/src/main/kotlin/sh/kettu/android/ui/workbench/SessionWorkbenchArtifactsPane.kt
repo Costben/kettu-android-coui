@@ -52,6 +52,7 @@ import sh.kettu.kit.model.ArtifactSummary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Workbench Artifacts Pane with "This session" / "In this project" Filter Chips
@@ -180,6 +181,7 @@ fun SessionWorkbenchArtifactsPane(
             }
             else -> {
                 LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),

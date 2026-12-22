@@ -89,6 +89,7 @@ import sh.kettu.kit.model.MemoryScope
 import sh.kettu.kit.model.isValidExternalMemoryUrl
 import sh.kettu.kit.model.memoryBackendDisplayName
 import sh.kettu.kit.model.parsePluginMemoryBackendId
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 private const val BOT_MEMORY_PAGE_SIZE = 30
 
@@ -286,6 +287,7 @@ fun BotMemoryView(
     val showSemanticBadge = botStatus.supportsSemanticSearch || queryMode == "semantic"
 
     LazyColumn(
+        overscrollEffect = rememberCouiOverscrollEffect(),
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app),

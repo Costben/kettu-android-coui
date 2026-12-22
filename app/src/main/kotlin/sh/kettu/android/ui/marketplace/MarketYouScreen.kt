@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,6 +74,7 @@ import sh.kettu.kit.model.MarketSettings
 import sh.kettu.kit.model.MineListing
 import sh.kettu.kit.model.SkillSource
 import sh.kettu.kit.model.WorkflowEntry
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Publisher's own Marketplace page reached from the top-right avatar button (D1).
@@ -144,6 +144,7 @@ fun MarketYouScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -798,12 +799,11 @@ private fun EditPublisherHandleSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var draft by remember(initialHandle) { mutableStateOf(initialHandle) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, dismissible = !busy) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -922,6 +922,7 @@ fun MarketPublisherScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

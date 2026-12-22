@@ -42,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -577,7 +576,6 @@ fun TaskScreen(
     if (currentView != null && flowStep != null) {
         ModalBottomSheet(
             onDismissRequest = { selectedFlowStepId = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             FlowNodeDetailSheet(
@@ -631,7 +629,6 @@ fun TaskScreen(
     if (currentView != null && pickStep != null) {
         ModalBottomSheet(
             onDismissRequest = { pickingStepId = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             StepPickSheet(
@@ -1204,7 +1201,6 @@ fun TaskDocumentScreen(
         }
         ModalBottomSheet(
             onDismissRequest = { showCommentsSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             TaskCommentsModalSheet(
@@ -1225,7 +1221,6 @@ fun TaskDocumentScreen(
     if (showCompareSheet && currentDoc != null && currentDoc.version > 1) {
         ModalBottomSheet(
             onDismissRequest = { showCompareSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             TaskDocumentCompareSheet(

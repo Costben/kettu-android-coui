@@ -41,7 +41,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -211,6 +210,7 @@ import sh.kettu.kit.model.harnessOf
 import sh.kettu.kit.model.menuAgents
 import sh.kettu.kit.model.startValues
 import sh.kettu.kit.remote.RelayRegionService
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Top-level creation mode: single agent Session vs multi-step Workflow task. */
 private enum class ComposeKind { Session, Workflow }
@@ -1266,6 +1266,7 @@ private fun NewSessionBodyList(
     val draft = form.draftFieldValue.text
 
     LazyColumn(
+        overscrollEffect = rememberCouiOverscrollEffect(),
         modifier = modifier,
         contentPadding = PaddingValues(top = 4.dp, bottom = listBottomPadding),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -1988,7 +1989,6 @@ private fun NewSessionModalSheets(
             if (selectedHost != null && path != null) {
                 ModalBottomSheet(
                     onDismissRequest = dismissSheet,
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     containerColor = colors.card,
                 ) {
                     NewSessionWorktreeSheetContent(
@@ -2234,7 +2234,6 @@ private fun NewSessionAttachmentSheet(
     val colors = Palette.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.raised,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {

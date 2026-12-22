@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,13 +32,11 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -170,7 +167,6 @@ private fun kettuOverlayMaterial(dark: Boolean): CouiDialogMaterial = if (dark) 
 fun ModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState? = null,
     sheetMaxWidth: Dp = CouiSheetDefaults.maxWidth,
     shape: Shape = CouiDialogDefaults.shape,
     containerColor: Color = Palette.colors.card,
@@ -178,7 +174,6 @@ fun ModalBottomSheet(
     tonalElevation: Dp = 0.dp,
     scrimColor: Color = Palette.colors.scrim,
     dragHandle: @Composable (() -> Unit)? = { KettuSheetDragHandle() },
-    contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
     dismissible: Boolean = true,
     sheetHeight: Dp? = null,
@@ -279,10 +274,11 @@ fun ModalBottomSheet(
                         ),
                 )
                 Box(
-                    modifier = modifier
-                        .fillMaxWidth()
+                    modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .widthIn(max = sheetMaxWidth)
+                        .fillMaxWidth()
+                        .then(modifier)
                         .unclippedAlphaLayer(
                             alpha = progress,
                             translationY = slideOffsetPx,
@@ -323,11 +319,22 @@ fun ModalBottomSheet(
     val visibleState = remember { mutableStateOf(true) }
     var dismissing by remember { mutableStateOf(false) }
     val latestOnDismiss by rememberUpdatedState(onDismissRequest)
+    val latestDismissible by rememberUpdatedState(dismissible)
 
     LaunchedEffect(dismissing) {
         if (dismissing) {
             delay(SHEET_DISMISS_SETTLE_MS)
-            latestOnDismiss()
+            if (latestDismissible) {
+                latestOnDismiss()
+                // If the parent kept the sheet composed (e.g. an async guard rejected
+                // dismissal), restore visibility so the sheet is never trapped hidden.
+                delay(SHEET_DISMISS_SETTLE_MS)
+                dismissing = false
+                visibleState.value = true
+            } else {
+                dismissing = false
+                visibleState.value = true
+            }
         }
     }
 
@@ -341,10 +348,10 @@ fun ModalBottomSheet(
         modifier = clampedModifier,
         visible = visibleState,
         onDismissRequest = {
-            if (dismissible && !dismissing) {
+            if (latestDismissible && !dismissing) {
                 dismissing = true
                 visibleState.value = false
-            } else if (!dismissible) {
+            } else if (!latestDismissible) {
                 visibleState.value = true
             }
         },

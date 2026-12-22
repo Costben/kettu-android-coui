@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -80,6 +79,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Installed theme detail & customization home screen:
@@ -316,6 +316,7 @@ fun ThemeHomeScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -776,7 +777,6 @@ internal fun ThemeOptionsSection(
         val selectedVal = (resolved[choiceOpt.id] as? KettuThemeOptionValue.Text)?.value ?: choiceOpt.default
         ModalBottomSheet(
             onDismissRequest = { sheetChoiceOption = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.desk,
         ) {
             Column(

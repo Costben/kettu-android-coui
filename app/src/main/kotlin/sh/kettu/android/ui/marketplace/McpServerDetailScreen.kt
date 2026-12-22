@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -119,6 +118,7 @@ import sh.kettu.kit.model.commandLine
 import sh.kettu.kit.model.running
 import sh.kettu.kit.model.withUrl
 import kotlin.math.roundToInt
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // McpServerDetailScreen: Single-page installed MCP server layout with D5
@@ -462,6 +462,7 @@ fun McpServerDetailScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1470,7 +1471,6 @@ private fun McpToolDiffSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Preselect only safe (non-risk-tagged) tools; leave risk-tagged tools unchecked for explicit approval.
     val selected = remember(diffs, tagsByTool) {
         val safeNames = preselectSafeChangedTools(diffs, tagsByTool)
@@ -1483,7 +1483,7 @@ private fun McpToolDiffSheet(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1667,7 +1667,6 @@ private fun McpActivitySheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var calls by remember { mutableStateOf<List<McpCallRecord>>(emptyList()) }
     var failedOnly by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -1690,7 +1689,7 @@ private fun McpActivitySheet(
         loading = false
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1811,7 +1810,6 @@ private fun McpLogsSheet(
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var logs by remember { mutableStateOf<List<McpServerLog>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -1826,7 +1824,7 @@ private fun McpLogsSheet(
 
     LaunchedEffect(server.id) { loadLogs() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1966,12 +1964,11 @@ private fun McpAdvancedSettingsSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var endpointDraft by remember(server.id, server.spec) { mutableStateOf(server.spec.commandLine) }
     var endpointError by remember { mutableStateOf<String?>(null) }
     val canEditEndpoint = server.source == "manual" || server.source == "imported"
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2215,11 +2212,10 @@ private fun McpTerminalAppsSheet(
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

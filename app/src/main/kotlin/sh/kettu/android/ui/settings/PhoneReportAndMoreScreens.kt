@@ -109,6 +109,7 @@ import sh.kettu.kit.model.ReportOrigin
 import sh.kettu.kit.model.ReportRange
 import java.io.File
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 子页 8：Help（常见问题折叠手风琴 + 官方文档外链 + 快捷问题上报）
@@ -212,6 +213,7 @@ internal fun HelpSettingsSubScreen(
         SettingsTopBar(title = KettuStrings.t("Help"), onBack = onBack)
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -442,6 +444,7 @@ internal fun WhatsNewSettingsSubScreen(
         SettingsTopBar(title = KettuStrings.t("What's new"), onBack = onBack)
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -571,6 +574,7 @@ internal fun AboutSettingsSubScreen(
         SettingsTopBar(title = KettuStrings.t("About"), onBack = onBack)
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -848,6 +852,7 @@ internal fun AcknowledgementsSettingsSubScreen(
         SettingsTopBar(title = KettuStrings.t("Acknowledgements"), onBack = onBack)
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -935,6 +940,7 @@ fun LanguageScreen(
         SettingsTopBar(title = KettuStrings.t("Language"), onBack = onBack)
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1307,6 +1313,7 @@ fun PhoneReportScreen(
         }
 
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),

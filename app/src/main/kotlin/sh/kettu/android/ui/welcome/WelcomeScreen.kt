@@ -51,8 +51,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import sh.kettu.android.ui.common.collectKeyedHostStates
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -567,10 +567,12 @@ fun WelcomeScreen(
                         onContinue = { push(WelcomeStep.PairOrDone) },
                     )
 
-                    WelcomeStep.PairOrDone -> WelcomeStepPairOrDone(
-                        localMode = ui.localMode,
-                        pairedCount = ui.hosts.size,
-                        pairedNames = ui.hosts.map { it.state.value.name },
+                    WelcomeStep.PairOrDone -> {
+                        val pairedHostStates = collectKeyedHostStates(ui.hosts)
+                        WelcomeStepPairOrDone(
+                            localMode = ui.localMode,
+                            pairedCount = ui.hosts.size,
+                            pairedNames = pairedHostStates.map { it.second.name },
                         rawCode = pairingInput,
                         onRawCodeChange = {
                             pairingInput = it
@@ -598,6 +600,7 @@ fun WelcomeScreen(
                         onOpenInstall = { push(WelcomeStep.Install) },
                         onGetStarted = { app.finishWelcome() },
                     )
+                    }
                 }
             }
         }
@@ -660,7 +663,6 @@ fun WelcomeScreen(
         activeAccountPair?.let { targetHost ->
             ModalBottomSheet(
                 onDismissRequest = { activeAccountPair = null },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = colors.card,
             ) {
                 AccountPairingModalContent(

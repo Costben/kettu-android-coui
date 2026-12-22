@@ -29,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import sh.kettu.android.ui.common.collectKeyedHostStates
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -187,7 +188,9 @@ internal fun PairingRequestSheet(
     val hosts: List<HostModel> = remember(card.id, card.requests) {
         card.requests.mapNotNull { app.hostById(it.hostId) }
     }
-    val hostNames: List<String> = hosts.map { it.state.value.name }.ifEmpty {
+    val hostStates = collectKeyedHostStates(hosts)
+    val hostPlatforms = remember(hostStates) { hostStates.map { it.second.platform } }
+    val hostNames: List<String> = hostStates.map { it.second.name }.ifEmpty {
         card.requests.map { it.hostId }
     }
     val joinedHostNames = remember(hostNames) {
@@ -295,7 +298,7 @@ internal fun PairingRequestSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Host icon tile (single host or overlapped stack for multi-host groups).
-            PairingHostMarks(hosts = hosts)
+            PairingHostMarks(platforms = hostPlatforms)
 
             Spacer(Modifier.height(12.dp))
 
@@ -407,9 +410,9 @@ internal fun PairingRequestSheet(
                         color = colors.ink3,
                     )
                     Spacer(Modifier.weight(1f))
-                    if (hosts.size == 1) {
+                    if (hostPlatforms.size == 1) {
                         HostSystemIcon(
-                            system = hosts.first().state.value.platform,
+                            system = hostPlatforms.first(),
                             size = 15.dp,
                             tint = colors.ink2,
                         )
@@ -540,14 +543,14 @@ internal fun PairingRequestSheet(
 }
 
 @Composable
-private fun PairingHostMarks(hosts: List<HostModel>) {
+private fun PairingHostMarks(platforms: List<String?>) {
     val colors = Palette.colors
-    if (hosts.size > 1) {
+    if (platforms.size > 1) {
         Row(
             horizontalArrangement = Arrangement.spacedBy((-10).dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            hosts.take(4).forEach { host ->
+            platforms.take(4).forEach { platform ->
                 val shape = RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
@@ -558,7 +561,7 @@ private fun PairingHostMarks(hosts: List<HostModel>) {
                     contentAlignment = Alignment.Center,
                 ) {
                     HostSystemIcon(
-                        system = host.state.value.platform,
+                        system = platform,
                         size = 20.dp,
                         tint = colors.ink2,
                     )
@@ -566,7 +569,7 @@ private fun PairingHostMarks(hosts: List<HostModel>) {
             }
         }
     } else {
-        val platform = hosts.firstOrNull()?.state?.value?.platform
+        val platform = platforms.firstOrNull()
         Box(
             modifier = Modifier
                 .size(52.dp)

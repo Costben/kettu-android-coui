@@ -27,9 +27,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,17 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,6 +84,7 @@ import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LazyListKeyUtils
@@ -250,15 +244,9 @@ fun SearchScreen(
 ) {
     val colors = Palette.colors
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusRequester = remember { FocusRequester() }
     var query by remember { mutableStateOf("") }
     var searchingRemote by remember { mutableStateOf(false) }
     var searchSubmittedCount by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        delay(80L)
-        runCatching { focusRequester.requestFocus() }
-    }
 
     Column(
         modifier = Modifier
@@ -267,87 +255,28 @@ fun SearchScreen(
             .topSafeInsetPadding()
             .navigationBarsPadding(),
     ) {
-        // 顶部圆角搜索输入栏 + 取消返回
-        Row(
+        // COUI-Kit search bar (auto-focuses on entry; Cancel dismisses keyboard and returns)
+        KettuSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = KettuStrings.t("Search sessions, messages, projects, settings…"),
+            surfaceColor = colors.app,
+            initialExpanded = true,
+            loading = searchingRemote,
+            onSearch = {
+                if (query.trim().isNotEmpty()) {
+                    searchSubmittedCount += 1
+                }
+                keyboard?.hide()
+            },
+            onCancel = {
+                keyboard?.hide()
+                onBack()
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.subtle)
-                    .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KettuIconView(icon = KettuIcon.Search, size = 18.dp, tint = colors.ink3)
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = KettuStrings.t("Search sessions, messages, projects, settings…"),
-                            style = KettuType.body,
-                            color = colors.faint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = KettuType.body.copy(color = colors.ink),
-                        cursorBrush = SolidColor(colors.control),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                if (query.trim().isNotEmpty()) {
-                                    searchSubmittedCount += 1
-                                }
-                                keyboard?.hide()
-                            },
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
-                    )
-                }
-                if (searchingRemote) {
-                    DotMatrix(
-                        size = 15.dp,
-                        color = colors.control,
-                    )
-                } else if (query.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(colors.lineSubtle)
-                            .clickable { query = "" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KettuIconView(icon = KettuIcon.Close, size = 13.dp, tint = colors.ink2)
-                    }
-                }
-            }
-            Text(
-                text = KettuStrings.t("Cancel"),
-                style = KettuType.button,
-                color = colors.control,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        keyboard?.hide()
-                        onBack()
-                    }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-            )
-        }
+                .padding(vertical = 6.dp),
+        )
 
         HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
 

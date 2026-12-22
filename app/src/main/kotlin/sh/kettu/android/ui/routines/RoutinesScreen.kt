@@ -29,13 +29,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -55,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -102,6 +99,7 @@ import sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import sh.kettu.android.ui.common.KettuSectionHeader
@@ -1023,7 +1021,6 @@ fun RoutinesTabScreen(
         val menuHostOnline = menuHostState.isRoutineHostOnline()
         ModalBottomSheet(
             onDismissRequest = { actionTarget = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             Column(
@@ -3770,7 +3767,6 @@ private fun HostPickerSheet(
     val colors = Palette.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -3828,7 +3824,6 @@ private fun ProjectPickerSheet(
     val colors = Palette.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -3921,7 +3916,6 @@ private fun AgentPickerSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,
     ) {
         Column(
@@ -4076,31 +4070,18 @@ private fun LabeledTextField(
     val colors = Palette.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(text = label, style = KettuType.facts, color = colors.ink3)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = minHeightDp.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.subtle)
-                .border(0.5.dp, colors.line, RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = if (monospace) KettuType.mono else KettuType.body,
-                    color = colors.faint,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = singleLine,
-                textStyle = (if (monospace) KettuType.mono else KettuType.body).copy(color = colors.ink),
-                cursorBrush = SolidColor(colors.control),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        KettuFormTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = placeholder,
+            mono = monospace,
+            singleLine = singleLine,
+            minLines = if (!singleLine && minHeightDp >= 64) 3 else 1,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            textStyle = (if (monospace) KettuType.mono else KettuType.body).copy(color = colors.ink),
+            modifier = Modifier.heightIn(min = minHeightDp.dp),
+        )
     }
 }
 

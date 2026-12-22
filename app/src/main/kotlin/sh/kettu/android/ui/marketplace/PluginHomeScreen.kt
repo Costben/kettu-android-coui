@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,6 +92,7 @@ import sh.kettu.kit.model.PluginViewActionResult
 import sh.kettu.kit.model.PluginViewContent
 import sh.kettu.kit.model.PluginViewDecl
 import sh.kettu.kit.model.PluginViewResult
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // PluginHomeScreen：插件单一家园（一页到底，无页内标签，覆盖设置/通知/Bot 渠道/工具分配/子项/权限/卸载）
@@ -272,6 +272,7 @@ fun PluginHomeScreen(
         },
     ) { topOverlayPadding ->
         LazyColumn(
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1056,7 +1057,6 @@ fun PluginHomeScreen(
         }
         ModalBottomSheet(
             onDismissRequest = { showToolAgentsSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.desk,
         ) {
             Column(

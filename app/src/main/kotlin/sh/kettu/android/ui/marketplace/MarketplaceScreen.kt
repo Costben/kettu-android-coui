@@ -35,7 +35,6 @@ import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -85,6 +84,8 @@ import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuPagerSegmentedControl
 import sh.kettu.android.ui.common.KettuPullToRefreshBox
+import sh.kettu.android.ui.common.KettuToast
+import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
@@ -1446,17 +1447,22 @@ fun MarketplaceScreen(
             }
         }
 
-        // Bottom Snackbar after one-tap Skill/Workflow install
+        // Bottom toast bar after one-tap Skill/Workflow install
         modals.snackbarState?.let { (msg, onAction) ->
-            MarketSnackbarBar(
-                message = msg,
-                actionLabel = if (onAction != null) KettuStrings.t("Change") else null,
-                onAction = {
-                    val act = onAction
-                    modals.snackbarState = null
-                    act?.invoke()
-                },
-                modifier = Modifier.align(Alignment.BottomCenter),
+            val actionLabel = if (onAction != null) KettuStrings.t("Change") else null
+            val toast = remember(msg, actionLabel, onAction) {
+                KettuToast(
+                    message = msg,
+                    actionLabel = actionLabel,
+                    onAction = onAction,
+                )
+            }
+            KettuToastBar(
+                toast = toast,
+                onDismiss = { modals.snackbarState = null },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
             )
         }
     }
@@ -1726,7 +1732,6 @@ private fun MarketplaceModalHost(
                 auth.pendingLogin.cancelIfPending()
                 modals.deviceAuth = null
             },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.card,
         ) {
             Column(
