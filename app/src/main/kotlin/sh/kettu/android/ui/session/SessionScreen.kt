@@ -130,6 +130,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.theme.tabular
+import sh.kettu.android.ui.common.LocalThreadRefs
 import sh.kettu.kit.model.KettuThemeBackgroundRegion
 import sh.kettu.android.ui.bots.BotChangeTimelineCard
 import sh.kettu.android.ui.bots.BotDispatchCard
@@ -241,6 +242,7 @@ import sh.kettu.kit.model.knownPromptCacheExpiry
 import sh.kettu.kit.model.lastUserEntryId
 import sh.kettu.kit.model.plainText
 import sh.kettu.kit.model.sessionTitle
+import sh.kettu.kit.model.visibleUserText
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -2803,18 +2805,27 @@ fun SessionScreen(
     }
 
     if (showSideChat) {
-        SideChatSheet(
-            sessionModel = sessionModel,
-            host = host,
-            sessionId = sessionRef.sessionId,
-            sideChat = sessionState.sideChat,
-            initialQuote = sideChatInitialQuote,
-            onLinkClick = { url -> handleMarkdownLink(url, closeSideChat = true) },
-            onDismiss = {
+        val threadRefs = LocalThreadRefs.current
+        val sideChatRefs = remember(threadRefs) {
+            threadRefs?.opening {
                 showSideChat = false
                 sideChatInitialQuote = null
-            },
-        )
+            }
+        }
+        CompositionLocalProvider(LocalThreadRefs provides sideChatRefs) {
+            SideChatSheet(
+                sessionModel = sessionModel,
+                host = host,
+                sessionId = sessionRef.sessionId,
+                sideChat = sessionState.sideChat,
+                initialQuote = sideChatInitialQuote,
+                onLinkClick = { url -> handleMarkdownLink(url, closeSideChat = true) },
+                onDismiss = {
+                    showSideChat = false
+                    sideChatInitialQuote = null
+                },
+            )
+        }
     }
 
     val gallery = viewingImages
@@ -4084,7 +4095,7 @@ private fun SideChatTurnCard(
 
 private fun entryMatchesQuery(entry: ThreadEntry, query: String): Boolean {
     return when (entry) {
-        is ThreadEntry.User -> entry.entry.content.plainText().contains(query, ignoreCase = true)
+        is ThreadEntry.User -> visibleUserText(entry.entry.content.plainText().trim()).contains(query, ignoreCase = true)
         is ThreadEntry.Agent -> entry.entry.markdown.contains(query, ignoreCase = true)
         is ThreadEntry.Thought -> entry.entry.markdown.contains(query, ignoreCase = true)
         is ThreadEntry.Tool -> entry.entry.title.contains(query, ignoreCase = true) ||
