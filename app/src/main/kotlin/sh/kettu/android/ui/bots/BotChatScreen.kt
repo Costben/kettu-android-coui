@@ -109,8 +109,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import sh.kettu.android.app.answerKey
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.BotComposerController
@@ -438,7 +441,9 @@ fun BotChatScreen(
                     hostName = req.targetHostName.ifBlank { targetHost?.state?.value?.name ?: hostState.name },
                     targetHost = targetHost,
                     workSessionId = sid,
+                    requestId = req.id,
                     escalatedEntryId = req.escalatedEntryId,
+                    escalatedSessionId = req.escalatedSessionId,
                     sourceKind = req.source.kind,
                     sourceLabel = req.source.badgeLabel,
                     summary = req.summary,
@@ -463,7 +468,9 @@ fun BotChatScreen(
                         hostName = st.name,
                         targetHost = h,
                         workSessionId = s.id,
+                        requestId = s.bot?.requestId,
                         escalatedEntryId = null,
+                        escalatedSessionId = null,
                         sourceKind = s.bot?.sourceKind,
                         sourceLabel = s.bot?.let { resolveBotSessionSourceLabel(it, hostState.botRequests) },
                         summary = null,
@@ -474,73 +481,202 @@ fun BotChatScreen(
         out
     }
 
-    // 始终从 Bot 主对话会话拉取升级后的 bot_work_request（主机协议禁止向 workSessionId 直发审批）
+    // 优先拉取主对话/指定升级会话上的 bot_work_request；未命中时回退直拉工作会话（复用 RequestStore 缓存），对齐 #4795 直审与旧主机回落链路
+    val requestStoreState by app.requests.state.collectAsState()
     val hostAnswersMap by host.answers.state.collectAsState()
     val botMainAnswers = botMainSessionId?.let { hostAnswersMap[it] } ?: SessionAnswers()
-    var escalatedWorkRequests by remember(bot.id, botMainSessionId) {
-        mutableStateOf<List<ThreadRequest.BotWorkRequest>>(emptyList())
+    val workHostIdsKey = remember(waitingWorkApprovals, host.id) {
+        (listOf(host.id) + waitingWorkApprovals.mapNotNull { it.targetHost?.id })
+            .distinct()
+            .sorted()
+            .joinToString(",")
     }
+    var answersByHostId by remember(workHostIdsKey) {
+        mutableStateOf(
+            buildMap<String, Map<String, SessionAnswers>> {
+                put(host.id, host.answers.state.value)
+                for (item in waitingWorkApprovals) {
+                    val h = item.targetHost ?: continue
+                    put(h.id, h.answers.state.value)
+                }
+            },
+        )
+    }
+    LaunchedEffect(workHostIdsKey) {
+        val hosts = (listOf(host) + waitingWorkApprovals.mapNotNull { it.targetHost })
+            .distinctBy { it.id }
+        if (hosts.isEmpty()) {
+            answersByHostId = emptyMap()
+        } else {
+            combine(
+                hosts.map { h -> h.answers.state.map { h.id to it } },
+            ) { pairs ->
+                pairs.toMap()
+            }.collect { answersByHostId = it }
+        }
+    }
+    var escalatedWorkRequests by remember(bot.id, botMainSessionId) {
+        mutableStateOf<List<EscalatedBotWorkRequest>>(emptyList())
+    }
+    var directWorkRequestsByKey by remember(bot.id) {
+        mutableStateOf<Map<String, List<ThreadRequest>>>(emptyMap())
+    }
+    val directRestrictedByKey = remember(bot.id) { mutableStateMapOf<String, Boolean>() }
     var escalatedLoading by remember(bot.id, botMainSessionId) { mutableStateOf(false) }
     var escalatedFetchError by remember(bot.id, botMainSessionId) { mutableStateOf<String?>(null) }
     var approvalRefreshNonce by remember(bot.id, botMainSessionId) { mutableIntStateOf(0) }
 
+    fun answersFor(targetHostId: String, sessionId: String?): SessionAnswers {
+        if (sessionId.isNullOrBlank()) return SessionAnswers()
+        val map = if (targetHostId == host.id) hostAnswersMap else answersByHostId[targetHostId]
+        return map?.get(sessionId) ?: SessionAnswers()
+    }
+
+    fun directRequestsFor(item: BotWorkApprovalItem): List<ThreadRequest> {
+        val workSid = item.workSessionId?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val workHost = item.targetHost ?: host
+        val workKey = "${workHost.id}/$workSid"
+        val workBotRequests = allHostPairs.firstOrNull { it.first.id == workHost.id }?.second?.botRequests
+            ?: hostState.botRequests
+        val fetched = directWorkRequestsByKey[workKey]
+        val candidates = fetched ?: requestStoreState.waitingRequestsFor(
+            hostId = workHost.id,
+            sessionId = workSid,
+            answers = SessionAnswers(),
+            botRequests = workBotRequests,
+        )
+        return candidates.sortedBy { if (it.isBotWorkHostRestricted) 0 else 1 }
+    }
+
+    val escalatedOnlyRequests = remember(escalatedWorkRequests) {
+        escalatedWorkRequests.map { it.request }
+    }
     val dockWorkApprovals = remember(
         waitingWorkApprovals,
         mainPendingRequests,
         isViewingBotMainChat,
         sessionState?.replyInsteadMode,
         escalatedWorkRequests,
-        botMainAnswers,
+        directWorkRequestsByKey,
+        requestStoreState.asksByKey,
+        hostAnswersMap,
+        answersByHostId,
     ) {
-        filterDockWorkApprovals(
+        val base = filterDockWorkApprovals(
             waitingWorkApprovals = waitingWorkApprovals,
             mainPendingRequests = mainPendingRequests,
             isViewingBotMainChat = isViewingBotMainChat,
             replyInsteadMode = sessionState?.replyInsteadMode == true,
-            escalatedMainRequests = escalatedWorkRequests,
+            escalatedMainRequests = escalatedOnlyRequests,
             botMainAnswers = botMainAnswers,
         )
+        base.filterNot { item ->
+            val matchedEsc = resolveEscalatedBotWorkRequest(
+                item = item,
+                escalatedRequests = escalatedWorkRequests,
+                totalApprovalCount = waitingWorkApprovals.size,
+            )
+            if (matchedEsc != null) {
+                return@filterNot answersFor(host.id, matchedEsc.sessionId).hides(matchedEsc.request)
+            }
+            val workSid = item.workSessionId?.takeIf { it.isNotBlank() } ?: return@filterNot false
+            val workHostId = item.targetHost?.id ?: host.id
+            val workAnswers = answersFor(workHostId, workSid)
+            val directReqs = directRequestsFor(item)
+            directReqs.isNotEmpty() && workAnswers.showing(directReqs).isEmpty()
+        }
     }
 
     val approvalFetchKey = remember(waitingWorkApprovals, mainPendingRequests.size) {
         waitingWorkApprovals.joinToString(";") {
-            "${it.key}/${it.workSessionId}/${it.escalatedEntryId}"
+            "${it.key}/${it.targetHost?.id ?: host.id}/${it.workSessionId}/${it.escalatedSessionId}/${it.escalatedEntryId}"
         } + "|main:${mainPendingRequests.size}"
     }
     LaunchedEffect(bot.id, botMainSessionId, hostOnline, approvalFetchKey, approvalRefreshNonce) {
         if (waitingWorkApprovals.isEmpty()) {
             escalatedWorkRequests = emptyList()
+            directWorkRequestsByKey = emptyMap()
             escalatedLoading = false
             escalatedFetchError = null
             return@LaunchedEffect
         }
-        if (!hostOnline) {
+        val escalatedSessionIds = buildList {
+            if (botMainSessionId != null) add(botMainSessionId)
+            for (item in waitingWorkApprovals) {
+                val escSid = item.escalatedSessionId?.takeIf { it.isNotBlank() }
+                if (escSid != null) add(escSid)
+            }
+        }.distinct()
+        val hasOnlineWorkHost = waitingWorkApprovals.any { item ->
+            !item.workSessionId.isNullOrBlank() && (item.targetHost ?: host).isOnline
+        }
+        if (!hostOnline && !hasOnlineWorkHost) {
             escalatedLoading = false
             return@LaunchedEffect
-        }
-        if (botMainSessionId == null) {
-            // 主对话 ID 尚未同步到本地状态时，主动刷新一次 Bot 视图以获取最新 mainSessionId
-            escalatedLoading = true
-            escalatedFetchError = null
-            host.refreshBot(bot.id)
-            escalatedLoading = false
-            return@LaunchedEffect
-        }
-        // 在主对话内若还有 waitingWorkApprovals 未出现在当前时间线快照中，主动重载快照以便 RequestDock 立刻呈现
-        if (isViewingBotMainChat && sessionModel != null && dockWorkApprovals.isNotEmpty()) {
-            sessionModel.reloadSnapshot()
         }
         escalatedLoading = true
         escalatedFetchError = null
         try {
-            val openReqs = host.client.requests(botMainSessionId)
-            val parsed = waitingRequests(openReqs.entries.map { ThreadEntry.fromJson(it) })
-                .filterIsInstance<ThreadRequest.BotWorkRequest>()
-            escalatedWorkRequests = parsed
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            escalatedFetchError = failureWords(e, hostState.name)
+            if (hostOnline && botMainSessionId == null) {
+                // 主对话 ID 尚未同步到本地状态时刷新 Bot 视图，但继续尝试直拉工作会话避免卡在“尚未同步”
+                runCatching { host.refreshBot(bot.id) }
+            }
+            val collectedEscalated = mutableListOf<EscalatedBotWorkRequest>()
+            var firstError: String? = null
+            if (hostOnline) {
+                for (escSid in escalatedSessionIds) {
+                    try {
+                        val openReqs = host.client.requests(escSid)
+                        val parsed = waitingRequests(openReqs.entries.map { ThreadEntry.fromJson(it) })
+                            .filterIsInstance<ThreadRequest.BotWorkRequest>()
+                            .map { EscalatedBotWorkRequest(sessionId = escSid, request = it) }
+                        collectedEscalated.addAll(parsed)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        if (firstError == null) firstError = failureWords(e, hostState.name)
+                    }
+                }
+            }
+            escalatedWorkRequests = collectedEscalated
+
+            // 对未命中升级卡片的待审批项，直接拉取目标主机工作会话的未决请求
+            val fetchedDirect = HashMap<String, List<ThreadRequest>>()
+            val seenWorkKeys = HashSet<String>()
+            for (item in waitingWorkApprovals) {
+                val matchedEsc = resolveEscalatedBotWorkRequest(
+                    item = item,
+                    escalatedRequests = collectedEscalated,
+                    totalApprovalCount = waitingWorkApprovals.size,
+                )
+                if (matchedEsc != null) continue
+                val workSid = item.workSessionId?.takeIf { it.isNotBlank() } ?: continue
+                val workHost = item.targetHost ?: host
+                val workKey = "${workHost.id}/$workSid"
+                if (!seenWorkKeys.add(workKey)) continue
+                if (!workHost.isOnline) continue
+                try {
+                    val openReqs = workHost.client.requests(workSid)
+                    val workBotRequests = allHostPairs.firstOrNull { it.first.id == workHost.id }
+                        ?.second?.botRequests
+                        ?: hostState.botRequests
+                    val parsed = waitingRequests(
+                        openReqs.entries.map { ThreadEntry.fromJson(it) },
+                        workBotRequests,
+                    )
+                    fetchedDirect[workKey] = parsed
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    if (firstError == null) {
+                        val wName = allHostPairs.firstOrNull { it.first.id == workHost.id }?.second?.name
+                            ?: item.hostName.ifBlank { hostState.name }
+                        firstError = failureWords(e, wName)
+                    }
+                }
+            }
+            directWorkRequestsByKey = fetchedDirect
+            escalatedFetchError = firstError
         } finally {
             escalatedLoading = false
         }
@@ -2221,7 +2357,7 @@ fun BotChatScreen(
                         .fillMaxWidth()
                         .onSizeChanged { bottomTrayHeightPx = it.height },
                 ) {
-                // 3. 底部工作审批停靠区：仅展示尚未被主对话 RequestDock 覆盖的待审批项，且直接在主对话协议通道完成审批
+                // 3. 底部工作审批停靠区：优先展示升级至主对话的请求，未命中时回退直拉 workSessionId 并走 #4795 直审+旧主机回落
                 AnimatedVisibility(
                     visible = dockWorkApprovals.isNotEmpty(),
                     enter = expandVertically() + fadeIn(),
@@ -2230,42 +2366,110 @@ fun BotChatScreen(
                     if (dockWorkApprovals.isNotEmpty()) {
                         val safeIdx = approvalIndex.coerceIn(0, dockWorkApprovals.lastIndex)
                         val currentItem = dockWorkApprovals[safeIdx]
-                        val matchedEscalated = resolveEscalatedWorkRequest(
+                        val workHost = currentItem.targetHost ?: host
+                        val workHostState = allHostPairs.firstOrNull { it.first.id == workHost.id }?.second
+                            ?: workHost.state.value
+                        val visibleEscalated = escalatedWorkRequests.filterNot {
+                            answersFor(host.id, it.sessionId).hides(it.request)
+                        }
+                        val matchedEscalated = resolveEscalatedBotWorkRequest(
                             item = currentItem,
-                            escalatedRequests = botMainAnswers.showing(escalatedWorkRequests)
-                                .filterIsInstance<ThreadRequest.BotWorkRequest>(),
+                            escalatedRequests = visibleEscalated,
                             totalApprovalCount = dockWorkApprovals.size,
                         )
+                        val directWorkRequest = if (matchedEscalated == null && !currentItem.workSessionId.isNullOrBlank()) {
+                            answersFor(workHost.id, currentItem.workSessionId)
+                                .showing(directRequestsFor(currentItem))
+                                .firstOrNull()
+                        } else {
+                            null
+                        }
+                        val matchingBotRequest = if (!currentItem.workSessionId.isNullOrBlank()) {
+                            findBotWorkRequest(
+                                requests = botRequests,
+                                workSessionId = currentItem.workSessionId,
+                                explicitRequestId = currentItem.requestId,
+                            )
+                        } else {
+                            null
+                        }
+                        val restrictedKey = if (directWorkRequest != null && !currentItem.workSessionId.isNullOrBlank()) {
+                            "${workHost.id}/${currentItem.workSessionId}/${directWorkRequest.answerKey}"
+                        } else {
+                            null
+                        }
                         val dockMode = resolveBotWorkDockMode(
                             isOnline = hostOnline,
                             isViewingBotMainChat = isViewingBotMainChat,
                             bot = bot,
-                            matchedRequest = matchedEscalated,
+                            botHomeHostId = host.id,
+                            matchedEscalated = matchedEscalated,
+                            item = currentItem,
+                            directWorkRequest = directWorkRequest,
+                            workHostId = workHost.id,
+                            workHostOnline = workHost.isOnline,
+                            matchingBotRequest = matchingBotRequest,
+                            directRestrictedByHost = restrictedKey?.let { directRestrictedByKey[it] == true } ?: false,
                             isLoading = escalatedLoading,
                             fetchError = escalatedFetchError,
                         )
+                        val dockHostState = (dockMode as? BotWorkDockMode.DirectAnswer)?.let { direct ->
+                            allHostPairs.firstOrNull { it.first.id == direct.targetHostId }?.second
+                        } ?: workHostState
                         BotWorkApprovalDock(
                             items = dockWorkApprovals,
                             activeIndex = safeIdx,
                             mode = dockMode,
-                            hostState = hostState,
+                            hostState = dockHostState,
                             failure = (dockMode as? BotWorkDockMode.DirectAnswer)
-                                ?.let { botMainAnswers.failure(it.request) },
+                                ?.let { answersFor(it.trackingHostId, it.trackingSessionId).failure(it.request) },
                             onSelectIndex = { approvalIndex = it },
-                            onAnswer = { targetMainSessionId, req, decision, payload ->
-                                host.answers.answer(
-                                    sessionId = targetMainSessionId,
-                                    request = req,
-                                    decision = decision,
-                                    payload = payload,
-                                    onAnswered = {
-                                        approvalRefreshNonce += 1
-                                        scope.launch { host.refreshBot(bot.id) }
-                                        if (isViewingBotMainChat) {
-                                            sessionModel?.reloadSnapshot()
-                                        }
-                                    },
-                                )
+                            onAnswer = { direct, decision, payload ->
+                                val trackingHost = app.hostById(direct.trackingHostId) ?: host
+                                val targetHost = app.hostById(direct.targetHostId) ?: host
+                                val fallbackHost = direct.fallbackHostId?.let { app.hostById(it) }
+                                if (direct.request is ThreadRequest.BotWorkRequest) {
+                                    targetHost.answers.answer(
+                                        sessionId = direct.targetSessionId,
+                                        request = direct.request,
+                                        decision = decision,
+                                        payload = payload,
+                                        onAnswered = {
+                                            approvalRefreshNonce += 1
+                                            scope.launch { host.refreshBot(bot.id) }
+                                            if (isViewingBotMainChat && direct.targetSessionId == mainSessionId) {
+                                                sessionModel?.reloadSnapshot()
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    trackingHost.answers.answerWithFallback(
+                                        trackingSessionId = direct.trackingSessionId,
+                                        targetSessionId = direct.targetSessionId,
+                                        targetClient = targetHost.client,
+                                        request = direct.request,
+                                        decision = decision,
+                                        payload = payload,
+                                        fallbackClient = fallbackHost?.client,
+                                        fallbackSessionId = direct.fallbackSessionId,
+                                        onRestrictedFailure = {
+                                            directRestrictedByKey["${direct.trackingHostId}/${direct.trackingSessionId}/${direct.request.answerKey}"] = true
+                                        },
+                                        onAnswered = {
+                                            approvalRefreshNonce += 1
+                                            scope.launch { host.refreshBot(bot.id) }
+                                            if (trackingHost.id != host.id || direct.fallbackSessionId != null) {
+                                                host.scheduleRefresh()
+                                            }
+                                            if (trackingHost.id != host.id) {
+                                                trackingHost.scheduleRefresh()
+                                            }
+                                            if (isViewingBotMainChat) {
+                                                sessionModel?.reloadSnapshot()
+                                            }
+                                        },
+                                    )
+                                }
                             },
                             onSwitchToMainChat = { targetChatId ->
                                 onNavigate(
@@ -2279,6 +2483,9 @@ fun BotChatScreen(
                             onRetry = {
                                 approvalRefreshNonce += 1
                                 scope.launch { host.refreshBot(bot.id) }
+                                if (workHost.id != host.id) {
+                                    workHost.scheduleRefresh()
+                                }
                                 if (isViewingBotMainChat) {
                                     sessionModel?.reloadSnapshot()
                                 }
@@ -3192,7 +3399,7 @@ private fun BotWorkApprovalDock(
     hostState: HostUiState,
     failure: String?,
     onSelectIndex: (Int) -> Unit,
-    onAnswer: (mainSessionId: String, request: ThreadRequest.BotWorkRequest, decision: String, payload: Map<String, Any?>) -> Unit,
+    onAnswer: (mode: BotWorkDockMode.DirectAnswer, decision: String, payload: Map<String, Any?>) -> Unit,
     onSwitchToMainChat: (mainChatId: String) -> Unit,
     onRetry: () -> Unit,
     onOpenWorkSession: (() -> Unit)?,
@@ -3329,7 +3536,7 @@ private fun BotWorkApprovalDock(
                                 request = mode.request,
                                 compact = true,
                                 onAnswer = { decision, payload ->
-                                    onAnswer(mode.mainSessionId, mode.request, decision, payload)
+                                    onAnswer(mode, decision, payload)
                                 },
                                 onOpenSession = null,
                                 hostState = hostState,

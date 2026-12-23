@@ -26,10 +26,18 @@ internal data class BotWorkApprovalItem(
     val hostName: String,
     val targetHost: HostModel?,
     val workSessionId: String?,
+    val requestId: String? = null,
     val escalatedEntryId: String? = null,
+    val escalatedSessionId: String? = null,
     val sourceKind: BotRequestSourceKind? = null,
     val sourceLabel: String? = null,
     val summary: String? = null,
+)
+
+/** 从 Bot 主对话或指定升级会话中拉取到的 `bot_work_request` 及其所属会话 ID。 */
+internal data class EscalatedBotWorkRequest(
+    val sessionId: String,
+    val request: ThreadRequest.BotWorkRequest,
 )
 
 /**
@@ -274,17 +282,50 @@ internal fun resolveEscalatedWorkRequest(
 }
 
 /**
- * Bot 对话页底部 `BotWorkApprovalDock` 的确定性交互模式（绝不把审批操作回退为跳回只读工作会话）：
- * - [DirectAnswer]：已就绪，直接在停靠区渲染完整请求交互并提交至 Bot 主对话 `mainSessionId`；
+ * 从已拉取的升级请求列表中为当前 [item] 匹配对应的 [EscalatedBotWorkRequest]，
+ * 优先按 `escalatedEntryId` 匹配，其次按 `workSessionId`（优先命中 `item.escalatedSessionId`）。
+ */
+internal fun resolveEscalatedBotWorkRequest(
+    item: BotWorkApprovalItem,
+    escalatedRequests: List<EscalatedBotWorkRequest>,
+    totalApprovalCount: Int = 1,
+): EscalatedBotWorkRequest? {
+    if (escalatedRequests.isEmpty()) return null
+    item.escalatedEntryId?.takeIf { it.isNotBlank() }?.let { entryId ->
+        escalatedRequests.firstOrNull { it.request.entry.id == entryId }?.let { return it }
+    }
+    item.workSessionId?.takeIf { it.isNotBlank() }?.let { workSid ->
+        item.escalatedSessionId?.takeIf { it.isNotBlank() }?.let { escSid ->
+            escalatedRequests.firstOrNull {
+                it.sessionId == escSid && it.request.entry.workSessionId == workSid
+            }?.let { return it }
+        }
+        escalatedRequests.firstOrNull { it.request.entry.workSessionId == workSid }?.let { return it }
+    }
+    return if (totalApprovalCount == 1 && escalatedRequests.size == 1) {
+        escalatedRequests.first()
+    } else {
+        null
+    }
+}
+
+/**
+ * Bot 对话页底部 `BotWorkApprovalDock` 的确定性交互模式：
+ * - [DirectAnswer]：已就绪，直接在停靠区渲染完整请求交互并通过升级会话或 `#4795` 直审通道（带旧主机回落）提交；
  * - [SwitchToMainChat]：用户位于非主对话且需要主对话完整交互（如表单或未同步），一键切至 Bot 主对话；
- * - [Loading]：正在拉取 Bot 主对话的升级审批请求；
- * - [RetryInMainChat]：已在主对话但尚未同步到对应请求（如网络波动或正在流转），提供重试刷新；
- * - [Offline]：Bot 所在电脑离线，禁止提交并展示离线提示。
+ * - [Loading]：正在拉取审批请求详情；
+ * - [RetryInMainChat]：已在主对话但尚未同步到对应请求（如旧主机未升级且拒绝直审、或正在流转），提供重试刷新；
+ * - [Offline]：目标电脑离线，禁止提交并展示离线提示。
  */
 internal sealed class BotWorkDockMode {
     data class DirectAnswer(
-        val request: ThreadRequest.BotWorkRequest,
-        val mainSessionId: String,
+        val request: ThreadRequest,
+        val trackingHostId: String,
+        val trackingSessionId: String,
+        val targetHostId: String,
+        val targetSessionId: String,
+        val fallbackHostId: String? = null,
+        val fallbackSessionId: String? = null,
     ) : BotWorkDockMode()
 
     data class SwitchToMainChat(val mainChatId: String) : BotWorkDockMode()
@@ -296,26 +337,90 @@ internal sealed class BotWorkDockMode {
     data object Offline : BotWorkDockMode()
 }
 
-/** 根据在线状态、当前所在对话与主对话升级请求同步状态，决策 `BotWorkApprovalDock` 的交互模式。 */
+/** 根据在线状态、当前所在对话、升级请求及工作会话直拉请求同步状态，决策 `BotWorkApprovalDock` 的交互模式。 */
 internal fun resolveBotWorkDockMode(
     isOnline: Boolean,
     isViewingBotMainChat: Boolean,
     bot: BotView,
-    matchedRequest: ThreadRequest.BotWorkRequest?,
+    botHomeHostId: String = "",
+    matchedEscalated: EscalatedBotWorkRequest? = null,
+    matchedRequest: ThreadRequest.BotWorkRequest? = null,
+    item: BotWorkApprovalItem? = null,
+    directWorkRequest: ThreadRequest? = null,
+    workHostId: String? = null,
+    workHostOnline: Boolean = isOnline,
+    matchingBotRequest: BotRequest? = null,
+    directRestrictedByHost: Boolean = false,
     isLoading: Boolean,
     fetchError: String?,
 ): BotWorkDockMode {
-    if (!isOnline) return BotWorkDockMode.Offline
     val botMainSessionId = bot.mainSessionId?.takeIf { it.isNotBlank() }
     val mainChatId = resolveBotMainChatId(bot)
-    if (matchedRequest != null && botMainSessionId != null) {
-        val needsFullSheet = matchedRequest.entry.permission?.elicitation != null
+    val effectiveEscalated = matchedEscalated ?: matchedRequest?.let { req ->
+        botMainSessionId?.let { EscalatedBotWorkRequest(sessionId = it, request = req) }
+    }
+    if (effectiveEscalated != null) {
+        if (!isOnline) return BotWorkDockMode.Offline
+        val needsFullSheet = effectiveEscalated.request.entry.permission?.elicitation != null
         return if (needsFullSheet && !isViewingBotMainChat) {
             BotWorkDockMode.SwitchToMainChat(mainChatId = mainChatId)
         } else {
-            BotWorkDockMode.DirectAnswer(request = matchedRequest, mainSessionId = botMainSessionId)
+            BotWorkDockMode.DirectAnswer(
+                request = effectiveEscalated.request,
+                trackingHostId = botHomeHostId,
+                trackingSessionId = effectiveEscalated.sessionId,
+                targetHostId = botHomeHostId,
+                targetSessionId = effectiveEscalated.sessionId,
+            )
         }
     }
+    val workSessionId = item?.workSessionId?.takeIf { it.isNotBlank() }
+    if (directWorkRequest != null && workSessionId != null && !workHostId.isNullOrBlank()) {
+        val route = resolveBotWorkApprovalRoute(
+            isBotWorkSession = true,
+            request = directWorkRequest,
+            workHostId = workHostId,
+            workSessionId = workSessionId,
+            workRequest = matchingBotRequest,
+            botHomeHostId = botHomeHostId.ifBlank { null },
+            botHomeHostOnline = isOnline,
+            botMainSessionId = item.escalatedSessionId?.takeIf { it.isNotBlank() } ?: botMainSessionId,
+            directRestrictedByHost = directRestrictedByHost,
+        )
+        return when (route) {
+            is BotWorkApprovalRoute.Direct -> {
+                val targetOnline = if (route.targetHostId == botHomeHostId) isOnline else workHostOnline
+                if (!targetOnline) {
+                    BotWorkDockMode.Offline
+                } else if (
+                    directWorkRequest is ThreadRequest.Elicitation &&
+                    !isViewingBotMainChat &&
+                    route.targetSessionId == botMainSessionId
+                ) {
+                    BotWorkDockMode.SwitchToMainChat(mainChatId = mainChatId)
+                } else {
+                    BotWorkDockMode.DirectAnswer(
+                        request = directWorkRequest,
+                        trackingHostId = workHostId,
+                        trackingSessionId = workSessionId,
+                        targetHostId = route.targetHostId,
+                        targetSessionId = route.targetSessionId,
+                        fallbackHostId = route.fallbackHostId,
+                        fallbackSessionId = route.fallbackSessionId,
+                    )
+                }
+            }
+            BotWorkApprovalRoute.FallbackBanner -> {
+                if (!isViewingBotMainChat) {
+                    BotWorkDockMode.SwitchToMainChat(mainChatId = mainChatId)
+                } else {
+                    BotWorkDockMode.RetryInMainChat(error = null)
+                }
+            }
+        }
+    }
+    val anyCandidateOnline = isOnline || (workSessionId != null && workHostOnline)
+    if (!anyCandidateOnline) return BotWorkDockMode.Offline
     if (isLoading) return BotWorkDockMode.Loading
     if (!isViewingBotMainChat) return BotWorkDockMode.SwitchToMainChat(mainChatId = mainChatId)
     return BotWorkDockMode.RetryInMainChat(error = fetchError)
