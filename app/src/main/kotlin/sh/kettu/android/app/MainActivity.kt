@@ -37,6 +37,7 @@ import sh.kettu.android.system.KettuLockCoverScreen
 import sh.kettu.android.system.KettuNotificationManager
 import sh.kettu.android.system.LiveUpdatesController
 import sh.kettu.android.system.RecentsPrivacyBlurOverlay
+import sh.kettu.android.system.SplashThemeSync
 import sh.kettu.android.system.Traces
 import sh.kettu.android.theme.KettuTheme
 import sh.kettu.android.theme.Palette
@@ -93,6 +94,7 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             val ui by appModel.state.collectAsState()
+            LaunchedEffect(ui.appIcon) { SplashThemeSync.sync(this@MainActivity, ui.appIcon) }
 
             KettuTheme(
                 appearance = ui.appearance,

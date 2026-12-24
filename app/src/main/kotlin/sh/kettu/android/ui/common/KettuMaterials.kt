@@ -575,7 +575,12 @@ private fun KettuLegacyGlassIconButton(
                 ) {
                     Text(
                         text = badgeText,
-                        style = GlassBadgeTextStyle,
+                        style = KettuType.tag.copy(
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
                         color = resolvedBadgeFg,
                         maxLines = 1,
                         softWrap = false,
@@ -856,12 +861,13 @@ enum class KettuRaise {
 
 private val DarkSurfaceGlassTint = Color(0xFF242428)
 private val BadgePillShape = RoundedCornerShape(999.dp)
-private val GlassBadgeTextStyle = KettuType.tag.copy(
-    fontSize = 9.5.sp,
-    lineHeight = 11.sp,
-    fontWeight = FontWeight.Bold,
-    fontFeatureSettings = "tnum",
-)
+private val GlassBadgeTextStyle: androidx.compose.ui.text.TextStyle
+    @Composable get() = KettuType.tag.copy(
+        fontSize = 9.5.sp,
+        lineHeight = 11.sp,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum",
+    )
 private val DarkGlassRimBrush = Brush.verticalGradient(
     listOf(
         Color.White.copy(alpha = 0.22f),

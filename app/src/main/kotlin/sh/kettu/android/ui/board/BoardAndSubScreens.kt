@@ -79,7 +79,9 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.composer.pickMode
 import sh.kettu.android.ui.files.buildHighlightedLines
+import sh.kettu.android.ui.main.RegisterTabletWorkbenchHeader
 import sh.kettu.android.ui.main.SecondaryTopBar
+import sh.kettu.android.ui.main.TabletWorkbenchHeaderAction
 import sh.kettu.android.ui.swarm.SwarmMemberMark
 import sh.kettu.android.ui.swarm.SwarmMemberStatusIndicator
 import sh.kettu.android.ui.swarm.SwarmUiCoordinator
@@ -141,6 +143,7 @@ fun BoardPanelScreen(
     sessionRef: SessionRef,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    embedded: Boolean = false,
 ) {
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
@@ -212,37 +215,54 @@ fun BoardPanelScreen(
         if (waitingAgents.isNotEmpty()) add(KettuStrings.tf("%lld needs you", waitingAgents.size))
     }.joinToString(" · ").ifEmpty { null }
 
+    val refreshBoard: () -> Unit = {
+        sessionModel.reloadSnapshot()
+        scope.launch {
+            host.refreshAll()
+            runCatching {
+                artifacts = host.client.artifacts().filter {
+                    it.sessionId == sessionRef.sessionId && it.deletedAt == null
+                }
+            }
+        }
+    }
+
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        subtitle = subtitle,
+        actions = listOf(
+            TabletWorkbenchHeaderAction(
+                id = "board_refresh",
+                icon = KettuIcon.Refresh,
+                contentDescription = KettuStrings.t("Refresh"),
+                onClick = refreshBoard,
+            ),
+        ),
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.desk)
             .navigationBarsPadding(),
     ) {
-        SecondaryTopBar(
-            title = KettuStrings.t("Board"),
-            subtitle = subtitle,
-            onBack = onBack,
-            trailing = {
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Refresh,
-                    contentDescription = KettuStrings.t("Refresh"),
-                    onClick = {
-                        sessionModel.reloadSnapshot()
-                        scope.launch {
-                            host.refreshAll()
-                            runCatching {
-                                artifacts = host.client.artifacts().filter {
-                                    it.sessionId == sessionRef.sessionId && it.deletedAt == null
-                                }
-                            }
-                        }
-                    },
-                    touchSize = 40.dp,
-                    iconSize = 16.dp,
-                    tint = colors.ink,
-                )
-            },
-        )
+        if (!embedded) {
+            SecondaryTopBar(
+                title = KettuStrings.t("Board"),
+                subtitle = subtitle,
+                onBack = onBack,
+                trailing = {
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Refresh,
+                        contentDescription = KettuStrings.t("Refresh"),
+                        onClick = refreshBoard,
+                        touchSize = 40.dp,
+                        iconSize = 16.dp,
+                        tint = colors.ink,
+                    )
+                },
+            )
+        }
 
         val isEmpty = subAgents.isEmpty() && bgTasks.isEmpty() && artifacts.isEmpty()
         if (isEmpty) {
@@ -679,6 +699,7 @@ fun SubSessionsPanelScreen(
     sessionRef: SessionRef,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    embedded: Boolean = false,
 ) {
     val colors = Palette.colors
     val hostUi by host.state.collectAsState()
@@ -716,27 +737,42 @@ fun SubSessionsPanelScreen(
         if (runningCount > 0) add(KettuStrings.tf("%lld running", runningCount))
     }.joinToString(" · ").ifEmpty { null }
 
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        subtitle = subtitle,
+        actions = listOf(
+            TabletWorkbenchHeaderAction(
+                id = "subsessions_new",
+                icon = KettuIcon.Plus,
+                contentDescription = KettuStrings.t("New sub-session"),
+                onClick = { onNavigate(AppRoute.NewSubSession(sessionRef)) },
+            ),
+        ),
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.desk)
             .navigationBarsPadding(),
     ) {
-        SecondaryTopBar(
-            title = KettuStrings.t("Sub-sessions"),
-            subtitle = subtitle,
-            onBack = onBack,
-            trailing = {
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Plus,
-                    contentDescription = KettuStrings.t("New sub-session"),
-                    onClick = { onNavigate(AppRoute.NewSubSession(sessionRef)) },
-                    touchSize = 40.dp,
-                    iconSize = 18.dp,
-                    tint = colors.ink,
-                )
-            },
-        )
+        if (!embedded) {
+            SecondaryTopBar(
+                title = KettuStrings.t("Sub-sessions"),
+                subtitle = subtitle,
+                onBack = onBack,
+                trailing = {
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Plus,
+                        contentDescription = KettuStrings.t("New sub-session"),
+                        onClick = { onNavigate(AppRoute.NewSubSession(sessionRef)) },
+                        touchSize = 40.dp,
+                        iconSize = 18.dp,
+                        tint = colors.ink,
+                    )
+                },
+            )
+        }
 
         if (children.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
@@ -1240,6 +1276,7 @@ fun ModelRequestsPanelScreen(
     host: HostModel,
     sessionRef: SessionRef,
     onBack: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val colors = Palette.colors
     val clipboard = LocalClipboardManager.current
@@ -1324,6 +1361,20 @@ fun ModelRequestsPanelScreen(
     }
 
     val totalCount = overview?.requests ?: turns.sumOf { it.requests.size }
+    val subtitle = if (!loading && !unavailable) KettuStrings.tf("%lld requests", totalCount) else null
+
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        subtitle = subtitle,
+        actions = listOf(
+            TabletWorkbenchHeaderAction(
+                id = "requests_refresh",
+                icon = KettuIcon.Refresh,
+                contentDescription = KettuStrings.t("Refresh"),
+                onClick = { scope.launch { loadInitial() } },
+            ),
+        ),
+    )
 
     Column(
         modifier = Modifier
@@ -1331,21 +1382,23 @@ fun ModelRequestsPanelScreen(
             .background(colors.desk)
             .navigationBarsPadding(),
     ) {
-        SecondaryTopBar(
-            title = KettuStrings.t("Requests"),
-            subtitle = if (!loading && !unavailable) KettuStrings.tf("%lld requests", totalCount) else null,
-            onBack = onBack,
-            trailing = {
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Refresh,
-                    contentDescription = KettuStrings.t("Refresh"),
-                    onClick = { scope.launch { loadInitial() } },
-                    touchSize = 40.dp,
-                    iconSize = 16.dp,
-                    tint = colors.ink,
-                )
-            },
-        )
+        if (!embedded) {
+            SecondaryTopBar(
+                title = KettuStrings.t("Requests"),
+                subtitle = subtitle,
+                onBack = onBack,
+                trailing = {
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Refresh,
+                        contentDescription = KettuStrings.t("Refresh"),
+                        onClick = { scope.launch { loadInitial() } },
+                        touchSize = 40.dp,
+                        iconSize = 16.dp,
+                        tint = colors.ink,
+                    )
+                },
+            )
+        }
 
         when {
             loading -> {

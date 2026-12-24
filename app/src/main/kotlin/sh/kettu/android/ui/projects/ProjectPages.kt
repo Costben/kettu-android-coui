@@ -85,6 +85,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.bots.BotAvatarView
@@ -178,6 +179,7 @@ import sh.kettu.kit.client.setWorktreeSettings
 import sh.kettu.kit.client.worktreeSettings
 import sh.kettu.kit.model.BotView
 import sh.kettu.kit.model.GitStatus
+import sh.kettu.kit.model.KettuThemeBackgroundRegion
 import sh.kettu.kit.model.LastTurn
 import sh.kettu.kit.model.Project
 import sh.kettu.kit.model.ProjectSessionGroup
@@ -421,6 +423,7 @@ fun ProjectPageScreen(
                 .fillMaxSize()
                 .background(colors.app),
         ) {
+            // Its own haze source below the list, so the bottom capsule blurs the theme image too.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -428,6 +431,10 @@ fun ProjectPageScreen(
                     .background(colors.app)
                     .kettuHazeSource(hazeState),
             ) {
+                ThemeBackgroundLayer(
+                    region = KettuThemeBackgroundRegion.WINDOW,
+                    modifier = Modifier.kettuHazeSource(hazeState, zIndex = -1f),
+                )
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (activePath != null && project == null) {
                         Box(
@@ -703,34 +710,34 @@ fun ProjectPageScreen(
                             onRemoveProject = { removingOpen = true },
                         )
                     }
-                }
 
-                // Floating Liquid Glass bottom capsule: "New session in <Project>" + default model pill
-                if (activePath == null || project != null) {
-                    ProjectNewSessionBar(
-                        title = if (project != null) {
-                            KettuStrings.tf("New session in %@", project.name)
-                        } else {
-                            KettuStrings.t("New session")
-                        },
-                        agentBadge = defaultAgentBadge,
-                        enabled = online && project?.missing != true,
-                        onClick = {
-                            onNavigate(
-                                AppRoute.NewSession(
-                                    NewSessionTarget(
-                                        hostId = host.id,
-                                        projectPath = activePath,
-                                        noProject = activePath == null,
+                    // Floating Liquid Glass bottom capsule: "New session in <Project>" + default model pill
+                    if (activePath == null || project != null) {
+                        ProjectNewSessionBar(
+                            title = if (project != null) {
+                                KettuStrings.tf("New session in %@", project.name)
+                            } else {
+                                KettuStrings.t("New session")
+                            },
+                            agentBadge = defaultAgentBadge,
+                            enabled = online && project?.missing != true,
+                            onClick = {
+                                onNavigate(
+                                    AppRoute.NewSession(
+                                        NewSessionTarget(
+                                            hostId = host.id,
+                                            projectPath = activePath,
+                                            noProject = activePath == null,
+                                        ),
                                     ),
-                                ),
-                            )
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    )
+                                )
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1491,7 +1498,7 @@ private fun ProjectTreeNodeItem(
             leadingActions = leadingActions,
             trailingActions = trailingActions,
             contentBackground = colors.app,
-            idleBackground = colors.app,
+            idleBackground = Color.Transparent,
             modifier = Modifier.dustAnchor(key = dustKey, part = DustPart.Primary, background = colors.app),
         ) { isRevealed, close ->
             Box {

@@ -959,7 +959,7 @@ fun HostDashboardScreen(
                         enabled = online,
                         onClick = { onNavigate(AppRoute.HostManage(host.id, HostManagePage.Memory)) },
                     )
-                    if (remoteDesktopStatus?.supported == true) {
+                    if (remoteDesktopStatus?.isOffered == true) {
                         HostCardDivider()
                         RemoteDesktopHostNavEntry(
                             status = remoteDesktopStatus,
@@ -1081,13 +1081,14 @@ fun HostDashboardScreen(
                 if (next.isEmpty()) return@KettuCouiInputDialog
                 renameDraft = next
                 showRenameDialog = false
+                app.setHostDisplayName(host.id, next)
                 scope.launch {
-                    runCatching {
-                        host.client.updateHostSettings(HostSettingsPatch().hostName(next))
-                        app.showToast(KettuStrings.t("Renamed"))
-                    }.onFailure { err ->
-                        app.showToast(err.message ?: KettuStrings.t("Couldn't rename"))
+                    if (online) {
+                        runCatching {
+                            host.client.updateHostSettings(HostSettingsPatch().hostName(next))
+                        }
                     }
+                    app.showToast(KettuStrings.t("Renamed"))
                 }
             },
         )
@@ -1877,7 +1878,8 @@ fun HostProjectsScreen(
                                 } else {
                                     ProjectIconMark(
                                         icon = project.icon,
-                                        size = if (project.icon is ProjectIcon.Image) 26.dp else 19.dp,
+                                        size = 19.dp,
+                                        imageSize = 26.dp,
                                         defaultTint = colors.folder,
                                         iconDefaultTint = colors.iconInk,
                                         isRepository = project.isRepository,
@@ -2263,7 +2265,8 @@ fun ProjectDetailScreen(
                         ) {
                             ProjectIconMark(
                                 icon = project.icon,
-                                size = if (project.icon is ProjectIcon.Image) 30.dp else 22.dp,
+                                size = 22.dp,
+                                imageSize = 30.dp,
                                 defaultTint = colors.folder,
                                 iconDefaultTint = colors.iconInk,
                                 isRepository = project.isRepository,

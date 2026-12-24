@@ -424,7 +424,8 @@ internal fun ProjectTile(
         if (project != null) {
             ProjectIconMark(
                 icon = project.icon,
-                size = if (project.icon is ProjectIcon.Image) 26.dp else 19.dp,
+                size = 19.dp,
+                imageSize = (size * 0.70f).coerceAtLeast(19.dp),
                 isRepository = project.isRepository,
             )
         } else {

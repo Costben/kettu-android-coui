@@ -1,10 +1,8 @@
 package sh.kettu.android.ui.common
 
-import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import android.util.Base64
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,10 +33,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,12 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -74,16 +71,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.parseSvgPathSafe
-import sh.kettu.kit.model.PROJECT_ICON_IMAGE_MAX_BYTES
 import sh.kettu.kit.model.Project
 import sh.kettu.kit.model.ProjectIcon
 import sh.kettu.kit.model.ProjectIconColor
@@ -555,57 +549,17 @@ fun DashedFolderMark(
     }
 }
 
-/** Lightweight LRU cache (with negative caching) for decoded host-hydrated `ProjectIcon.Image` bitmaps. */
-private object ProjectImageIconCache {
-    private const val MAX_ENTRIES = 128
-    private const val MAX_DIMENSION_PX = 256
-
-    sealed interface Entry {
-        data class Ready(val bitmap: ImageBitmap) : Entry
-        data object Failed : Entry
-    }
-
-    private val map = object : LinkedHashMap<String, Entry>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?): Boolean =
-            size > MAX_ENTRIES
-    }
-
-    fun peek(dataUrl: String): Entry? = synchronized(map) { map[dataUrl] }
-
-    suspend fun decode(dataUrl: String): Entry {
-        peek(dataUrl)?.let { return it }
-        val parsed = ProjectIcon.parseImageDataUrl(dataUrl)
-        if (parsed == null || (parsed.mimeType != "image/png" && parsed.mimeType != "image/webp")) {
-            synchronized(map) { map[dataUrl] = Entry.Failed }
-            return Entry.Failed
-        }
-        val bitmap = withContext(Dispatchers.Default) {
-            runCatching {
-                val bytes = Base64.decode(parsed.base64, Base64.DEFAULT)
-                if (bytes.isEmpty() || bytes.size > PROJECT_ICON_IMAGE_MAX_BYTES) return@runCatching null
-                if (!ProjectIcon.matchesRasterMagic(parsed.mimeType, bytes)) return@runCatching null
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                if (bounds.outWidth !in 1..MAX_DIMENSION_PX || bounds.outHeight !in 1..MAX_DIMENSION_PX) {
-                    return@runCatching null
-                }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            }.getOrNull()
-        }
-        val entry = if (bitmap != null) Entry.Ready(bitmap) else Entry.Failed
-        synchronized(map) { map[dataUrl] = entry }
-        return entry
-    }
-}
+/** Computes the rounded-square corner radius for custom image project icons (~25% of side, min 3dp). */
+internal fun projectIconImageCornerRadius(size: Dp): Dp = (size * 0.25f).coerceAtLeast(3.dp)
 
 @Composable
-private fun ProjectIconFallbackMark(
-    modifier: Modifier,
+private fun ProjectIconFallback(
     size: Dp,
     defaultTint: Color,
     fallbackIcon: KettuIcon,
     isRepository: Boolean,
     useTwoToneFolder: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     if (useTwoToneFolder && (fallbackIcon == KettuIcon.Folder || fallbackIcon == KettuIcon.Branch)) {
         ProjectFolderMark(
@@ -627,20 +581,22 @@ private fun ProjectIconFallbackMark(
  * Renders a project's visual icon consistently across Home, Projects list, Project detail,
  * New session picker, Search, Artifacts, Routines, Board, Bots, Session top bar, and Composer tray.
  *
- * - When [icon] is null (or an image icon without a decodable payload) and [useTwoToneFolder] is
- *   true for folder/branch fallbacks, renders [ProjectFolderMark] (with a white Git branch emblem
- *   when [isRepository] is true).
+ * - When [icon] is null and [useTwoToneFolder] is true for folder/branch fallbacks, renders
+ *   [ProjectFolderMark] (with a white Git branch emblem when [isRepository] is true).
  * - When [icon] is null otherwise, falls back to [fallbackIcon] with [defaultTint].
  * - When [icon] is a built-in icon, uses its mapped vector glyph and preset theme color
  *   (or [iconDefaultTint] when no preset color is selected).
  * - When [icon] is an emoji, renders it centered inside an exact [size] square without clipping.
- * - When [icon] is a cached image, decodes and renders the raster bitmap with rounded clipping.
+ * - When [icon] is a custom image, decodes its `dataUrl` asynchronously off the main thread via
+ *   [ProjectIconImageRegistry], clips it cleanly to a rounded square of [imageSize], and falls
+ *   back to the default folder/Git branch icon when `dataUrl` is absent or decoding fails.
  */
 @Composable
 fun ProjectIconMark(
     icon: ProjectIcon?,
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,
+    imageSize: Dp = size,
     defaultTint: Color = Palette.colors.folder,
     iconDefaultTint: Color = Palette.colors.iconInk,
     fallbackIcon: KettuIcon = KettuIcon.Folder,
@@ -650,13 +606,13 @@ fun ProjectIconMark(
     val colors = Palette.colors
     when (icon) {
         null -> {
-            ProjectIconFallbackMark(
-                modifier = modifier,
+            ProjectIconFallback(
                 size = size,
                 defaultTint = defaultTint,
                 fallbackIcon = fallbackIcon,
                 isRepository = isRepository,
                 useTwoToneFolder = useTwoToneFolder,
+                modifier = modifier,
             )
         }
         is ProjectIcon.Icon -> {
@@ -692,35 +648,52 @@ fun ProjectIconMark(
         }
         is ProjectIcon.Image -> {
             val dataUrl = icon.dataUrl
-            val decoded by produceState<ProjectImageIconCache.Entry?>(
-                initialValue = dataUrl?.let { ProjectImageIconCache.peek(it) },
-                key1 = dataUrl,
-            ) {
-                if (value == null && dataUrl != null) {
-                    value = ProjectImageIconCache.decode(dataUrl)
-                }
-            }
-            val bitmap = (decoded as? ProjectImageIconCache.Entry.Ready)?.bitmap
-            if (bitmap != null) {
-                val cornerRadius = (size * 0.22f).coerceAtLeast(3.dp)
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.Medium,
-                    modifier = modifier
-                        .size(size)
-                        .clip(RoundedCornerShape(cornerRadius)),
-                )
-            } else {
-                ProjectIconFallbackMark(
-                    modifier = modifier,
+            if (dataUrl.isNullOrEmpty()) {
+                ProjectIconFallback(
                     size = size,
                     defaultTint = defaultTint,
                     fallbackIcon = fallbackIcon,
                     isRepository = isRepository,
                     useTwoToneFolder = useTwoToneFolder,
+                    modifier = modifier,
                 )
+            } else {
+                val cachedEntry = remember(dataUrl) { ProjectIconImageRegistry.peek(dataUrl) }
+                var decodedBitmap by remember(dataUrl) {
+                    mutableStateOf((cachedEntry as? ProjectIconDecodeEntry.Ready)?.bitmap)
+                }
+                LaunchedEffect(dataUrl) {
+                    if (cachedEntry == null) {
+                        decodedBitmap = ProjectIconImageRegistry.load(dataUrl)
+                    }
+                }
+                val bitmap = (cachedEntry as? ProjectIconDecodeEntry.Ready)?.bitmap ?: decodedBitmap
+                if (bitmap != null) {
+                    val cornerRadius = projectIconImageCornerRadius(imageSize)
+                    Box(
+                        modifier = modifier
+                            .size(imageSize)
+                            .clip(RoundedCornerShape(cornerRadius)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            filterQuality = FilterQuality.Medium,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                } else {
+                    ProjectIconFallback(
+                        size = size,
+                        defaultTint = defaultTint,
+                        fallbackIcon = fallbackIcon,
+                        isRepository = isRepository,
+                        useTwoToneFolder = useTwoToneFolder,
+                        modifier = modifier,
+                    )
+                }
             }
         }
     }
@@ -781,7 +754,6 @@ fun ProjectIconPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        dismissible = !saving,
         containerColor = colors.card,
     ) {
         Column(
@@ -808,7 +780,8 @@ fun ProjectIconPickerSheet(
                 ) {
                     ProjectIconMark(
                         icon = draft,
-                        size = if (draft is ProjectIcon.Image) 28.dp else 22.dp,
+                        size = 22.dp,
+                        imageSize = 28.dp,
                         defaultTint = colors.folder,
                         iconDefaultTint = colors.iconInk,
                         isRepository = project.isRepository,

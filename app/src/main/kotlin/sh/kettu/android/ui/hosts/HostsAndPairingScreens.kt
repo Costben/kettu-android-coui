@@ -1248,7 +1248,7 @@ fun HostsListScreen(
                                                     tint = colors.ink3,
                                                 )
                                                 Text(
-                                                    text = hiddenHost.name,
+                                                    text = hiddenHost.effectiveName,
                                                     style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
                                                     color = colors.ink2,
                                                     maxLines = 1,
@@ -3792,7 +3792,7 @@ internal fun PairedHostSuccessSheet(
             }
 
             Text(
-                text = KettuStrings.tf("%@ is added", host.name),
+                text = KettuStrings.tf("%@ is added", host.effectiveName),
                 style = KettuType.navTitle.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.ink,
                 textAlign = TextAlign.Center,
@@ -3822,7 +3822,7 @@ internal fun PairedHostSuccessSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = host.name,
+                                text = host.effectiveName,
                                 style = KettuType.rowTitle.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.ink,
                                 maxLines = 1,
@@ -3851,14 +3851,14 @@ internal fun PairedHostSuccessSheet(
             // D4 strictly pure one-way connection disclosure (never offers a reverse-pair shortcut).
             HostBanner(
                 text = if (KettuStrings.isChinese()) {
-                    "单向连接：此设备可以访问 ${host.name}，${host.name} 不会获得访问此设备的权限。"
+                    "单向连接：此设备可以访问 ${host.effectiveName}，${host.effectiveName} 不会获得访问此设备的权限。"
                 } else {
                     KettuStrings.tf(
                         "%@ This %@ can access %@. %@ does not gain access to this %@.",
                         KettuStrings.t("One-way connection:"),
                         deviceWord,
-                        host.name,
-                        host.name,
+                        host.effectiveName,
+                        host.effectiveName,
                         deviceWord,
                     )
                 },
@@ -3882,9 +3882,9 @@ internal fun PairedHostSuccessSheet(
             ) {
                 Text(
                     text = if (KettuStrings.isChinese()) {
-                        "${host.name} 看到的这台设备"
+                        "${host.effectiveName} 看到的这台设备"
                     } else {
-                        KettuStrings.tf("How %@ sees this %@", host.name, deviceWord)
+                        KettuStrings.tf("How %@ sees this %@", host.effectiveName, deviceWord)
                     },
                     style = KettuType.facts.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
                     color = colors.ink2,
@@ -3909,6 +3909,7 @@ internal fun PairedHostSuccessSheet(
                         savingName = true
                         sheetScope.launch {
                             runCatching { hostModel.client.renameDevice(deviceId, trimmed) }
+                                .onSuccess { hostModel.adoptLocalDeviceNameIfUnset(trimmed) }
                             savingName = false
                             onDone()
                         }

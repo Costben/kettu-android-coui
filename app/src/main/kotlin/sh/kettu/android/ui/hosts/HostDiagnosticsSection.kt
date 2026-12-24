@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostManagePage
@@ -95,7 +97,8 @@ internal fun HostDiagnosticsSection(
     if (!supported) return
 
     var recordingBusy by remember(host.id) { mutableStateOf(false) }
-    var verboseBusy by remember(host.id) { mutableStateOf(false) }
+    var verboseOverlay by remember(host.id) { mutableStateOf(OptimisticOverlayState<Double?>(null)) }
+    val verboseMutex = remember(host.id) { Mutex() }
     var clearingVerbose by remember(host.id) { mutableStateOf(false) }
     var restarting by remember(host.id) { mutableStateOf(false) }
     var confirmClearVerbose by remember(host.id) { mutableStateOf(false) }
@@ -184,7 +187,9 @@ internal fun HostDiagnosticsSection(
                     Spacer(Modifier.height(12.dp))
                 }
                 needsDivider = true
-                val diagSettings = settings.diagnostics ?: HostSettings.Diagnostics()
+                val rawDiagSettings = settings.diagnostics ?: HostSettings.Diagnostics()
+                val effectiveVerboseUntil = verboseOverlay.effectiveOver(rawDiagSettings.verboseUntil)
+                val diagSettings = rawDiagSettings.copy(verboseUntil = effectiveVerboseUntil)
                 val verboseOn = diagSettings.isVerboseActive(nowMs.toDouble())
                 val hoursLeft = diagSettings.verboseHoursLeft(nowMs.toDouble())
                 val canClearVerbose = diagnostics?.canClearVerbose == true
@@ -211,21 +216,30 @@ internal fun HostDiagnosticsSection(
                         }
                         KettuSwitch(
                             checked = verboseOn,
-                            enabled = host.isOnline && !verboseBusy,
+                            enabled = host.isOnline,
                             onCheckedChange = { enable ->
-                                if (verboseBusy) return@KettuSwitch
-                                verboseBusy = true
                                 val until = if (enable) {
                                     floor(System.currentTimeMillis().toDouble()) + HostSettings.Diagnostics.VERBOSE_DURATION_MS
                                 } else {
                                     null
                                 }
+                                val (nextOverlay, token) = verboseOverlay.begin("verboseUntil") { until }
+                                verboseOverlay = nextOverlay
                                 scope.launch {
-                                    runCatching {
-                                        val updated = host.client.updateHostSettings(HostSettingsPatch().verboseUntil(until))
-                                        onSettingsUpdated(updated)
-                                    }.onFailure { onError(it.message ?: KettuStrings.t("Could not save setting")) }
-                                    verboseBusy = false
+                                    verboseMutex.withLock {
+                                        runCatching {
+                                            val updated = host.client.updateHostSettings(HostSettingsPatch().verboseUntil(until))
+                                            verboseOverlay = verboseOverlay.commit(
+                                                key = "verboseUntil",
+                                                token = token,
+                                                updatedServerValue = updated.diagnostics?.verboseUntil,
+                                            )
+                                            onSettingsUpdated(updated)
+                                        }.onFailure { err ->
+                                            verboseOverlay = verboseOverlay.rollback("verboseUntil", token)
+                                            onError(err.message ?: KettuStrings.t("Could not save setting"))
+                                        }
+                                    }
                                 }
                             },
                         )
@@ -246,7 +260,7 @@ internal fun HostDiagnosticsSection(
                             text = if (clearingVerbose) KettuStrings.t("Deleting…") else KettuStrings.t("Delete records"),
                             style = KettuButtonStyle.Subtle,
                             compact = true,
-                            enabled = host.isOnline && !clearingVerbose && !verboseBusy,
+                            enabled = host.isOnline && !clearingVerbose && !verboseOverlay.hasPending,
                             onClick = { confirmClearVerbose = true },
                         )
                     }

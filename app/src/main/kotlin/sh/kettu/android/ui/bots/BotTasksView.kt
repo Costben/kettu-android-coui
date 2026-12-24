@@ -198,11 +198,7 @@ fun BotTasksView(
 
     val bottomDockPadding = if (sections.notDone.isNotEmpty()) 116.dp else 28.dp
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
@@ -424,7 +420,7 @@ fun BotTasksView(
                         onOpenedKeyChange = { openedSwipeKey = it },
                         trailingActions = actions,
                         contentBackground = colors.card,
-                        idleBackground = colors.app,
+                        idleBackground = Color.Transparent,
                         modifier = Modifier.clip(cardShape),
                     ) { isRevealed, close ->
                         BotTaskRequestRow(

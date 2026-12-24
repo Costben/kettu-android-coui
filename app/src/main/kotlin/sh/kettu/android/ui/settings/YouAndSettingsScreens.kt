@@ -2279,7 +2279,6 @@ private fun InputSettingsSubScreen(
     SettingsLazyPage(
         title = KettuStrings.t("Input"),
         onBack = onBack,
-        topPadding = 12.dp,
     ) {
             item(key = "input_keyboard") {
                 SettingsGroupSection(
@@ -2324,7 +2323,7 @@ private fun InputSettingsSubScreen(
                         },
                         onClick = { app.setRunningSendMode(RunningSendMode.QUEUE) },
                     )
-                    SettingsRowDivider()
+                    SettingsRowDivider(startIndent = 14.dp)
                     SettingsItemRow(
                         title = KettuStrings.t("Send now"),
                         subtitle = KettuStrings.t("Sends into this turn right away when the agent supports it."),

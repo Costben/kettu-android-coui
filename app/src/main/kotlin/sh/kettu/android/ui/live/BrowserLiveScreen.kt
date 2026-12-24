@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +82,9 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.SiteIconBadge
 import sh.kettu.android.ui.common.kettuGlass
+import sh.kettu.android.ui.main.RegisterTabletWorkbenchHeader
 import sh.kettu.android.ui.main.SecondaryTopBar
+import sh.kettu.android.ui.main.TabletWorkbenchHeaderAction
 import sh.kettu.kit.model.BrowserPageSizePreset
 import sh.kettu.kit.model.BrowserViewportFit
 import sh.kettu.kit.model.SessionBrowserTab
@@ -204,6 +207,86 @@ fun BrowserLiveScreen(
             "https://$trimmed"
         }
     }
+
+    val activeTabMenu: @Composable () -> Unit = {
+        activeTab?.let { tab ->
+            BrowserTabMenu(
+                expanded = moreMenuOpen,
+                anchor = null,
+                tab = tab,
+                agentName = agentName,
+                currentPreset = pageSizePreset,
+                onDismiss = { moreMenuOpen = false },
+                onSelectPreset = { preset ->
+                    pageSizePreset = preset
+                    runBrowserRpc { host.client.browserSetPageSize(sessionRef.sessionId, tab.id, preset) }
+                },
+                onReload = { runBrowserRpc { host.client.browserReload(sessionRef.sessionId, tab.id) } },
+                onReference = {
+                    session.referenceBrowserTab(tab)
+                    app.showToast(KettuStrings.t("Referenced in conversation"))
+                },
+                onOpenExternal = {
+                    tab.webUrl?.let { url ->
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    }
+                },
+                onCopyLink = {
+                    val link = tab.webUrl ?: tab.url
+                    if (link.isNotEmpty()) {
+                        clipboard.setText(AnnotatedString(link))
+                        app.showToast(KettuStrings.t("Link copied"))
+                    }
+                },
+                onRevoke = {
+                    controlController.revokeAccess(tab.id)
+                },
+                onCloseTab = {
+                    controlController.closeTab(tab.id)
+                },
+            )
+        }
+    }
+
+    val newTabActionState = rememberUpdatedState<() -> Unit>({
+        runBrowserRpc { host.client.browserNewTab(sessionRef.sessionId) }
+    })
+    val activeTabMenuState = rememberUpdatedState(activeTabMenu)
+    val stableActiveTabMenu: @Composable () -> Unit = remember {
+        { if (moreMenuOpen) activeTabMenuState.value() }
+    }
+    val hasActiveTab = activeTab != null
+    val newTabLabel = KettuStrings.t("New tab")
+    val moreLabel = KettuStrings.t("More")
+    val embeddedHeaderActions = remember(hasActiveTab, newTabLabel, moreLabel) {
+        buildList {
+            add(
+                TabletWorkbenchHeaderAction(
+                    id = "browser_new_tab",
+                    icon = KettuIcon.Plus,
+                    contentDescription = newTabLabel,
+                    onClick = { newTabActionState.value() },
+                ),
+            )
+            if (hasActiveTab) {
+                add(
+                    TabletWorkbenchHeaderAction(
+                        id = "browser_more",
+                        icon = KettuIcon.More,
+                        contentDescription = moreLabel,
+                        onClick = { moreMenuOpen = true },
+                        menuContent = stableActiveTabMenu,
+                    ),
+                )
+            }
+        }
+    }
+
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        subtitle = subtitle,
+        actions = embeddedHeaderActions,
+    )
 
     Column(
         modifier = Modifier
@@ -356,6 +439,24 @@ fun BrowserLiveScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (embedded) {
+                    Box(
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(colors.card)
+                            .border(0.5.dp, colors.line, RoundedCornerShape(9.dp))
+                            .clickable { showAllTabsSheet = true }
+                            .padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = tabs.size.toString(),
+                            style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.ink,
+                        )
+                    }
+                }
                 tabs.forEach { tab ->
                     val isSel = tab.id == activeTab?.id
                     SurfaceTabPill(
@@ -709,7 +810,7 @@ private fun BrowserNavIconButton(
 @Composable
 private fun BrowserTabMenu(
     expanded: Boolean,
-    anchor: CouiMenuAnchor,
+    anchor: CouiMenuAnchor? = null,
     tab: SessionBrowserTab,
     agentName: String,
     currentPreset: BrowserPageSizePreset,

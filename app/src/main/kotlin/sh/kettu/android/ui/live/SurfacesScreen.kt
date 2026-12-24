@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,7 +125,9 @@ import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.devices.DeviceVideoDecoder
+import sh.kettu.android.ui.main.RegisterTabletWorkbenchHeader
 import sh.kettu.android.ui.main.SecondaryTopBar
+import sh.kettu.android.ui.main.TabletWorkbenchHeaderAction
 import sh.kettu.android.ui.terminal.TERMINAL_CTRL_C
 import sh.kettu.android.ui.terminal.TERMINAL_ENTER
 import sh.kettu.android.ui.terminal.TerminalCanvasView
@@ -712,6 +715,263 @@ fun SurfacesPanelScreen(
     }
 
     AllowLandscapeEffect(enabled = activeDevice != null)
+
+    val addSurfaceDropdownMenu: @Composable () -> Unit = {
+        val addMenuItems = buildList {
+            add(
+                KettuCouiMenuItem(
+                    id = "new_terminal",
+                    label = KettuStrings.t("New terminal"),
+                    icon = KettuIcon.Terminal,
+                    onClick = {
+                        scope.launch {
+                            runCatching {
+                                reopenTerminalsIfNeeded()
+                                val g = viewportGridSize
+                                val created = host.terminals.create(
+                                    projectPath = projectPath,
+                                    cols = g?.cols ?: TerminalEmulator.DEFAULT_COLS,
+                                    rows = g?.rows ?: TerminalEmulator.DEFAULT_ROWS,
+                                    sessionId = sessionRef.sessionId,
+                                )
+                                termTabsState.upsert(created)
+                                publishTerminals()
+                                activeTab = ActiveSurfaceTab.Terminal(created.id)
+                            }.onFailure { err ->
+                                handleTerminalRpcFailure(err)
+                                app.showToast(err.message ?: KettuStrings.t("Couldn't open terminal"))
+                            }
+                        }
+                    },
+                ),
+            )
+            if (allDevices.isNotEmpty()) {
+                add(
+                    KettuCouiMenuItem(
+                        id = "__devices_header__",
+                        label = KettuStrings.tf("Devices on %@", hostUi.name),
+                        labelStyle = KettuType.tag,
+                        labelColor = colors.ink3,
+                        enabled = false,
+                        dividerBefore = true,
+                    ),
+                )
+                allDevices.forEach { dev ->
+                    val openedHere = dev.sessionId == sessionRef.sessionId
+                    val meta = listOfNotNull(
+                        dev.osVersion,
+                        if (openedHere) KettuStrings.t("Open") else dev.state.name.lowercase(),
+                    ).joinToString(" · ")
+                    add(
+                        KettuCouiMenuItem(
+                            id = "dev_${dev.id}",
+                            label = dev.name,
+                            subtitle = meta,
+                            icon = if (dev.kind == MobileDevice.Kind.PHYSICAL) KettuIcon.Phone else KettuIcon.Devices,
+                            iconTint = if (openedHere) colors.control else colors.iconInk,
+                            onClick = {
+                                scope.launch {
+                                    if (openedHere) {
+                                        activeTab = ActiveSurfaceTab.Device(dev.id)
+                                    } else {
+                                        runCatching {
+                                            val opened = host.devices.open(dev.id, sessionRef.sessionId)
+                                            allDevices = host.devices.list()
+                                            activeTab = ActiveSurfaceTab.Device(opened.id)
+                                        }.onFailure { err ->
+                                            app.showToast(err.message ?: KettuStrings.t("Couldn't open device"))
+                                        }
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+        KettuCouiMoreMenu(
+            expanded = addMenuOpen,
+            onDismissRequest = { addMenuOpen = false },
+            items = addMenuItems,
+        )
+    }
+
+    val moreSurfaceDropdownMenu: @Composable () -> Unit = {
+        val moreItems = buildList {
+            if (activeTerminal != null) {
+                val term = activeTerminal
+                add(
+                    KettuCouiMenuItem(
+                        id = "term_rename",
+                        label = KettuStrings.t("Rename"),
+                        icon = KettuIcon.Rename,
+                        onClick = {
+                            renamingTerminal = term
+                            renameDraft = term.givenName.orEmpty()
+                        },
+                    ),
+                )
+                if (term.agentAllowed == true) {
+                    add(
+                        KettuCouiMenuItem(
+                            id = "term_revoke",
+                            label = KettuStrings.tf("Stop %@ using it", agentName),
+                            icon = KettuIcon.Stop,
+                            iconTint = colors.warning,
+                            onClick = {
+                                scope.launch {
+                                    runCatching { host.client.revokeTerminalAccess(sessionRef.sessionId, term.id) }
+                                }
+                            },
+                        ),
+                    )
+                }
+                add(
+                    KettuCouiMenuItem(
+                        id = "term_close",
+                        label = KettuStrings.t("Close terminal"),
+                        icon = KettuIcon.Close,
+                        iconTint = colors.dangerStrong,
+                        dividerBefore = true,
+                        onClick = { closeTerminal(term, selectFallback = true) },
+                    ),
+                )
+            } else if (activeDevice != null) {
+                val dev = activeDevice
+                add(
+                    KettuCouiMenuItem(
+                        id = "dev_screenshot",
+                        label = KettuStrings.t("Screenshot"),
+                        icon = KettuIcon.Screenshot,
+                        onClick = {
+                            scope.launch {
+                                runCatching {
+                                    val png = host.devices.screenshot(dev.id, sessionRef.sessionId)
+                                    saveDeviceScreenshot(context, dev.name, png)
+                                    app.showToast(KettuStrings.t("Screenshot saved"))
+                                }.onFailure { err ->
+                                    app.showToast(err.message ?: KettuStrings.t("Screenshot failed"))
+                                }
+                            }
+                        },
+                    ),
+                )
+                add(
+                    KettuCouiMenuItem(
+                        id = "dev_type",
+                        label = KettuStrings.t("Type on the device"),
+                        icon = KettuIcon.Keyboard,
+                        onClick = { showDeviceTypeBar = !showDeviceTypeBar },
+                    ),
+                )
+                add(
+                    KettuCouiMenuItem(
+                        id = "dev_keys",
+                        label = KettuStrings.t("Hardware keys"),
+                        icon = KettuIcon.Command,
+                        onClick = { showHardwareKeysSheet = true },
+                    ),
+                )
+                if (dev.isVirtual) {
+                    val nextDark = deviceAppearance != "dark"
+                    add(
+                        KettuCouiMenuItem(
+                            id = "dev_appearance",
+                            label = if (nextDark) KettuStrings.t("Dark appearance") else KettuStrings.t("Light appearance"),
+                            icon = if (nextDark) KettuIcon.Moon else KettuIcon.Sun,
+                            onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        host.devices.setAppearance(dev.id, sessionRef.sessionId, dark = nextDark)
+                                        deviceAppearance = if (nextDark) "dark" else "light"
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                }
+                add(
+                    KettuCouiMenuItem(
+                        id = "dev_disconnect",
+                        label = KettuStrings.t("Disconnect"),
+                        icon = KettuIcon.Unlink,
+                        dividerBefore = true,
+                        onClick = {
+                            scope.launch {
+                                runCatching {
+                                    host.devices.close(dev.id, sessionRef.sessionId, shutdown = false)
+                                    allDevices = host.devices.list()
+                                    activeTab = terminals.firstOrNull()?.let { ActiveSurfaceTab.Terminal(it.id) }
+                                }
+                            }
+                        },
+                    ),
+                )
+                if (dev.isVirtual) {
+                    add(
+                        KettuCouiMenuItem(
+                            id = "dev_shutdown",
+                            label = KettuStrings.t("Shut down"),
+                            icon = KettuIcon.Power,
+                            iconTint = colors.dangerStrong,
+                            onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        host.devices.close(dev.id, sessionRef.sessionId, shutdown = true)
+                                        allDevices = host.devices.list()
+                                        activeTab = terminals.firstOrNull()?.let { ActiveSurfaceTab.Terminal(it.id) }
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+        KettuCouiMoreMenu(
+            expanded = moreMenuOpen,
+            onDismissRequest = { moreMenuOpen = false },
+            items = moreItems,
+        )
+    }
+
+    val addMenuState = rememberUpdatedState(addSurfaceDropdownMenu)
+    val moreMenuState = rememberUpdatedState(moreSurfaceDropdownMenu)
+    val stableAddMenu: @Composable () -> Unit = remember { { if (addMenuOpen) addMenuState.value() } }
+    val stableMoreMenu: @Composable () -> Unit = remember { { if (moreMenuOpen) moreMenuState.value() } }
+    val hasActiveSurface = activeTerminal != null || activeDevice != null
+    val addLabel = KettuStrings.t("Add")
+    val moreLabel = KettuStrings.t("More")
+    val embeddedHeaderActions = remember(hasActiveSurface, addLabel, moreLabel) {
+        buildList {
+            add(
+                TabletWorkbenchHeaderAction(
+                    id = "surfaces_add",
+                    icon = KettuIcon.Plus,
+                    contentDescription = addLabel,
+                    onClick = { addMenuOpen = true },
+                    menuContent = stableAddMenu,
+                ),
+            )
+            if (hasActiveSurface) {
+                add(
+                    TabletWorkbenchHeaderAction(
+                        id = "surfaces_more",
+                        icon = KettuIcon.More,
+                        contentDescription = moreLabel,
+                        onClick = { moreMenuOpen = true },
+                        menuContent = stableMoreMenu,
+                    ),
+                )
+            }
+        }
+    }
+
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        subtitle = subtitle,
+        actions = embeddedHeaderActions,
+    )
 
     Column(
         modifier = Modifier

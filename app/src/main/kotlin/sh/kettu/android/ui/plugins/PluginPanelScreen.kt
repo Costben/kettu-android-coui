@@ -72,7 +72,10 @@ import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.ui.common.kettuGlass
+import sh.kettu.android.ui.main.LocalTabletWorkbenchHeaderSlot
+import sh.kettu.android.ui.main.RegisterTabletWorkbenchHeader
 import sh.kettu.android.ui.main.SecondaryTopBar
+import sh.kettu.android.ui.main.TabletWorkbenchHeaderAction
 import sh.kettu.kit.client.installedPanelPlugins
 import sh.kettu.kit.client.pluginPanelViewAction
 import sh.kettu.kit.client.pluginPanelViewDataStrings
@@ -256,6 +259,59 @@ fun PluginPanelScreen(
         ?: currentFrame.panelId.viewId
     val subtitle = plugin?.contents?.shownTitle(locale)?.takeIf { it != screenTitle }
         ?: panelHostState.name
+    val headerSlot = LocalTabletWorkbenchHeaderSlot.current
+
+    val moreDropdownMenu: @Composable () -> Unit = {
+        val menuItems = buildList {
+            if (onOpenPluginSettings != null) {
+                add(
+                    sh.kettu.android.ui.common.KettuCouiMenuItem(
+                        id = "settings",
+                        label = KettuStrings.t("Plugin settings"),
+                        icon = KettuIcon.Settings,
+                    ) { onOpenPluginSettings(panelId.pluginId) },
+                )
+            }
+            add(
+                sh.kettu.android.ui.common.KettuCouiMenuItem(
+                    id = "remove",
+                    label = KettuStrings.t("Remove from Workbench"),
+                    icon = KettuIcon.Close,
+                    iconTint = colors.dangerStrong,
+                ) {
+                    OpenedPluginPanels.remove(context, host.id, panelId)
+                    onRemovedFromWorkbench?.invoke() ?: onBack()
+                },
+            )
+        }
+        sh.kettu.android.ui.common.KettuCouiMoreMenu(
+            expanded = moreMenuOpen,
+            onDismissRequest = { moreMenuOpen = false },
+            items = menuItems,
+        )
+    }
+
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        title = screenTitle,
+        subtitle = subtitle,
+        onBackOverride = if (viewStack.size > 1) ::navigateBack else null,
+        actions = listOf(
+            TabletWorkbenchHeaderAction(
+                id = "plugin_refresh",
+                icon = KettuIcon.Refresh,
+                contentDescription = KettuStrings.t("Refresh"),
+                onClick = { scope.launch { loadCurrent(silent = false) } },
+            ),
+            TabletWorkbenchHeaderAction(
+                id = "plugin_more",
+                icon = KettuIcon.More,
+                contentDescription = KettuStrings.t("More"),
+                onClick = { moreMenuOpen = true },
+                menuContent = moreDropdownMenu,
+            ),
+        ),
+    )
 
     Column(
         modifier = Modifier
@@ -264,7 +320,7 @@ fun PluginPanelScreen(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        if (!embedded || viewStack.size > 1) {
+        if (!embedded || (headerSlot == null && viewStack.size > 1)) {
             SecondaryTopBar(
                 title = screenTitle,
                 subtitle = subtitle,

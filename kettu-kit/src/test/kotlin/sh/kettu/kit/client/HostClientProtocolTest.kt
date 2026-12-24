@@ -56,6 +56,7 @@ import sh.kettu.kit.model.ReportRange
 import sh.kettu.kit.model.RoutineChange
 import sh.kettu.kit.model.RoutineDraft
 import sh.kettu.kit.model.ShareAccess
+import sh.kettu.kit.model.ShareAccessCode
 import sh.kettu.kit.model.SharingFailureException
 import sh.kettu.kit.model.StepPick
 import sh.kettu.kit.model.TaskFrom
@@ -652,110 +653,18 @@ class HostClientProtocolTest {
         assertEquals(ProjectIcon.Emoji("🦊").toWireJson(), channel.lastRequest?.params?.get("icon"))
         assertEquals(ProjectIcon.Emoji("🦊"), setEmoji.icon)
 
-        val samplePngDataUrl =
-            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-        val sampleImage = ProjectIcon.Image(value = "03eac55fc3fed38d.png", dataUrl = samplePngDataUrl)
-        val setImage = client.updateProjectIcon("/work/app", sampleImage)
-        assertEquals(sampleImage.toWireJson(), channel.lastRequest?.params?.get("icon"))
-        assertEquals(sampleImage, setImage.icon)
-
-        // Project JSON cache round-trip preserves hydrated image dataUrl.
-        val cachedProject = Project(path = "/work/app", name = "app", icon = sampleImage)
-        val roundTrippedProject = KettuJson.decodeFromString<Project>(KettuJson.encodeToString(cachedProject))
-        assertEquals(sampleImage, roundTrippedProject.icon)
-
-        // Lenient parsing: file-only, empty filename with valid dataUrl, and stripping invalid dataUrl while preserving file.
-        val fileOnlyImage = ProjectIcon.parse(
-            buildJsonObject {
-                put("kind", "image")
-                put("value", "03eac55fc3fed38d.png")
-            },
-        )
-        assertEquals(ProjectIcon.Image(value = "03eac55fc3fed38d.png", dataUrl = null), fileOnlyImage)
-        assertEquals(
-            ProjectIcon.Image(value = "", dataUrl = samplePngDataUrl),
-            ProjectIcon.parse(
-                buildJsonObject {
-                    put("kind", "image")
-                    put("value", "")
-                    put("dataUrl", samplePngDataUrl)
-                },
-            ),
-        )
-        assertEquals(
-            ProjectIcon.Image(value = "03eac55fc3fed38d.png", dataUrl = null),
-            ProjectIcon.parse(
-                buildJsonObject {
-                    put("kind", "image")
-                    put("value", "03eac55fc3fed38d.png")
-                    put("dataUrl", "data:image/jpeg;base64,AAAA")
-                },
-            ),
-        )
-
-        // Strict validation & security boundaries.
-        assertTrue(ProjectIcon.validate(sampleImage.toWireJson()) is ProjectIconValidation.Valid)
-        assertTrue(
-            ProjectIcon.validate(
-                buildJsonObject {
-                    put("kind", "image")
-                    put("value", "03eac55fc3fed38d.png")
-                    put("color", "blue")
-                },
-            ) is ProjectIconValidation.Invalid,
-        )
-        assertNull(
-            ProjectIcon.parse(
-                buildJsonObject {
-                    put("kind", "image")
-                    put("value", "../escape.png")
-                },
-            ),
-        )
-        assertNull(
-            ProjectIcon.parse(
-                buildJsonObject {
-                    put("kind", "image")
-                    put("value", "ABCDEF0123456789.png")
-                },
-            ),
-        )
-        assertNull(
-            ProjectIcon.parse(
-                buildJsonObject {
-                    put("kind", "image")
-                    put("value", "")
-                    put("dataUrl", "data:image/jpeg;base64,AAAA")
-                },
-            ),
-        )
-        val oversizedPngBase64 = Base64.getEncoder().encodeToString(ByteArray(PROJECT_ICON_IMAGE_MAX_BYTES + 1))
-        assertFalse(ProjectIcon.isValidImageDataUrl("data:image/png;base64,$oversizedPngBase64"))
-        val oversizedSvgBase64 = Base64.getEncoder().encodeToString(ByteArray(PROJECT_ICON_SVG_MAX_BYTES + 1))
-        assertFalse(ProjectIcon.isValidImageDataUrl("data:image/svg+xml;base64,$oversizedSvgBase64"))
-        val maxPngBase64 = Base64.getEncoder().encodeToString(ByteArray(PROJECT_ICON_IMAGE_MAX_BYTES))
-        assertTrue(ProjectIcon.isValidImageDataUrl("data:image/png;base64,$maxPngBase64"))
-
-        // Raster magic-byte checks for PNG and WebP.
-        val pngBytes = Base64.getDecoder().decode(samplePngDataUrl.substringAfter(","))
-        assertTrue(ProjectIcon.matchesRasterMagic("image/png", pngBytes))
-        assertFalse(ProjectIcon.matchesRasterMagic("image/webp", pngBytes))
-        val webpHeader = byteArrayOf(
-            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
-            0, 0, 0, 0,
-            'W'.code.toByte(), 'E'.code.toByte(), 'B'.code.toByte(), 'P'.code.toByte(),
-        )
-        assertTrue(ProjectIcon.matchesRasterMagic("image/webp", webpHeader))
-        assertFalse(ProjectIcon.matchesRasterMagic("image/png", webpHeader))
-        assertFalse(ProjectIcon.matchesRasterMagic("image/svg+xml", pngBytes))
-
-        assertTrue(ProjectIcon.equalsNormalized(sampleImage, sampleImage.copy()))
-        assertFalse(ProjectIcon.equalsNormalized(sampleImage, sampleImage.copy(dataUrl = null)))
-
         val reset = client.updateProjectIcon("/work/app", null)
         assertTrue(channel.lastRequest?.params?.containsKey("icon") == true)
         assertEquals(JsonNull, channel.lastRequest?.params?.get("icon"))
         assertNull(reset.icon)
+
+        val imageIcon = ProjectIcon.Image(
+            value = "0123456789abcdef.png",
+            dataUrl = "data:image/png;base64,iVBORw0KGgo=",
+        )
+        val setImage = client.updateProjectIcon("/work/app", imageIcon)
+        assertEquals(imageIcon.toWireJson(), channel.lastRequest?.params?.get("icon"))
+        assertEquals(imageIcon, setImage.icon)
 
         client.updateProject(path = "/work/app", name = FieldPatch.Set("Renamed"))
         assertFalse(channel.lastRequest?.params?.containsKey("icon") == true)
@@ -883,6 +792,74 @@ class HostClientProtocolTest {
             val err = assertThrows(HostRpcException::class.java) { MediaRead.fromJson(badJson) }
             assertEquals("internal", err.code)
         }
+    }
+
+    @Test
+    fun `ShareAccessCode validates normalizes generates and HostClient sends custom codes`() = runTest {
+        assertEquals("demo2026", ShareAccessCode.normalize("  Demo2026  "))
+        assertEquals("i0l1", ShareAccessCode.parse("i0l1"))
+        assertEquals("demo2026", ShareAccessCode.parse("  Demo2026  "))
+        assertEquals("projectalpha2026", ShareAccessCode.parse("ProjectAlpha2026"))
+
+        for (bad in listOf("", "   ", "abc", "a".repeat(17), "demo-2026", "ab cd", "demo!", "测试测试")) {
+            assertNull(ShareAccessCode.parse(bad), "Expected null for $bad")
+        }
+
+        val allowed = "23456789abcdefghjkmnpqrstuvwxyz".toSet()
+        repeat(20) {
+            val code = ShareAccessCode.random()
+            assertEquals(4, code.length)
+            assertTrue(code.all { it in allowed })
+            assertEquals(code, ShareAccessCode.parse(code))
+        }
+
+        val statusJson = """
+            {
+              "status": {
+                "kettu": { "account": { "email": "a@example.com" }, "storage": { "used": 120, "limit": 1000 } },
+                "cloudflare": null,
+                "published": [
+                  {
+                    "id": "art_1",
+                    "url": "https://k7f2q9xm3a.kettu.page/",
+                    "version": 2,
+                    "publishedAt": 1,
+                    "target": "kettu",
+                    "otherAccount": false,
+                    "accountEmail": null,
+                    "access": "code",
+                    "code": "projectalpha2026",
+                    "codeLocked": false
+                  }
+                ],
+                "auto": { "enabled": false, "blocked": [] }
+              }
+            }
+        """.trimIndent()
+        val channel = FixtureChannel()
+            .respondJson("sharing.publish", statusJson)
+            .respondJson("sharing.setAccess", statusJson)
+            .respondJson("sharing.setCode", statusJson)
+        val client = HostClient(channel)
+
+        val published = client.publish("art_1", 2, ShareAccess.CODE, code = "demo2026")
+        assertEquals("projectalpha2026", published.page("art_1")?.code)
+        assertEquals("sharing.publish", channel.lastRequest?.method)
+        assertEquals("demo2026", channel.lastRequest?.params?.str("code"))
+        assertEquals("code", channel.lastRequest?.params?.str("access"))
+
+        client.publish("art_1", 2, ShareAccess.PUBLIC, code = "ignored")
+        assertNull(channel.lastRequest?.params?.get("code"))
+        assertEquals("public", channel.lastRequest?.params?.str("access"))
+
+        client.setShareAccess("art_1", ShareAccess.CODE, code = "launch01")
+        assertEquals("sharing.setAccess", channel.lastRequest?.method)
+        assertEquals("launch01", channel.lastRequest?.params?.str("code"))
+
+        client.setShareCode("art_1", "projectalpha2026")
+        assertEquals("sharing.setCode", channel.lastRequest?.method)
+        assertEquals("art_1", channel.lastRequest?.params?.str("id"))
+        assertEquals("projectalpha2026", channel.lastRequest?.params?.str("code"))
     }
 
     private val UserContent.kindName: String

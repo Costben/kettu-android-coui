@@ -118,7 +118,9 @@ import sh.kettu.android.ui.common.routeLinkTap
 import sh.kettu.android.ui.common.shareImage
 import sh.kettu.android.ui.hosts.shareArchiveBytes
 import sh.kettu.android.ui.hosts.shareOrOpenExportedFile
+import sh.kettu.android.ui.main.RegisterTabletWorkbenchHeader
 import sh.kettu.android.ui.main.SecondaryTopBar
+import sh.kettu.android.ui.main.TabletWorkbenchHeaderAction
 import sh.kettu.kit.client.archiveFiles
 import sh.kettu.kit.client.createFile
 import sh.kettu.kit.client.deleteFiles
@@ -187,6 +189,7 @@ fun FilesPanelScreen(
     onNavigate: (AppRoute) -> Unit,
     sessionRef: SessionRef? = null,
     onMentionPath: ((String) -> Unit)? = null,
+    embedded: Boolean = false,
 ) {
     val colors = Palette.colors
     val context = LocalContext.current
@@ -386,108 +389,203 @@ fun FilesPanelScreen(
         }
     }
 
+    val moreDropdownMenu: @Composable () -> Unit = {
+        val moreItems = buildList {
+            add(
+                KettuCouiMenuItem(
+                    id = "new_file",
+                    label = KettuStrings.t("New file"),
+                    icon = KettuIcon.FileAdd,
+                    onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = false) },
+                ),
+            )
+            add(
+                KettuCouiMenuItem(
+                    id = "new_folder",
+                    label = KettuStrings.t("New folder"),
+                    icon = KettuIcon.FolderAdd,
+                    onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = true) },
+                ),
+            )
+            add(
+                KettuCouiMenuItem(
+                    id = "toggle_hidden",
+                    label = KettuStrings.t("Show hidden files"),
+                    icon = if (showHidden) KettuIcon.Check else KettuIcon.Eye,
+                    iconTint = if (showHidden) colors.control else colors.iconInk,
+                    checked = showHidden,
+                    dividerBefore = true,
+                    onClick = { showHidden = !showHidden },
+                ),
+            )
+            if (openFolders.isNotEmpty()) {
+                add(
+                    KettuCouiMenuItem(
+                        id = "collapse_all",
+                        label = KettuStrings.t("Collapse all"),
+                        icon = KettuIcon.Shrink,
+                        onClick = { openFolders = emptySet() },
+                    ),
+                )
+            }
+            add(
+                KettuCouiMenuItem(
+                    id = "download_zip",
+                    label = KettuStrings.t("Download as ZIP…"),
+                    icon = KettuIcon.Archive,
+                    enabled = !archivingZip,
+                    onClick = {
+                        scope.launch {
+                            archivingZip = true
+                            runCatching {
+                                val zip = host.client.archiveFiles(
+                                    paths = listOf("."),
+                                    projectPath = projectPath,
+                                    filename = "$projectName.zip",
+                                )
+                                shareArchiveBytes(context, zip.filename, zip.bytes)
+                            }.onFailure { err ->
+                                app.showToast(err.message ?: KettuStrings.t("Download failed"))
+                            }
+                            archivingZip = false
+                        }
+                    },
+                ),
+            )
+            add(
+                KettuCouiMenuItem(
+                    id = "refresh",
+                    label = KettuStrings.t("Refresh"),
+                    icon = KettuIcon.Refresh,
+                    onClick = { scope.launch { loadFiles() } },
+                ),
+            )
+        }
+        KettuCouiMoreMenu(
+            expanded = moreMenuOpen,
+            onDismissRequest = { moreMenuOpen = false },
+            items = moreItems,
+        )
+    }
+
+    RegisterTabletWorkbenchHeader(
+        enabled = embedded,
+        subtitle = projectName,
+        actions = listOf(
+            TabletWorkbenchHeaderAction(
+                id = "files_more",
+                icon = KettuIcon.More,
+                contentDescription = KettuStrings.t("More"),
+                onClick = { moreMenuOpen = true },
+                menuContent = moreDropdownMenu,
+            ),
+        ),
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app)
             .navigationBarsPadding(),
     ) {
-        SecondaryTopBar(
-            title = KettuStrings.t("Files"),
-            subtitle = projectName,
-            onBack = onBack,
-            trailing = {
-                val moreAnchor = rememberCouiMenuAnchor()
-                Box {
-                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                        icon = KettuIcon.More,
-                        contentDescription = KettuStrings.t("More"),
-                        onClick = { moreMenuOpen = true },
-                        modifier = Modifier.couiMenuAnchor(moreAnchor),
-                        touchSize = 40.dp,
-                        iconSize = 18.dp,
-                        tint = colors.ink,
-                    )
-                    val moreItems = buildList {
-                        add(
-                            KettuCouiMenuItem(
-                                id = "new_file",
-                                label = KettuStrings.t("New file"),
-                                icon = KettuIcon.FileAdd,
-                                onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = false) },
-                            ),
+        if (!embedded) {
+            SecondaryTopBar(
+                title = KettuStrings.t("Files"),
+                subtitle = projectName,
+                onBack = onBack,
+                trailing = {
+                    val moreAnchor = rememberCouiMenuAnchor()
+                    Box {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.More,
+                            contentDescription = KettuStrings.t("More"),
+                            onClick = { moreMenuOpen = true },
+                            modifier = Modifier.couiMenuAnchor(moreAnchor),
+                            touchSize = 40.dp,
+                            iconSize = 18.dp,
+                            tint = colors.ink,
                         )
-                        add(
-                            KettuCouiMenuItem(
-                                id = "new_folder",
-                                label = KettuStrings.t("New folder"),
-                                icon = KettuIcon.FolderAdd,
-                                onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = true) },
-                            ),
-                        )
-                        add(
-                            KettuCouiMenuItem(
-                                id = "toggle_hidden",
-                                label = KettuStrings.t("Show hidden files"),
-                                icon = if (showHidden) KettuIcon.Check else KettuIcon.Eye,
-                                iconTint = if (showHidden) colors.control else colors.iconInk,
-                                checked = showHidden,
-                                dividerBefore = true,
-                                onClick = { showHidden = !showHidden },
-                            ),
-                        )
-                        if (openFolders.isNotEmpty()) {
+                        val moreItems = buildList {
                             add(
                                 KettuCouiMenuItem(
-                                    id = "collapse_all",
-                                    label = KettuStrings.t("Collapse all"),
-                                    icon = KettuIcon.Shrink,
-                                    onClick = { openFolders = emptySet() },
+                                    id = "new_file",
+                                    label = KettuStrings.t("New file"),
+                                    icon = KettuIcon.FileAdd,
+                                    onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = false) },
+                                ),
+                            )
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "new_folder",
+                                    label = KettuStrings.t("New folder"),
+                                    icon = KettuIcon.FolderAdd,
+                                    onClick = { newItemRequest = NewItemRequest(folderPath = "", isFolder = true) },
+                                ),
+                            )
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "toggle_hidden",
+                                    label = KettuStrings.t("Show hidden files"),
+                                    icon = if (showHidden) KettuIcon.Check else KettuIcon.Eye,
+                                    iconTint = if (showHidden) colors.control else colors.iconInk,
+                                    checked = showHidden,
+                                    dividerBefore = true,
+                                    onClick = { showHidden = !showHidden },
+                                ),
+                            )
+                            if (openFolders.isNotEmpty()) {
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "collapse_all",
+                                        label = KettuStrings.t("Collapse all"),
+                                        icon = KettuIcon.Shrink,
+                                        onClick = { openFolders = emptySet() },
+                                    ),
+                                )
+                            }
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "download_zip",
+                                    label = KettuStrings.t("Download as ZIP…"),
+                                    icon = KettuIcon.Archive,
+                                    enabled = !archivingZip,
+                                    onClick = {
+                                        scope.launch {
+                                            archivingZip = true
+                                            runCatching {
+                                                val zip = host.client.archiveFiles(
+                                                    paths = listOf("."),
+                                                    projectPath = projectPath,
+                                                    filename = "$projectName.zip",
+                                                )
+                                                shareArchiveBytes(context, zip.filename, zip.bytes)
+                                            }.onFailure { err ->
+                                                app.showToast(err.message ?: KettuStrings.t("Download failed"))
+                                            }
+                                            archivingZip = false
+                                        }
+                                    },
+                                ),
+                            )
+                            add(
+                                KettuCouiMenuItem(
+                                    id = "refresh",
+                                    label = KettuStrings.t("Refresh"),
+                                    icon = KettuIcon.Refresh,
+                                    onClick = { scope.launch { loadFiles() } },
                                 ),
                             )
                         }
-                        add(
-                            KettuCouiMenuItem(
-                                id = "download_zip",
-                                label = KettuStrings.t("Download as ZIP…"),
-                                icon = KettuIcon.Archive,
-                                enabled = !archivingZip,
-                                onClick = {
-                                    scope.launch {
-                                        archivingZip = true
-                                        runCatching {
-                                            val zip = host.client.archiveFiles(
-                                                paths = listOf("."),
-                                                projectPath = projectPath,
-                                                filename = "$projectName.zip",
-                                            )
-                                            shareArchiveBytes(context, zip.filename, zip.bytes)
-                                        }.onFailure { err ->
-                                            app.showToast(err.message ?: KettuStrings.t("Download failed"))
-                                        }
-                                        archivingZip = false
-                                    }
-                                },
-                            ),
-                        )
-                        add(
-                            KettuCouiMenuItem(
-                                id = "refresh",
-                                label = KettuStrings.t("Refresh"),
-                                icon = KettuIcon.Refresh,
-                                onClick = { scope.launch { loadFiles() } },
-                            ),
+                        KettuCouiMoreMenu(
+                            expanded = moreMenuOpen,
+                            onDismissRequest = { moreMenuOpen = false },
+                            items = moreItems,
+                            anchor = moreAnchor,
                         )
                     }
-                    KettuCouiMoreMenu(
-                        expanded = moreMenuOpen,
-                        onDismissRequest = { moreMenuOpen = false },
-                        items = moreItems,
-                        anchor = moreAnchor,
-                    )
-                }
-            },
-        )
+                },
+            )
+        }
 
         // Search bar + Changes (N) / All files segmented control (collapses while filtering)
         Column(
