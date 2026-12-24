@@ -3185,5 +3185,18 @@
   "This request is no longer waiting, so your answer wasn't used.": "这个请求已经不在等待了，你的回答没有生效。",
   "%@ stopped on 1 conflicting file": "%@停在 1 个冲突的文件上",
   "1 file has conflicts": "1 个文件有冲突",
-  "Commit 1 changed file": "提交 1 个文件的更改"
+  "Commit 1 changed file": "提交 1 个文件的更改",
+  "%@ · done": "%@ · 已完成",
+  "%@ … and %lld more lines": "%1$@ …（后面还有 %2$lld 行）",
+  "%@ and %lld more files": "%1$@ 和另外 %2$lld 个文件",
+  "%@ %lld files changed.": "%1$@改动了 %2$lld 个文件。",
+  "Wants to run a command. The agent says: %@": "想运行一条命令。智能体的说明：%@",
+  "Wants to run a command": "想运行一条命令",
+  "Wants to edit %@": "想修改 %@",
+  "Wants to delete %@": "想删除 %@",
+  "Wants to move %@": "想移动 %@",
+  "Wants to use %@": "想使用 %@",
+  "Asks: %@": "在问：%@",
+  "Asks for permission": "请求权限",
+  "The agent refused": "智能体拒绝了请求"
 }
