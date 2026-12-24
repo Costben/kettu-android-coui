@@ -627,6 +627,7 @@ fun OverviewScreen(
                             reviewCounts = allReviewGroups.counts,
                             liveJobs = liveJobs,
                             routinesByHost = requestSnapshot.routinesByHost,
+                            planLimitDisplayMode = ui.planLimitDisplayMode,
                             refreshNonce = refreshNonce,
                             nowMs = nowMs,
                             onGoToReview = {

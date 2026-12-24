@@ -102,6 +102,8 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.ConcentricLimitRings
+import sh.kettu.android.ui.common.QuotaPoolRows
+import sh.kettu.kit.model.poolReadings
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
@@ -1162,43 +1164,72 @@ private fun UsageHelloHeader(
         )
         if (fullest != null) {
             val (card, window) = fullest
-            val shownPct = window.shownPercent(displayMode)
-            val prefix = if (displayMode == PlanLimitDisplayMode.LEFT) {
-                KettuStrings.tf("Plan limit hello left", card.title)
+            val pools = card.limits.poolReadings(nowMs)
+            if (pools.size > 1) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AgentMark(agentId = card.agentId, size = 16.dp)
+                        Text(
+                            text = card.title,
+                            style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
+                            color = colors.ink2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    QuotaPoolRows(
+                        pools = pools,
+                        mode = displayMode,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 22.dp),
+                    )
+                }
             } else {
-                KettuStrings.tf("%@ is at", card.title)
-            }
-            val periodLabel = shortWindowLabel(window.limit, isZh)
-            val suffix = if (displayMode == PlanLimitDisplayMode.LEFT) {
-                trU(isZh, "$shownPct% left ($periodLabel)", "$periodLabel $shownPct%")
-            } else {
-                trU(isZh, "$shownPct% of $periodLabel", "$periodLabel $shownPct%")
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                AgentMark(agentId = card.agentId, size = 16.dp)
-                Text(
-                    text = prefix,
-                    style = KettuType.facts,
-                    color = colors.ink2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                ConcentricLimitRings(
-                    ratios = listOf(window.percent / 100f),
-                    size = 15.dp,
-                    strokeWidth = 2.dp,
-                    showRemaining = displayMode.showsRemaining,
-                )
-                Text(
-                    text = suffix,
-                    style = KettuType.facts.copy(fontWeight = FontWeight.Medium).tabular,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val shownPct = window.shownPercent(displayMode)
+                val prefix = if (displayMode == PlanLimitDisplayMode.LEFT) {
+                    KettuStrings.tf("Plan limit hello left", card.title)
+                } else {
+                    KettuStrings.tf("%@ is at", card.title)
+                }
+                val periodLabel = shortWindowLabel(window.limit, isZh)
+                val suffix = if (displayMode == PlanLimitDisplayMode.LEFT) {
+                    trU(isZh, "$shownPct% left ($periodLabel)", "$periodLabel $shownPct%")
+                } else {
+                    trU(isZh, "$shownPct% of $periodLabel", "$periodLabel $shownPct%")
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    AgentMark(agentId = card.agentId, size = 16.dp)
+                    Text(
+                        text = prefix,
+                        style = KettuType.facts,
+                        color = colors.ink2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ConcentricLimitRings(
+                        ratios = listOf(window.shownShare(PlanLimitDisplayMode.USED).toFloat()),
+                        size = 15.dp,
+                        strokeWidth = 2.dp,
+                        showRemaining = displayMode.showsRemaining,
+                    )
+                    Text(
+                        text = suffix,
+                        style = KettuType.facts.copy(fontWeight = FontWeight.Medium).tabular,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         offlineHosts.forEach { host ->

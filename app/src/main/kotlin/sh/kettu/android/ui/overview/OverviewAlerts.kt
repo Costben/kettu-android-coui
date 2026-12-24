@@ -86,7 +86,7 @@ internal fun OverviewAlertStrip(
             text = if (secondary != null) "${primary.text} · ${secondary.text}" else primary.text,
             style = KettuType.facts.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
             color = colors.ink,
-            maxLines = 1,
+            maxLines = if (primary.action == OverviewAlertAction.OpenUsage) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

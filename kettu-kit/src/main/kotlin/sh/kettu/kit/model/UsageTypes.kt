@@ -490,6 +490,12 @@ val PlanLimit.model: String?
 
 private val TRAILING_MODEL_VERSION_REGEX = Regex("""\s+\d+(?:\.\d+)*$""")
 private val WHOLE_PLAN_LENGTH_REGEX = Regex("""^\d+_(?:minute|hour|day)$""")
+private val SHORTHAND_WHOLE_PLAN_REGEX = Regex("""^\d+(?:m|h|d|w|y)$""")
+private val BARE_PERIOD_LABEL_REGEX = Regex(
+    """(?i)^(?:5[- ]?hour|five[- ]?hour|7[- ]?day|seven[- ]?day|weekly|daily|monthly|annual|rolling|\d+[- ]?(?:min(?:ute)?s?|hours?|days?|weeks?|months?|years?)|\d+[mhdwy])$""",
+)
+private val TRAILING_MODELS_SUFFIX_REGEX = Regex("""(?i)\s+models?$""")
+private val REPEATED_WHITESPACE_REGEX = Regex("""\s+""")
 private val LEADING_PERIOD_PREFIX_REGEX = Regex("""^(?:five_hour|seven_day)_""")
 private val LEADING_PERIOD_LABEL_REGEX = Regex("""^(?:Weekly|5-hour) (.+)$""")
 private val TRAILING_PERIOD_SUFFIX_REGEX = Regex("""_(five_hour|seven_day|monthly|annual|\d+_(?:minute|hour|day))$""")
@@ -810,13 +816,97 @@ fun List<CardGroup>.usesModelGroupPresentation(): Boolean =
 
 /** 返回最紧张的窗口（已耗尽者优先，否则百分比最高者）。 */
 fun List<PlanLimit>.tightest(now: Double): CardWindow? =
-    cardWindows(now).maxWithOrNull { a, b ->
-        if (a.reached != b.reached) {
-            if (a.reached) 1 else -1
-        } else {
-            a.percent.compareTo(b.percent)
+    cardWindows(now).maxWithOrNull(windowPressure)
+
+private val windowPressure = compareBy<CardWindow>({ it.reached }, { it.percent })
+
+/** Different periods constrain the same pool. Independent pools keep separate readings. */
+data class PoolReading(val name: String?, val window: CardWindow)
+
+private data class PoolDescriptor(val key: String?, val name: String?)
+
+fun List<PlanLimit>.poolReadings(now: Double): List<PoolReading> =
+    cardWindows(now)
+        .groupBy { it.limit.poolDescriptor().key }
+        .values
+        .map { windows ->
+            PoolReading(windows.first().limit.poolDescriptor().name, windows.maxWith(windowPressure))
+        }
+
+private fun isWholePlanWindowId(id: String): Boolean =
+    isWholePlanLength(id) || SHORTHAND_WHOLE_PLAN_REGEX.matches(id)
+
+private fun normalizePoolDisplayName(raw: String): String {
+    val collapsed = raw.trim().replace(REPEATED_WHITESPACE_REGEX, " ")
+    val stripped = TRAILING_MODELS_SUFFIX_REGEX.replace(collapsed, "").trim()
+    return if (stripped.isEmpty()) stripped else stripped.substring(0, 1).uppercase(Locale.ROOT) + stripped.substring(1)
+}
+
+private fun PlanLimit.poolDescriptor(): PoolDescriptor {
+    val separator = " · "
+    val colonIndex = window.indexOf(':')
+    val id = if (colonIndex >= 0) window.substring(colonIndex + 1) else window
+    val currentLabel = if (colonIndex >= 0) {
+        val splitIndex = label.indexOf(separator)
+        if (splitIndex >= 0) label.substring(splitIndex + separator.length) else label
+    } else {
+        label
+    }
+    val labelParts = currentLabel.split(separator).map { it.trim() }.filter { it.isNotEmpty() }
+
+    val matched = matchingScope?.takeIf { it.isNotBlank() }
+    if (matched != null) {
+        val candidate = when {
+            // Labels like "Claude and GPT · Weekly" place the pool name before the period.
+            TRAILING_PERIOD_SUFFIX_REGEX.containsMatchIn(id) &&
+                labelParts.size >= 2 &&
+                BARE_PERIOD_LABEL_REGEX.matches(matched.trim()) -> {
+                labelParts.dropLast(1).joinToString(separator)
+            }
+            // Prefer explicit pool labels like "Claude and GPT" over slugified id suffixes.
+            LEADING_PERIOD_PREFIX_REGEX.containsMatchIn(id) &&
+                labelParts.size == 1 &&
+                !LEADING_PERIOD_LABEL_REGEX.matches(currentLabel.trim()) &&
+                !BARE_PERIOD_LABEL_REGEX.matches(currentLabel.trim()) -> {
+                currentLabel
+            }
+            else -> matched
+        }
+        val name = normalizePoolDisplayName(candidate)
+        if (name.isNotEmpty()) {
+            return PoolDescriptor(key = name.lowercase(Locale.ROOT), name = name)
         }
     }
+
+    val scoped = scope?.takeIf { it.isNotBlank() }
+    if (scoped != null) {
+        val name = normalizePoolDisplayName(scoped)
+        if (name.isNotEmpty()) {
+            return PoolDescriptor(key = name.lowercase(Locale.ROOT), name = name)
+        }
+    }
+
+    if (isWholePlanWindowId(id)) {
+        return PoolDescriptor(key = null, name = null)
+    }
+
+    val nonPeriodLabel = labelParts
+        .filterNot { BARE_PERIOD_LABEL_REGEX.matches(it) }
+        .joinToString(separator)
+        .let(::normalizePoolDisplayName)
+    if (nonPeriodLabel.isNotEmpty()) {
+        return PoolDescriptor(key = nonPeriodLabel.lowercase(Locale.ROOT), name = nonPeriodLabel)
+    }
+
+    val cleanModels = models.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+    if (cleanModels.isNotEmpty()) {
+        val key = "models:" + cleanModels.map { it.lowercase(Locale.ROOT) }.sorted().distinct().joinToString("|")
+        return PoolDescriptor(key = key, name = cleanModels.distinct().joinToString(" / "))
+    }
+
+    val fallback = currentLabel.ifBlank { window }.trim()
+    return PoolDescriptor(key = fallback.lowercase(Locale.ROOT), name = fallback)
+}
 
 /** 返回指定窗口时长下最紧张的窗口。 */
 fun List<PlanLimit>.tightest(now: Double, lengthMs: Double): CardWindow? =
@@ -1246,8 +1336,26 @@ data class PlanLimitSource(
 /** 从全部可用套餐限额来源中挑出的最紧张（最满）限额窗口。 */
 data class FullestPlanLimit(
     val label: String,
-    val window: CardWindow,
-)
+    val pools: List<PoolReading>,
+    private val hasUnknownReadings: Boolean,
+) {
+    private val primary = pools.maxWith { a, b -> windowPressure.compare(a.window, b.window) }
+    private val reachedPools = pools.filter { it.window.reached }
+    val window: CardWindow get() = primary.window
+    val allReached: Boolean get() = !hasUnknownReadings && pools.all { it.window.reached }
+    val alertScope: String?
+        get() = when {
+            pools.size > 1 && allReached -> null
+            !allReached && reachedPools.size > 1 ->
+                reachedPools.joinToString(", ") {
+                    it.name ?: it.window.limit.label.ifBlank { it.window.limit.window }
+                }
+            primary.name != null -> primary.name
+            pools.size > 1 || hasUnknownReadings -> window.limit.label.ifBlank { window.limit.window }
+            else -> null
+        }
+    val alertLabel: String get() = alertScope?.let { "$label · $it" } ?: label
+}
 
 /**
  * 按与用量页一致的口径汇总筛选主机内的全部套餐限额来源：
@@ -1369,15 +1477,18 @@ fun pickFullestPlanLimit(
     val sources = summarizePlanLimitSources(hosts = hosts, hostFilter = hostFilter)
     var best: FullestPlanLimit? = null
     for (source in sources) {
-        val candidate = source.limits.tightest(nowMs) ?: continue
-        val current = best?.window
-        val isTighter = current == null || when {
-            candidate.reached != current.reached -> candidate.reached
-            else -> candidate.percent > current.percent
-        }
-        if (isTighter) {
-            best = FullestPlanLimit(label = source.previewLabel, window = candidate)
-        }
+        val pools = source.limits.poolReadings(nowMs)
+        if (pools.isEmpty()) continue
+        val candidate = FullestPlanLimit(
+            label = source.previewLabel,
+            pools = pools,
+            hasUnknownReadings = source.limits.any { it.usedPercent == null },
+        )
+        val current = best
+        val isTighter = current == null ||
+            windowPressure.compare(candidate.window, current.window) > 0 ||
+            (windowPressure.compare(candidate.window, current.window) == 0 && candidate.allReached && !current.allReached)
+        if (isTighter) best = candidate
     }
     return best
 }

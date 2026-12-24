@@ -4140,13 +4140,14 @@ private fun HostUpdateWaitingForIdleSection(
         loading = true,
     )
     Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         KettuButton(
             text = if (isRestarting) KettuStrings.t("Restarting…") else KettuStrings.t("Restart now"),
             style = KettuButtonStyle.Subtle,
             loading = isRestarting,
             enabled = online && !actionBusy,
             onClick = onRestartNow,
+            modifier = Modifier.weight(1f),
         )
         if (canCancel) {
             KettuButton(
@@ -4155,6 +4156,7 @@ private fun HostUpdateWaitingForIdleSection(
                 loading = isCancelling,
                 enabled = online && !actionBusy,
                 onClick = onCancel,
+                modifier = Modifier.weight(1f),
             )
         }
     }

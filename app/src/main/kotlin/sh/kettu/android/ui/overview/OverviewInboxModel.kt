@@ -1275,18 +1275,22 @@ internal fun computeOverviewSystemAlerts(
     )
     if (fullest != null && (fullest.window.reached || fullest.window.percent >= OVERVIEW_QUOTA_ALERT_PERCENT)) {
         val pct = fullest.window.percent
-        val bucket = if (pct >= 100) "max" else (pct / 5).toString()
+        val bucket = if (fullest.window.reached || pct >= 100) "max" else (pct / 5).toString()
         val resetText = fullest.window.limit.resetsAt
             ?.let { formatResetShort(it, nowMs.toDouble()) }
             ?.takeIf { it.isNotBlank() }
         val text = when {
-            fullest.window.reached -> KettuStrings.tf("%@ plan limit reached", fullest.label)
-            resetText != null -> KettuStrings.tf("%@ plan limit at %lld%% (resets in %@)", fullest.label, pct.toLong(), resetText)
-            else -> KettuStrings.tf("%@ plan limit at %lld%%", fullest.label, pct.toLong())
+            fullest.window.reached -> if (fullest.alertScope == null) {
+                KettuStrings.tf("%@ plan limit reached", fullest.label)
+            } else {
+                KettuStrings.tf("%@ limit reached", fullest.alertLabel)
+            }
+            resetText != null -> KettuStrings.tf("%@ plan limit at %lld%% (resets in %@)", fullest.alertLabel, pct.toLong(), resetText)
+            else -> KettuStrings.tf("%@ plan limit at %lld%%", fullest.alertLabel, pct.toLong())
         }
         alerts.add(
             OverviewAlertItem(
-                id = "quota:${fullest.label}:${fullest.window.limit.window}:$bucket",
+                id = "quota:${fullest.alertLabel}:${fullest.window.limit.window}:$bucket",
                 tone = if (fullest.window.reached || pct >= 95) OverviewAlertTone.Danger else OverviewAlertTone.Warning,
                 text = text,
                 actionLabel = KettuStrings.t("View usage"),

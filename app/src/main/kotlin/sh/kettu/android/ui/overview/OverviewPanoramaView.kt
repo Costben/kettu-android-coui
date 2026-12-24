@@ -2,7 +2,6 @@ package sh.kettu.android.ui.overview
 
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,8 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,8 +88,10 @@ import sh.kettu.kit.model.BotRequestStatus
 import sh.kettu.kit.model.BotView
 import sh.kettu.kit.model.HostPlanSnapshot
 import sh.kettu.kit.model.OverviewDecisionCounts
-import sh.kettu.kit.model.PlanLimitLevel
+import sh.kettu.kit.model.PlanLimitDisplayMode
 import sh.kettu.kit.model.Routine
+import sh.kettu.android.ui.common.QuotaPoolRows
+import sh.kettu.android.ui.common.ConcentricLimitRings
 import sh.kettu.kit.model.pickFullestPlanLimit
 import kotlin.math.roundToInt
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
@@ -112,6 +111,7 @@ internal fun OverviewPanoramaView(
     reviewCounts: OverviewDecisionCounts,
     liveJobs: List<OverviewLiveJob>,
     routinesByHost: Map<String, List<Routine>>,
+    planLimitDisplayMode: PlanLimitDisplayMode = PlanLimitDisplayMode.USED,
     refreshNonce: Int,
     nowMs: Long,
     onGoToReview: () -> Unit,
@@ -330,6 +330,7 @@ internal fun OverviewPanoramaView(
                 val quotaTile: @Composable (Modifier) -> Unit = { m ->
                     PulseQuotaCard(
                         fullest = fullestQuota,
+                        displayMode = planLimitDisplayMode,
                         nowMs = nowMs,
                         onClick = { onNavigate(AppRoute.Usage(effectiveHostFilter)) },
                         modifier = m,
@@ -892,20 +893,52 @@ private fun PulseHostsLoadCard(
 @Composable
 private fun PulseQuotaCard(
     fullest: sh.kettu.kit.model.FullestPlanLimit?,
+    displayMode: PlanLimitDisplayMode,
     nowMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val pct = fullest?.window?.percent?.coerceIn(0, 100)
     val reached = fullest?.window?.reached == true
-    val ringColor = when {
-        fullest == null -> colors.ringTrack
-        reached || fullest.window.level == PlanLimitLevel.BAD || (pct ?: 0) >= 90 -> colors.limitBad
-        fullest.window.level == PlanLimitLevel.WARN || (pct ?: 0) >= 70 -> colors.limitWarn
-        else -> colors.limitOk
+    val pct = fullest?.window?.shownPercent(displayMode)
+    val usedShare = fullest?.window?.shownShare(PlanLimitDisplayMode.USED)?.toFloat()
+    if (fullest != null && fullest.pools.size > 1) {
+        PulseCardSurface(onClick = onClick, modifier = modifier) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = if (displayMode.showsRemaining) {
+                        fullest.label
+                    } else {
+                        KettuStrings.t("Plan quota") + " · " + fullest.label
+                    },
+                    style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
+                    color = colors.ink3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (displayMode.showsRemaining) {
+                    Text(
+                        text = KettuStrings.t("Plan limit display: Left"),
+                        style = KettuType.tag,
+                        color = colors.ink3,
+                        maxLines = 1,
+                    )
+                }
+            }
+            QuotaPoolRows(
+                pools = fullest.pools,
+                mode = displayMode,
+                compact = true,
+                showLeftSuffix = false,
+            )
+        }
+        return
     }
-    val trackColor = colors.ringTrack
 
     PulseCardSurface(onClick = onClick, modifier = modifier) {
         Row(
@@ -914,29 +947,24 @@ private fun PulseQuotaCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = KettuStrings.t("Plan quota"),
+                text = if (displayMode.showsRemaining && fullest != null) {
+                    "${KettuStrings.t("Plan quota")} · ${KettuStrings.t("Plan limit display: Left")}"
+                } else {
+                    KettuStrings.t("Plan quota")
+                },
                 style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
                 color = colors.ink3,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            if (pct != null) {
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val stroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
-                    drawArc(
-                        color = trackColor,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = stroke,
-                    )
-                    drawArc(
-                        color = ringColor,
-                        startAngle = -90f,
-                        sweepAngle = (pct / 100f) * 360f,
-                        useCenter = false,
-                        style = stroke,
-                    )
-                }
+            if (usedShare != null) {
+                ConcentricLimitRings(
+                    ratios = listOf(usedShare),
+                    size = 16.dp,
+                    strokeWidth = 2.4.dp,
+                    showRemaining = displayMode.showsRemaining,
+                )
             }
         }
         Row(
@@ -950,7 +978,7 @@ private fun PulseQuotaCard(
                     color = if (reached) colors.danger else colors.ink,
                 )
                 Text(
-                    text = fullest.label,
+                    text = fullest.alertLabel,
                     style = KettuType.tag,
                     color = colors.ink3,
                     maxLines = 1,
@@ -967,7 +995,8 @@ private fun PulseQuotaCard(
         }
         val subText = when {
             fullest == null -> KettuStrings.t("No active plan windows")
-            reached -> KettuStrings.t("Limit reached")
+            reached -> fullest.alertScope?.let { KettuStrings.tf("%@ limit reached", it) }
+                ?: KettuStrings.t("Limit reached")
             fullest.window.limit.resetsAt != null -> {
                 val cd = formatOverviewCountdown(fullest.window.limit.resetsAt!! - nowMs.toDouble())
                 if (cd.isNotEmpty()) KettuStrings.tf("Resets in %@", cd) else KettuStrings.t("View usage")

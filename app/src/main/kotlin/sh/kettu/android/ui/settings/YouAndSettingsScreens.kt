@@ -143,6 +143,7 @@ import sh.kettu.kit.model.KettuThemeMode
 import sh.kettu.android.ui.common.AccountAvatar
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.ConcentricLimitRings
+import sh.kettu.android.ui.common.QuotaPoolRows
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -1396,35 +1397,84 @@ fun YouScreen(
                             onClick = { onNavigate(AppRoute.Routines(null)) },
                         )
                         SettingsRowDivider()
-                        SettingsItemRow(
-                            title = KettuStrings.t("Usage"),
-                            leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Usage) },
-                            trailing = fullestLimit?.let { info ->
-                                {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        ConcentricLimitRings(
-                                            ratios = listOf(info.ratio),
-                                            size = 16.dp,
-                                            strokeWidth = 2.4.dp,
-                                            showRemaining = info.showRemaining,
-                                        )
+                        if (fullestLimit != null && fullestLimit.pools.size > 1) {
+                            CouiItem(
+                                modifier = Modifier.fillMaxWidth(),
+                                icon = { ColorOsDuotoneIconView(ColorOsYouIcon.Usage) },
+                                iconSize = 24.dp,
+                                summary = {
+                                    QuotaPoolRows(
+                                        pools = fullestLimit.pools,
+                                        mode = ui.planLimitDisplayMode,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp),
+                                    )
+                                },
+                                trailing = {
+                                    KettuIconView(
+                                        icon = KettuIcon.ChevronRight,
+                                        size = 16.dp,
+                                        tint = colors.faint,
+                                    )
+                                },
+                                onClick = { onNavigate(AppRoute.Usage(null)) },
+                                dark = colors.isDark,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = KettuStrings.t("Usage"),
+                                        style = KettuType.rowTitle,
+                                        color = colors.ink,
+                                        maxLines = 1,
+                                    )
+                                    fullestLimit.account?.let { account ->
                                         Text(
-                                            text = info.label,
+                                            text = account,
                                             style = KettuType.facts,
-                                            color = colors.ink2,
+                                            color = colors.ink3,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
                                     }
                                 }
-                            },
-                            showChevron = true,
-                            onClick = { onNavigate(AppRoute.Usage(null)) },
-                        )
+                            }
+                        } else {
+                            SettingsItemRow(
+                                title = KettuStrings.t("Usage"),
+                                leading = { ColorOsDuotoneIconView(ColorOsYouIcon.Usage) },
+                                trailing = fullestLimit?.let { info ->
+                                    {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            ConcentricLimitRings(
+                                                ratios = listOf(info.ratio),
+                                                size = 16.dp,
+                                                strokeWidth = 2.4.dp,
+                                                showRemaining = info.showRemaining,
+                                            )
+                                            Text(
+                                                text = info.label,
+                                                style = KettuType.facts,
+                                                color = colors.ink2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                        }
+                                    }
+                                },
+                                showChevron = true,
+                                onClick = { onNavigate(AppRoute.Usage(null)) },
+                            )
+                        }
                         SettingsRowDivider()
                         SettingsItemRow(
                             title = if (KettuStrings.isChinese()) "电脑设置" else "Host settings",
@@ -1995,6 +2045,8 @@ private fun YouGitHubStarCard(
 }
 
 internal data class FullestLimitInfo(
+    val pools: List<sh.kettu.kit.model.PoolReading>,
+    val account: String?,
     val ratio: Float,
     val label: String,
     val showRemaining: Boolean,
@@ -2019,11 +2071,13 @@ internal fun pickFullestPlanLimit(
     val effectiveUsed = if (window.reached) 100 else window.percent.coerceIn(0, 100)
     val shownInt = window.shownPercent(displayMode)
     val label = if (displayMode == PlanLimitDisplayMode.LEFT) {
-        KettuStrings.tf("%lld%% left · %@", shownInt, fullest.label)
+        KettuStrings.tf("%lld%% left · %@", shownInt, fullest.alertLabel)
     } else {
-        "$shownInt% · ${fullest.label}"
+        "$shownInt% · ${fullest.alertLabel}"
     }
     return FullestLimitInfo(
+        pools = fullest.pools,
+        account = fullest.label.takeIf { fullest.pools.size > 1 },
         ratio = effectiveUsed / 100f,
         label = label,
         showRemaining = displayMode.showsRemaining,

@@ -367,6 +367,66 @@ class OverviewWorkbenchModelTest {
         )
         assertTrue(afterDismiss.isEmpty())
 
+        // Multi-pool partial exhaustion names only the exhausted pool and never claims the whole plan is exhausted.
+        val multiPoolHost = testHost("PoolMac", 14)
+        val partialPoolState = HostUiState(
+            id = multiPoolHost.id,
+            name = "PoolMac",
+            linkVisual = HostLinkVisual.Online,
+            agents = listOf(
+                AgentStatus(
+                    id = "antigravity~pro1",
+                    name = "pro1",
+                    state = "ready",
+                    limits = listOf(
+                        PlanLimit(
+                            window = "seven_day_gemini",
+                            label = "7-day · Gemini Models",
+                            usedPercent = 40.0,
+                            resetsAt = (BASE_NOW_MS + 3_600_000L).toDouble(),
+                            observedAt = BASE_NOW_MS.toDouble(),
+                        ),
+                        PlanLimit(
+                            window = "seven_day_claude_gpt",
+                            label = "7-day · Claude and GPT models",
+                            usedPercent = 100.0,
+                            resetsAt = (BASE_NOW_MS + 3_600_000L).toDouble(),
+                            state = PlanLimit.State.REACHED,
+                            observedAt = BASE_NOW_MS.toDouble(),
+                        ),
+                    ),
+                ),
+            ),
+            loaded = true,
+        )
+        val partialAlert = computeOverviewSystemAlerts(
+            scopedHosts = listOf(multiPoolHost to partialPoolState),
+            routinesByHost = emptyMap(),
+            dismissedAlertIds = emptySet(),
+            nowMs = BASE_NOW_MS,
+        ).single { it.action is OverviewAlertAction.OpenUsage }
+        assertTrue(partialAlert.text.contains("Claude and GPT"))
+        assertEquals(KettuStrings.tf("%@ limit reached", "pro1 · Claude and GPT"), partialAlert.text)
+        assertEquals(OverviewAlertTone.Danger, partialAlert.tone)
+
+        val fullPoolState = partialPoolState.copy(
+            agents = listOf(
+                partialPoolState.agents.single().copy(
+                    limits = partialPoolState.agents.single().limits.map {
+                        it.copy(usedPercent = 100.0, state = PlanLimit.State.REACHED)
+                    },
+                ),
+            ),
+        )
+        val fullAlert = computeOverviewSystemAlerts(
+            scopedHosts = listOf(multiPoolHost to fullPoolState),
+            routinesByHost = emptyMap(),
+            dismissedAlertIds = emptySet(),
+            nowMs = BASE_NOW_MS,
+        ).single { it.action is OverviewAlertAction.OpenUsage }
+        assertEquals(KettuStrings.tf("%@ plan limit reached", "pro1"), fullAlert.text)
+
+        multiPoolHost.stop()
         healthyHost.stop()
         offlineHost.stop()
         alertHost.stop()
