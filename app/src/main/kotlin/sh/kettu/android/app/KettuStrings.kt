@@ -24,10 +24,13 @@ object KettuStrings {
         return raw.replace("this iPhone", "this device").replace("这台 iPhone", "这台设备")
     }
 
-    /** Translates and formats a template compatible with Apple/iOS placeholders (%@, %lld, inflection). */
+    /**
+     * Translates and formats a template compatible with Apple/iOS placeholders (%@, %lld, inflection).
+     * English for a count of one comes from [CountForms].
+     */
     fun tf(en: String, vararg args: Any?): String {
         return formatAppleTemplate(
-            template = t(en),
+            template = (if (isChinese()) null else CountForms.template(en, args)) ?: t(en),
             locale = if (isChinese()) Locale.SIMPLIFIED_CHINESE else Locale.US,
             args = args,
         )
@@ -135,6 +138,7 @@ object KettuStrings {
             this["Inbox request kind: Question"] = "Question"
             this["Inbox tab: Done"] = "Done"
             this["Inbox tab: Open"] = "Open"
+            this["job (overview)"] = "job"
             this["jobs (overview)"] = "jobs"
             this["Later (overview)"] = "Later"
             this["Load (action)"] = "Load"
@@ -5442,6 +5446,7 @@ object KettuStrings {
         m["Its terminal is closed"] = "它的终端已关闭"
         m["Its tools show here once a session or a check has listed them."] = "会话或检查列出过它的工具以后，这里才有。"
         m["Its worktree and branch are deleted."] = "会删除它的工作树和分支。"
+        m["job (overview)"] = "个作业"
         m["jobs (overview)"] = "个作业"
         m["Join group"] = "加入群聊"
         m["Joined"] = "已加入"
