@@ -92,6 +92,7 @@ import sh.kettu.android.ui.bots.resolveBotWorkMainAnswerSession
 import sh.kettu.android.ui.common.AnnounceItemByItself
 import sh.kettu.android.ui.common.AnswerPause
 import sh.kettu.android.ui.common.AnswerPauseScope
+import sh.kettu.android.ui.common.AnswerRow
 import sh.kettu.android.ui.common.AnswerableItem
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -1034,10 +1035,7 @@ private fun RequestSheetPage(
 
                         when (need) {
                             is TaskNeed.Review -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                AnswerRow {
                                     KettuButton(
                                         text = KettuStrings.t("Approve"),
                                         style = KettuButtonStyle.Primary,
@@ -1064,7 +1062,7 @@ private fun RequestSheetPage(
                                                 busy = false
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.mainAnswer().weight(1f),
                                     )
                                     KettuButton(
                                         text = KettuStrings.t("Open task"),
@@ -1075,10 +1073,7 @@ private fun RequestSheetPage(
                                 }
                             }
                             is TaskNeed.Stuck -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                AnswerRow {
                                     KettuButton(
                                         text = KettuStrings.t("Retry step"),
                                         style = KettuButtonStyle.Primary,
@@ -1104,7 +1099,7 @@ private fun RequestSheetPage(
                                                 busy = false
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.mainAnswer().weight(1f),
                                     )
                                     KettuButton(
                                         text = KettuStrings.t("Open task"),
