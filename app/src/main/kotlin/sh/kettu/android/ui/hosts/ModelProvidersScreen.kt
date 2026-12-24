@@ -823,7 +823,7 @@ fun ModelProviderDetailScreen(
                             options = listOf(
                                 ProviderAuthKind.BEARER to "Bearer",
                                 ProviderAuthKind.X_API_KEY to "x-api-key",
-                                ProviderAuthKind.NONE to KettuStrings.t("None"),
+                                ProviderAuthKind.NONE to KettuStrings.t("None (value)"),
                             ),
                             selected = p.authKind,
                             onSelect = { nextAuth ->
@@ -1596,7 +1596,7 @@ private fun AddModelProviderSheet(
                                     options = listOf(
                                         ProviderAuthKind.BEARER to "Bearer",
                                         ProviderAuthKind.X_API_KEY to "x-api-key",
-                                        ProviderAuthKind.NONE to KettuStrings.t("None"),
+                                        ProviderAuthKind.NONE to KettuStrings.t("None (value)"),
                                     ),
                                     selected = authKind,
                                     onSelect = { authKind = it },
