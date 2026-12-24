@@ -1,4 +1,5 @@
 package sh.kettu.android.ui.bots
+import sh.kettu.android.app.words
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import androidx.compose.foundation.BorderStroke
@@ -180,7 +181,7 @@ fun BotChannelEntryScreen(
             if (!isOnline) return
             scope.launch {
                 host.bindBotChannel(bot.id, channel.channelKey, patch)
-                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Save failed")) }
+                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Save failed")) }
             }
         }
 
@@ -291,7 +292,7 @@ fun BotChannelEntryScreen(
                                                     }
                                                     .onFailure { err ->
                                                         testing = false
-                                                        testNotice = false to (err.message ?: KettuStrings.t("Test failed"))
+                                                        testNotice = false to (err.words() ?: KettuStrings.t("Test failed"))
                                                     }
                                             }
                                         },
@@ -370,7 +371,7 @@ fun BotChannelEntryScreen(
                                             pairingBusy = false
                                         }.onFailure { err ->
                                             pairingBusy = false
-                                            app.showToast(err.message ?: KettuStrings.t("Action failed"))
+                                            app.showToast(err.words() ?: KettuStrings.t("Action failed"))
                                         }
                                     }
                                 },
@@ -397,7 +398,7 @@ fun BotChannelEntryScreen(
                                                 .clickable {
                                                     scope.launch {
                                                         host.unbindBotChannelOwner(bot.id, channel.channelKey, owner.id)
-                                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                                                     }
                                                 }
                                                 .padding(horizontal = 6.dp, vertical = 3.dp),
@@ -624,7 +625,7 @@ fun BotChannelEntryScreen(
                     scope.launch {
                         host.disconnectBotChannel(bot.id, channel.channelKey)
                             .onSuccess { app.showToast(KettuStrings.t("Disconnected")) }
-                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                     }
                 },
             )
@@ -731,7 +732,7 @@ private fun BotChannelConnectSheet(
                             }
                             .onFailure { err ->
                                 saving = false
-                                error = err.message ?: KettuStrings.t("Connection failed")
+                                error = err.words() ?: KettuStrings.t("Connection failed")
                             }
                     }
                 },
@@ -862,7 +863,7 @@ fun BotWebhookDetailScreen(
                             onCheckedChange = { on ->
                                 scope.launch {
                                     host.updateBotWebhook(bot.id, webhook.id, BotWebhookInput(enabled = on))
-                                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Save failed")) }
+                                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Save failed")) }
                                 }
                             },
                         )
@@ -996,7 +997,7 @@ fun BotWebhookDetailScreen(
                                         ).onSuccess {
                                             app.showToast(KettuStrings.t("Saved"))
                                         }.onFailure { err ->
-                                            app.showToast(err.message ?: KettuStrings.t("Save failed"))
+                                            app.showToast(err.words() ?: KettuStrings.t("Save failed"))
                                         }
                                     }
                                 },
@@ -1078,7 +1079,7 @@ fun BotWebhookDetailScreen(
                             scope.launch {
                                 host.rotateBotWebhook(bot.id, webhook.id)
                                     .onSuccess { secretSheet = it }
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Rotate failed")) }
+                                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Rotate failed")) }
                             }
                         },
                     )
@@ -1120,7 +1121,7 @@ fun BotWebhookDetailScreen(
                                 app.showToast(KettuStrings.t("Webhook deleted"))
                                 onBack()
                             }
-                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
+                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Delete failed")) }
                     }
                 },
             )
@@ -1313,7 +1314,7 @@ fun BotNewWebhookSheet(
                             onCreated(result)
                         }.onFailure { err ->
                             busy = false
-                            error = err.message ?: KettuStrings.t("Create failed")
+                            error = err.words() ?: KettuStrings.t("Create failed")
                         }
                     }
                 },

@@ -42,6 +42,7 @@ import kotlinx.serialization.json.put
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
@@ -296,7 +297,7 @@ internal fun MarketDetailSheet(
                                             } else {
                                                 onDismiss()
                                             }
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                         busy = false
                                     }
                                 },
@@ -370,7 +371,7 @@ internal fun MarketDetailSheet(
                                         val updated = host.client.setMarketSkills(settings.skills.filterNot { it.id == sk.id })
                                         onSettingsUpdated(updated)
                                         onDismiss()
-                                    }.onFailure { error = it.message }
+                                    }.onFailure { error = it.words() }
                                     busy = false
                                 }
                             },
@@ -389,7 +390,7 @@ internal fun MarketDetailSheet(
                                         app.showToast(KettuStrings.tf("%@ installed", sk.name))
                                         onMutated()
                                         onDismiss()
-                                    }.onFailure { error = it.message }
+                                    }.onFailure { error = it.words() }
                                     busy = false
                                 }
                             },
@@ -522,7 +523,7 @@ internal fun MarketDetailSheet(
                                             runCatching {
                                                 val entry = host.client.addCommunityWorkflow(ci.id, approve = false)
                                                 onWorkflowAdded(entry)
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                             busy = false
                                         }
                                     },
@@ -539,7 +540,7 @@ internal fun MarketDetailSheet(
                                             runCatching {
                                                 val entry = host.client.addCommunityWorkflow(ci.id, approve = true)
                                                 onWorkflowAdded(entry)
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                             busy = false
                                         }
                                     },
@@ -587,7 +588,7 @@ internal fun MarketDetailSheet(
                                                     onOpenPluginPlan(plan)
                                                 }
                                             }
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                         busy = false
                                     }
                                 },
@@ -628,7 +629,7 @@ internal fun MarketDetailSheet(
                         app.showToast(KettuStrings.t("Report sent"))
                         reportText = ""
                         showReportDialog = false
-                    }.onFailure { error = it.message ?: KettuStrings.t("Could not submit report") }
+                    }.onFailure { error = it.words() ?: KettuStrings.t("Could not submit report") }
                     reporting = false
                 }
             },
@@ -860,7 +861,7 @@ internal fun BundleConfigSheet(
                             )
                             val updated = host.client.editMarketServers(put = listOf(added), kept = currentServers)
                             onInstalled(updated)
-                        }.onFailure { error = it.message }
+                        }.onFailure { error = it.words() }
                         busy = false
                     }
                 },
@@ -1040,7 +1041,7 @@ internal fun PluginInstallPlanSheet(
                         scope.launch {
                             runCatching { host.client.installPlugin(plan.token) }
                                 .onSuccess { onInstalled(it) }
-                                .onFailure { error = it.message }
+                                .onFailure { error = it.words() }
                             busy = false
                         }
                     },
@@ -1104,7 +1105,7 @@ internal fun ServerKeysSheet(
                         runCatching {
                             val updated = host.client.setMarketKeys(server.id, drafts.mapValues { it.value.trim().ifBlank { null } })
                             onSaved(updated)
-                        }.onFailure { error = it.message }
+                        }.onFailure { error = it.words() }
                         busy = false
                     }
                 },
@@ -1309,7 +1310,7 @@ internal fun AddMarketItemSheet(
                                     onInspectPlugin(plan)
                                 }
                             }
-                        }.onFailure { error = it.message ?: KettuStrings.t("Could not add item") }
+                        }.onFailure { error = it.words() ?: KettuStrings.t("Could not add item") }
                         busy = false
                     }
                 },
@@ -1463,7 +1464,7 @@ internal fun McpImportSheet(
                             val ids = if (isAddMode) host.client.addMcp(choices) else host.client.importMcp(choices)
                             app.showToast(KettuStrings.tf("%lld servers added", ids.size))
                             onCompleted(ids)
-                        }.onFailure { error = it.message ?: KettuStrings.t("Could not import servers") }
+                        }.onFailure { error = it.words() ?: KettuStrings.t("Could not import servers") }
                         busy = false
                     }
                 },
@@ -1518,7 +1519,7 @@ internal fun McpTerminalActionSheet(
                 }
                 is TerminalSheetAction.Backups -> backups = host.client.mcpTerminalBackups(targetRow.target)
             }
-        }.onFailure { error = it.message ?: KettuStrings.t("Could not load terminal plan") }
+        }.onFailure { error = it.words() ?: KettuStrings.t("Could not load terminal plan") }
         loading = false
     }
 
@@ -1586,7 +1587,7 @@ internal fun McpTerminalActionSheet(
                                             host.client.mcpTerminalOn(targetRow.target, plan.id)
                                             app.showToast(KettuStrings.tf("%@ now uses Kettu’s servers", displayName))
                                             onCompleted()
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                         busy = false
                                     }
                                 },
@@ -1618,7 +1619,7 @@ internal fun McpTerminalActionSheet(
                                             host.client.mcpTerminalOff(targetRow.target)
                                             app.showToast(KettuStrings.tf("%@ uses its own servers again", displayName))
                                             onCompleted()
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                         busy = false
                                     }
                                 },
@@ -1655,7 +1656,7 @@ internal fun McpTerminalActionSheet(
                                         host.client.mcpTerminalResolve(targetRow.target, driftChoices.toMap())
                                         app.showToast(KettuStrings.t("Changes resolved"))
                                         onCompleted()
-                                    }.onFailure { error = it.message }
+                                    }.onFailure { error = it.words() }
                                     busy = false
                                 }
                             },
@@ -1697,7 +1698,7 @@ internal fun McpTerminalActionSheet(
                                                         host.client.mcpTerminalRestore(targetRow.target, bk.id)
                                                         app.showToast(KettuStrings.tf("%@ restored", displayName))
                                                         onCompleted()
-                                                    }.onFailure { error = it.message }
+                                                    }.onFailure { error = it.words() }
                                                     busy = false
                                                 }
                                             },

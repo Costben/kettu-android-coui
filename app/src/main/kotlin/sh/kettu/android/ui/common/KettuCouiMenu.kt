@@ -128,11 +128,8 @@ fun KettuCouiMoreMenu(
     showSelectionCheckmark: Boolean = false,
     properties: PopupProperties = PopupProperties(focusable = true),
 ) {
-    val locked = LocalAppLocked.current
-    if (locked && expanded) {
-        LaunchedEffect(Unit) { onDismissRequest() }
-        return
-    }
+    val open = rememberWindowOpen(expanded) && !LocalAppCover.current.hidesWindows
+    if (!open) return
     if (items.isEmpty()) return
     val colors = Palette.colors
     val baseStyle = CouiMenuDefaults.style(dark = colors.isDark)
@@ -155,7 +152,7 @@ fun KettuCouiMoreMenu(
 
     if (needsCustomRow) {
         KettuCouiCustomMenu(
-            expanded = expanded && !locked,
+            expanded = open,
             onDismissRequest = onDismissRequest,
             items = items,
             style = style,
@@ -181,7 +178,7 @@ fun KettuCouiMoreMenu(
 
     CouiMenu(
         modifier = modifier.heightIn(max = maxHeight),
-        expanded = expanded && !locked,
+        expanded = open,
         onDismissRequest = onDismissRequest,
         items = couiItems,
         onItemClick = { clicked ->

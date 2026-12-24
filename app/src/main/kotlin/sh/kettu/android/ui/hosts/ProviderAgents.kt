@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.shape.CouiShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.HostModel
@@ -42,6 +43,7 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.kit.client.setProviderForAgents
 import sh.kettu.kit.model.AgentProviderBinding
 import sh.kettu.kit.model.AgentProviderRouting
@@ -229,7 +231,7 @@ internal fun ProviderAgentsSection(
 @Composable
 internal fun ProviderAgentPicks(agents: List<AgentStatus>, picked: Set<String>, onPicked: (Set<String>) -> Unit) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(10.dp)
+    val shape = CouiShape(12.dp, 2.2f)
     val all = agents.all { it.id in picked }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         KettuSectionHeader(
@@ -255,6 +257,7 @@ internal fun ProviderAgentPicks(agents: List<AgentStatus>, picked: Set<String>, 
                 val on = agent.id in picked
                 Row(
                     modifier = Modifier
+                        .kettuCouiPressMotion()
                         .clip(shape)
                         .background(colors.card)
                         .background(if (on) colors.controlTint else colors.card)

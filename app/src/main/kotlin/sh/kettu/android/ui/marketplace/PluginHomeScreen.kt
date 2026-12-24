@@ -47,6 +47,7 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostManagePage
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -139,7 +140,7 @@ fun PluginHomeScreen(
             val list = host.client.plugins()
             plugin = list.firstOrNull { it.id == pluginId }
             commandsAndRoles = runCatching { host.client.commandsAndRoles() }.getOrNull()
-        }.onFailure { error = it.message ?: KettuStrings.t("Could not load plugin") }
+        }.onFailure { error = it.words() ?: KettuStrings.t("Could not load plugin") }
         loading = false
     }
 
@@ -215,7 +216,7 @@ fun PluginHomeScreen(
                                                     else -> KettuStrings.t("Up to date")
                                                 }
                                                 app.showToast(toastText)
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                             busy = false
                                         }
                                     },
@@ -233,7 +234,7 @@ fun PluginHomeScreen(
                                                 runCatching {
                                                     plugin = host.client.reloadPlugin(pluginId)
                                                     app.showToast(KettuStrings.t("Plugin reloaded"))
-                                                }.onFailure { error = it.message }
+                                                }.onFailure { error = it.words() }
                                                 busy = false
                                             }
                                         },
@@ -347,7 +348,7 @@ fun PluginHomeScreen(
                                     runCatching {
                                         plugin = host.client.setPluginEnabled(current.id, on)
                                         host.marketplaceState.markInstalledDirty()
-                                    }.onFailure { error = it.message }
+                                    }.onFailure { error = it.words() }
                                 }
                             },
                         )
@@ -399,7 +400,7 @@ fun PluginHomeScreen(
                                     runCatching {
                                         plugin = host.client.rollBackPlugin(current.id)
                                         app.showToast(KettuStrings.t("Rolled back"))
-                                    }.onFailure { error = it.message }
+                                    }.onFailure { error = it.words() }
                                     busy = false
                                 }
                             },
@@ -449,7 +450,7 @@ fun PluginHomeScreen(
                                             plugin = host.client.applyPluginUpdate(current.id)
                                             host.marketplaceState.markInstalledDirty()
                                             app.showToast(KettuStrings.t("Plugin updated"))
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                         busy = false
                                     }
                                 },
@@ -464,7 +465,7 @@ fun PluginHomeScreen(
                                     scope.launch {
                                         runCatching {
                                             plugin = host.client.declinePluginUpdate(current.id)
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                         busy = false
                                     }
                                 },
@@ -527,7 +528,7 @@ fun PluginHomeScreen(
                                                     scope.launch {
                                                         runCatching {
                                                             plugin = host.client.setPluginSetting(current.id, setting.key, PluginSettingValue.BoolVal(on))
-                                                        }.onFailure { error = it.message }
+                                                        }.onFailure { error = it.words() }
                                                     }
                                                 },
                                             )
@@ -550,7 +551,7 @@ fun PluginHomeScreen(
                                                                         setting.key,
                                                                         PluginSettingValue.TextVal(opt.value),
                                                                     )
-                                                                }.onFailure { error = it.message }
+                                                                }.onFailure { error = it.words() }
                                                             }
                                                         },
                                                     )
@@ -585,7 +586,7 @@ fun PluginHomeScreen(
                                                                 }
                                                                 if (setting.isSecret) textDrafts[setting.key] = ""
                                                                 app.showToast(KettuStrings.t("Settings saved"))
-                                                            }.onFailure { error = it.message }
+                                                            }.onFailure { error = it.words() }
                                                         }
                                                     },
                                                 )
@@ -600,7 +601,7 @@ fun PluginHomeScreen(
                                                                     plugin = host.client.setPluginSecret(current.id, setting.key, null)
                                                                     textDrafts[setting.key] = ""
                                                                     app.showToast(KettuStrings.t("Cleared"))
-                                                                }.onFailure { error = it.message }
+                                                                }.onFailure { error = it.words() }
                                                             }
                                                         },
                                                     )
@@ -654,7 +655,7 @@ fun PluginHomeScreen(
                                                     scope.launch {
                                                         runCatching {
                                                             plugin = host.client.setPluginChannelKinds(current.id, channel.id, next.toList())
-                                                        }.onFailure { error = it.message }
+                                                        }.onFailure { error = it.words() }
                                                     }
                                                 },
                                             )
@@ -697,7 +698,7 @@ fun PluginHomeScreen(
                                                     error = res.error.detail ?: res.error.code
                                                 }
                                             }
-                                        }.onFailure { error = it.message }
+                                        }.onFailure { error = it.words() }
                                     }
                                 },
                             )
@@ -724,7 +725,7 @@ fun PluginHomeScreen(
                                                                 error = res.error.detail ?: res.error.code
                                                             }
                                                         }
-                                                    }.onFailure { error = it.message }
+                                                    }.onFailure { error = it.words() }
                                                 }
                                             },
                                         )
@@ -1115,7 +1116,7 @@ fun PluginHomeScreen(
                             runCatching {
                                 plugin = host.client.setPluginToolAgents(current.id, next)
                                 app.showToast(KettuStrings.t("Updated"))
-                            }.onFailure { error = it.message }
+                            }.onFailure { error = it.words() }
                         }
                     },
                 )
@@ -1142,7 +1143,7 @@ fun PluginHomeScreen(
                         host.marketplaceState.markInstalledDirty()
                         app.showToast(KettuStrings.t("Plugin uninstalled"))
                         onBack()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                     busy = false
                 }
             },

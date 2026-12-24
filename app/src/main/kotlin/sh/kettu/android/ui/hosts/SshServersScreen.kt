@@ -51,6 +51,7 @@ import kotlinx.serialization.json.JsonObject
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
@@ -152,7 +153,7 @@ fun SshServersScreen(
             leases = runCatching { host.client.listSshLeases() }.getOrDefault(emptyList())
             forwards = runCatching { host.client.listSshForwards() }.getOrDefault(emptyList())
         }.onFailure { err ->
-            error = err.message ?: KettuStrings.t("SSH Servers are not supported by this computer.")
+            error = err.words() ?: KettuStrings.t("SSH Servers are not supported by this computer.")
         }
         loading = false
     }
@@ -171,7 +172,7 @@ fun SshServersScreen(
                         verifyTarget = results.first()
                     }
                 }
-                .onFailure { error = it.message }
+                .onFailure { error = it.words() }
             probing = false
         }
     }
@@ -216,7 +217,7 @@ fun SshServersScreen(
                         runCatching {
                             host.client.revokeSshLease(leaseId)
                             reload()
-                        }.onFailure { error = it.message }
+                        }.onFailure { error = it.words() }
                     }
                 },
                 onBack = { subView = SshSubView.Root },
@@ -338,7 +339,7 @@ fun SshServersScreen(
                                         scope.launch {
                                             runCatching {
                                                 snapshot = host.client.setSshVaultEnabled(on)
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                             busy = false
                                         }
                                     },
@@ -407,7 +408,7 @@ fun SshServersScreen(
                                                         runCatching {
                                                             host.client.revokeSshLease(lease.id)
                                                             reload()
-                                                        }.onFailure { error = it.message }
+                                                        }.onFailure { error = it.words() }
                                                     }
                                                 },
                                             )
@@ -449,7 +450,7 @@ fun SshServersScreen(
                                                         runCatching {
                                                             host.client.stopSshForward(id = fwd.id)
                                                             reload()
-                                                        }.onFailure { error = it.message }
+                                                        }.onFailure { error = it.words() }
                                                     }
                                                 },
                                             )
@@ -599,7 +600,7 @@ fun SshServersScreen(
                         editingServer = null
                         app.showToast(KettuStrings.t("Server saved"))
                         reload()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
             onDismiss = {
@@ -624,7 +625,7 @@ fun SshServersScreen(
                         ))
                         verifyTarget = null
                         app.showToast(KettuStrings.t("Host key pinned"))
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
             onDismiss = { verifyTarget = null },
@@ -646,7 +647,7 @@ fun SshServersScreen(
                         host.client.revokeSshLease(all = true)
                         app.showToast(KettuStrings.t("All leases revoked"))
                         reload()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
         )
@@ -886,7 +887,7 @@ fun SshServerDetailScreen(
                         host.client.deleteSshServers(listOf(server.id))
                         app.showToast(KettuStrings.t("Server deleted"))
                         onDeleted()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
         )
@@ -1465,7 +1466,7 @@ private fun SshCredentialsSubPage(
                                     showEditor = false
                                     app.showToast(KettuStrings.t("Credential saved"))
                                     onChanged()
-                                }.onFailure { error = it.message }
+                                }.onFailure { error = it.words() }
                             }
                         },
                     )
@@ -1489,7 +1490,7 @@ private fun SshCredentialsSubPage(
                         host.client.deleteSshCredential(cred.id)
                         app.showToast(KettuStrings.t("Credential deleted"))
                         onChanged()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
         )
@@ -1524,7 +1525,7 @@ private fun SshAuditLogSubPage(
                     limit = 200,
                 ),
             )
-        }.onFailure { error = it.message }
+        }.onFailure { error = it.words() }
         loading = false
     }
 
@@ -1550,7 +1551,7 @@ private fun SshAuditLogSubPage(
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             context.startActivity(Intent.createChooser(intent, KettuStrings.t("Export audit log")))
-                        }.onFailure { error = it.message }
+                        }.onFailure { error = it.words() }
                     }
                 },
                 contentDescription = KettuStrings.t("Export"),

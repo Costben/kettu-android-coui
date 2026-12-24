@@ -107,8 +107,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1371,7 +1373,7 @@ fun KettuTag(
     }
 }
 
-/** 顶部悬浮提示 Toast（支持上滑或轻点快速收起，以及撤销等快捷操作）。 */
+/** What happened, with Undo or the action it names. */
 data class KettuToast(
     val id: Long = System.nanoTime(),
     val message: String,
@@ -1379,6 +1381,7 @@ data class KettuToast(
     val onAction: (() -> Unit)? = null,
 )
 
+/** A dark pill over the bars at the bottom; a pull down puts it away. */
 @Composable
 fun KettuToastBar(
     toast: KettuToast,
@@ -1386,67 +1389,54 @@ fun KettuToastBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    var upwardDrag by remember(toast.id) { mutableFloatStateOf(0f) }
+    var pulled by remember(toast.id) { mutableFloatStateOf(0f) }
     var actionTriggered by remember(toast.id) { mutableStateOf(false) }
-    val shape = RoundedCornerShape(16.dp)
-    Surface(
+    Row(
         modifier = modifier
-            .padding(horizontal = 16.dp)
-            .kettuShadow(
-                elevation = 8.dp,
-                shape = shape,
-                ambientAlphaLight = 0.08f,
-                spotAlphaLight = 0.16f,
-                ambientAlphaDark = 0.34f,
-                spotAlphaDark = 0.56f,
-            )
+            .padding(horizontal = 8.dp)
+            .softShadow(CircleShape, Color(0xFF0A1018).copy(alpha = 0.5f), radius = 15.dp, y = 12.dp)
+            .clip(CircleShape)
+            .background(colors.toast)
             .draggable(
                 orientation = Orientation.Vertical,
-                state = rememberDraggableState { delta ->
-                    if (delta < 0f) upwardDrag += -delta
-                },
+                state = rememberDraggableState { delta -> pulled += delta },
                 onDragStopped = { velocity ->
-                    if (upwardDrag > 24f || velocity < -400f) {
-                        onDismiss()
-                    }
-                    upwardDrag = 0f
+                    if (pulled > 24f || velocity > 400f) onDismiss()
+                    pulled = 0f
                 },
             )
-            .clickable(onClick = onDismiss),
-        shape = shape,
-        color = colors.toast,
-        shadowElevation = 0.dp,
-        border = BorderStroke(0.5.dp, colors.toastInk.copy(alpha = 0.14f)),
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SelectionContainer(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = toast.message,
-                    style = KettuType.buttonSmall,
-                    color = colors.toastInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (toast.actionLabel != null && toast.onAction != null) {
+        SelectionContainer(Modifier.weight(1f, fill = false)) {
+            MiddleEllipsisText(
+                toast.message,
+                style = KettuType.body.copy(fontSize = 14.5.sp),
+                color = colors.toastInk,
+                maxLines = 2,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        if (toast.actionLabel != null && toast.onAction != null) {
+            Box(
+                Modifier
+                    .clickable(role = Role.Button) {
+                        if (!actionTriggered) {
+                            actionTriggered = true
+                            onDismiss()
+                            toast.onAction.invoke()
+                        }
+                    }
+                    .heightIn(min = 44.dp)
+                    .padding(start = 6.dp),
+                Alignment.Center,
+            ) {
                 Text(
                     text = toast.actionLabel,
-                    style = KettuType.buttonSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.control,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            if (!actionTriggered) {
-                                actionTriggered = true
-                                onDismiss()
-                                toast.onAction.invoke()
-                            }
-                        }
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = KettuType.body.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
                 )
             }
         }
@@ -1563,12 +1553,13 @@ fun KettuDialogTextField(
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    name: String = "dialog-field",
 ) {
     val colors = Palette.colors
     val resolvedMinLines = minLines.coerceAtLeast(1)
     val resolvedMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(resolvedMinLines)
     CouiUnderlinedTextField(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.keepsFocus(name).fillMaxWidth(),
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
@@ -1720,7 +1711,7 @@ fun KettuSearchField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    var expanded by remember { mutableStateOf(initialExpanded) }
+    var expanded by rememberKeptState("search_expanded") { initialExpanded }
     val searchBarState = rememberCouiSearchBarState(expanded || query.isNotEmpty())
     val searchBackdrop = rememberCouiBackdrop()
     val searchColors = CouiSearchBarDefaults.colors(dark = colors.isDark)

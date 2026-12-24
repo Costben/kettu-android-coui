@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.BrokenThemeNotice
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -1268,7 +1269,7 @@ internal fun ImportFromAgentsSheet(
                                     }
                                 }
                             }.onFailure { err ->
-                                error = err.message ?: KettuStrings.t("Could not import items")
+                                error = err.words() ?: KettuStrings.t("Could not import items")
                             }
                             busy = false
                             if (pendingConflict != null) {
@@ -1300,21 +1301,6 @@ internal fun ImportFromAgentsSheet(
             ),
             confirmLabel = KettuStrings.t("Replace"),
             confirmDestructive = true,
-            onConfirm = {
-                conflictSkill = null
-                scope.launch {
-                    runCatching {
-                        host.client.importExternalSkill(
-                            path = cand.skill.path,
-                            conflict = ExternalSkillConflictStrategy.REPLACE,
-                        )
-                        app.showToast(KettuStrings.tf("Replaced %@", cand.skill.name))
-                        onImported()
-                    }.onFailure { error = it.message }
-                }
-            },
-            dismissLabel = KettuStrings.t("Skip"),
-            onDismissAction = { conflictSkill = null },
             neutralLabel = KettuStrings.t("Keep both"),
             onNeutralAction = {
                 conflictSkill = null
@@ -1327,9 +1313,24 @@ internal fun ImportFromAgentsSheet(
                         )
                         app.showToast(KettuStrings.tf("Imported %@", suggestedRename))
                         onImported()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
+            onConfirm = {
+                conflictSkill = null
+                scope.launch {
+                    runCatching {
+                        host.client.importExternalSkill(
+                            path = cand.skill.path,
+                            conflict = ExternalSkillConflictStrategy.REPLACE,
+                        )
+                        app.showToast(KettuStrings.tf("Replaced %@", cand.skill.name))
+                        onImported()
+                    }.onFailure { error = it.words() }
+                }
+            },
+            dismissLabel = KettuStrings.t("Skip"),
+            onDismissAction = { conflictSkill = null },
         )
     }
 }
@@ -1464,7 +1465,7 @@ internal fun AddFromFolderSheet(
                                 scope.launch {
                                     runCatching {
                                         skillPreview = host.client.previewLocalSkill(pathDraft.trim())
-                                    }.onFailure { error = it.message ?: KettuStrings.t("Could not read folder") }
+                                    }.onFailure { error = it.words() ?: KettuStrings.t("Could not read folder") }
                                     busy = false
                                 }
                             },
@@ -1543,7 +1544,7 @@ internal fun AddFromFolderSheet(
                                     }
                                 }
                             }.onFailure { err ->
-                                error = err.message ?: KettuStrings.t("Could not open path")
+                                error = err.words() ?: KettuStrings.t("Could not open path")
                             }
                             busy = false
                         }

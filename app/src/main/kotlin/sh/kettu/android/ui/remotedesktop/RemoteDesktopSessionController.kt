@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.kit.core.HostRpcException
 import sh.kettu.kit.model.RemoteDesktopAckCoalescer
 import sh.kettu.kit.model.RemoteDesktopAgentOperator
@@ -505,7 +506,7 @@ internal class RemoteDesktopSessionController(
                         }
                     }
                     .onFailure { err ->
-                        onToast(err.message ?: KettuStrings.t("Couldn't switch display"))
+                        onToast(err.words() ?: KettuStrings.t("Couldn't switch display"))
                     }
             }
         }
@@ -548,7 +549,7 @@ internal class RemoteDesktopSessionController(
                     }
                     .onFailure { err ->
                         _uiState.update { it.copy(takingOver = false) }
-                        onToast(err.message ?: KettuStrings.t("Couldn't take over control"))
+                        onToast(err.words() ?: KettuStrings.t("Couldn't take over control"))
                     }
             }
         }
@@ -582,7 +583,7 @@ internal class RemoteDesktopSessionController(
                     }
                     .onFailure { err ->
                         _uiState.update { it.copy(takingOver = false) }
-                        onToast(err.message ?: KettuStrings.t("Couldn't switch to control mode"))
+                        onToast(err.words() ?: KettuStrings.t("Couldn't switch to control mode"))
                     }
             }
         }
@@ -1179,7 +1180,7 @@ internal class RemoteDesktopSessionController(
                 if (err is HostRpcException && err.isOfficialRelayRestricted) {
                     enterRestricted(err)
                 } else {
-                    enterFailed(err.message?.ifBlank { null } ?: KettuStrings.t("Couldn't start remote desktop"))
+                    enterFailed(err.words() ?: KettuStrings.t("Couldn't start remote desktop"))
                 }
             }
         }

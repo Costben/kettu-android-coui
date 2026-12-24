@@ -45,6 +45,7 @@ import sh.kettu.kit.model.UserContent
 import sh.kettu.kit.remote.KnownHost
 import java.io.File
 
+/** Tests wait for the last draft to be written, or their folder is filled again while it is removed. */
 class SessionEditUnsentSwitchProviderTest {
 
     private lateinit var prevLocale: String

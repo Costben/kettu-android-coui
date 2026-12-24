@@ -1,9 +1,11 @@
 package sh.kettu.android.ui.artifacts
+import sh.kettu.android.app.words
 import sh.kettu.android.ui.common.topSafeInsetPadding
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.KettuFormTextField
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -464,7 +466,7 @@ fun ArtifactViewerScreen(
             }
             payload = resolved
         } catch (e: Throwable) {
-            errorText = e.message ?: KettuStrings.t("Could not open this artifact")
+            errorText = e.words() ?: KettuStrings.t("Could not open this artifact")
         } finally {
             loading = false
         }
@@ -591,7 +593,7 @@ fun ArtifactViewerScreen(
                     val raw = host.client.frameRuntime(frame, parsed)
                     ArtifactRuntime.stamped(raw, parsed)
                 }.getOrElse { err ->
-                    ArtifactRuntime.error(parsed, "failed", err.message ?: "Host request failed")
+                    ArtifactRuntime.error(parsed, "failed", err.words() ?: "Host request failed")
                 }
                 onResult(answer.toString())
             }
@@ -706,7 +708,7 @@ fun ArtifactViewerScreen(
                             runtimeScript = runtimeScript,
                             fileCache = fileCache,
                         ).onFailure { err ->
-                            app.showToast(err.message ?: KettuStrings.t("Failed"))
+                            app.showToast(err.words() ?: KettuStrings.t("Failed"))
                         }
                         exporting = false
                     }
@@ -730,7 +732,7 @@ fun ArtifactViewerScreen(
                             refreshMeta()
                             app.showToast(KettuStrings.t("Restored"))
                         }
-                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                 }
             },
             onDelete = {
@@ -745,14 +747,14 @@ fun ArtifactViewerScreen(
                                         .onFailure { err ->
                                             if (err is kotlinx.coroutines.CancellationException) throw err
                                             app.showToast(
-                                                err.message?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Undo failed"),
+                                                err.words() ?: KettuStrings.t("Undo failed"),
                                             )
                                         }
                                 },
                             )
                             onBack()
                         }
-                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                 }
             },
             onRestoreEarlier = { head ->
@@ -764,7 +766,7 @@ fun ArtifactViewerScreen(
                         refreshMeta()
                         loadContent(null)
                         app.showToast(KettuStrings.t("Restored as new version"))
-                    }.onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                    }.onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                 }
             },
             onBackToLatest = {
@@ -943,7 +945,7 @@ fun ArtifactViewerScreen(
                         loadContent(null)
                         app.showToast(KettuStrings.t("Restored as new version"))
                     }
-                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
             }
         },
         onRefreshComments = {
@@ -962,7 +964,7 @@ fun ArtifactViewerScreen(
             scope.launch {
                 runCatching { host.client.renameArtifact(artifactId, next) }
                     .onSuccess { refreshMeta() }
-                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
             }
         },
         onDismissCanvasPin = { canvasPinDraft = null },
@@ -983,7 +985,7 @@ fun ArtifactViewerScreen(
                         threads = runCatching { host.client.artifactComments(artifactId) }.getOrDefault(threads)
                         app.showToast(KettuStrings.t("Comment added"))
                     }
-                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
             }
         },
         onAnswerHostConsent = { ask, allow ->
@@ -3937,7 +3939,7 @@ private fun CommentsBottomSheet(
                                 scope.launch {
                                     runCatching { host.client.reply(artifactId, thread.id, body) }
                                         .onSuccess { onRefreshComments() }
-                                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                                 }
                             }
                         },
@@ -3945,7 +3947,7 @@ private fun CommentsBottomSheet(
                             scope.launch {
                                 runCatching { host.client.resolve(artifactId, thread.id, !thread.isResolved) }
                                     .onSuccess { onRefreshComments() }
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                             }
                         },
                     )
@@ -3966,7 +3968,7 @@ private fun CommentsBottomSheet(
                                 scope.launch {
                                     runCatching { host.client.resolve(artifactId, thread.id, false) }
                                         .onSuccess { onRefreshComments() }
-                                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                                 }
                             },
                         )
@@ -4020,7 +4022,7 @@ private fun CommentsBottomSheet(
                                         body,
                                     )
                                 }.onSuccess { onRefreshComments() }
-                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed")) }
+                                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed")) }
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -4111,7 +4113,7 @@ private fun CommentsBottomSheet(
                                         onAction = { onOpenSession(selectedSession.id) },
                                     )
                                 }.onFailure {
-                                    app.showToast(it.message ?: KettuStrings.t("Failed"))
+                                    app.showToast(it.words() ?: KettuStrings.t("Failed"))
                                 }
                                 sending = false
                             }
@@ -4360,7 +4362,7 @@ private fun ShareBottomSheet(
                             err.detailMessage ?: err.reason
                         }
                     } else {
-                        err.message
+                        err.words()
                     }
                     app.showToast(msg ?: KettuStrings.t("Something went wrong. Try again."))
                 }
@@ -4515,39 +4517,32 @@ private fun ShareBottomSheet(
                                     modifier = Modifier.weight(1f),
                                 )
                             } else {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    if (editCode.isEmpty()) {
-                                        Text(
-                                            text = KettuStrings.t("4–16 letters or numbers"),
-                                            style = KettuType.facts,
-                                            color = colors.ink3,
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = editCode,
-                                        onValueChange = { next ->
-                                            if (next.length <= ShareAccessCode.MAX_LENGTH) editCode = next
+                                KettuFormTextField(
+                                    value = editCode,
+                                    onValueChange = { next ->
+                                        if (next.length <= ShareAccessCode.MAX_LENGTH) editCode = next
+                                    },
+                                    placeholder = KettuStrings.t("4–16 letters or numbers"),
+                                    mono = true,
+                                    enabled = !busy,
+                                    showBorder = false,
+                                    containerColor = Color.Transparent,
+                                    contentPadding = PaddingValues(0.dp),
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.None,
+                                        autoCorrectEnabled = false,
+                                        keyboardType = KeyboardType.Ascii,
+                                        imeAction = ImeAction.Done,
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = {
+                                            if (editDirty && parsedEdit != null && !busy) {
+                                                runShare { host.client.setShareCode(artifactId, parsedEdit) }
+                                            }
                                         },
-                                        singleLine = true,
-                                        enabled = !busy,
-                                        textStyle = KettuType.code.copy(color = colors.ink),
-                                        cursorBrush = SolidColor(colors.control),
-                                        keyboardOptions = KeyboardOptions(
-                                            capitalization = KeyboardCapitalization.None,
-                                            autoCorrectEnabled = false,
-                                            keyboardType = KeyboardType.Ascii,
-                                            imeAction = ImeAction.Done,
-                                        ),
-                                        keyboardActions = KeyboardActions(
-                                            onDone = {
-                                                if (editDirty && parsedEdit != null && !busy) {
-                                                    runShare { host.client.setShareCode(artifactId, parsedEdit) }
-                                                }
-                                            },
-                                        ),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                             if (!locked && editDirty) {
                                 KettuButton(
@@ -4718,48 +4713,23 @@ private fun ShareBottomSheet(
                                     onClick = { publishCode = ShareAccessCode.random() },
                                 )
                             }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.subtle)
-                                    .border(
-                                        width = if (publishCodeInvalid) 1.dp else 0.5.dp,
-                                        color = if (publishCodeInvalid) colors.dangerStrong else colors.line,
-                                        shape = RoundedCornerShape(12.dp),
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuIconView(icon = KettuIcon.Key, size = 16.dp, tint = colors.ink3)
-                                Box(modifier = Modifier.weight(1f)) {
-                                    if (publishCode.isEmpty()) {
-                                        Text(
-                                            text = KettuStrings.t("Leave blank for random"),
-                                            style = KettuType.facts,
-                                            color = colors.ink3,
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = publishCode,
-                                        onValueChange = { next ->
-                                            if (next.length <= ShareAccessCode.MAX_LENGTH) publishCode = next
-                                        },
-                                        singleLine = true,
-                                        enabled = !busy,
-                                        textStyle = KettuType.code.copy(color = colors.ink),
-                                        cursorBrush = SolidColor(colors.control),
-                                        keyboardOptions = KeyboardOptions(
-                                            capitalization = KeyboardCapitalization.None,
-                                            autoCorrectEnabled = false,
-                                            keyboardType = KeyboardType.Ascii,
-                                            imeAction = ImeAction.Done,
-                                        ),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
+                            KettuFormTextField(
+                                value = publishCode,
+                                onValueChange = { next ->
+                                    if (next.length <= ShareAccessCode.MAX_LENGTH) publishCode = next
+                                },
+                                placeholder = KettuStrings.t("Leave blank for random"),
+                                mono = true,
+                                enabled = !busy,
+                                isError = publishCodeInvalid,
+                                leading = { KettuIconView(icon = KettuIcon.Key, size = 16.dp, tint = colors.ink3) },
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.None,
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Ascii,
+                                    imeAction = ImeAction.Done,
+                                ),
+                            )
                             Text(
                                 text = when {
                                     publishCodeInvalid -> KettuStrings.t("Use 4–16 letters (A–Z) and numbers (0–9).")

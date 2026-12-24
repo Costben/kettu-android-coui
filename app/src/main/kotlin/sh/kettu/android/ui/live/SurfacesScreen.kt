@@ -110,6 +110,7 @@ import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
@@ -119,6 +120,7 @@ import sh.kettu.android.theme.LocalActiveThemeFonts
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.AllowLandscapeEffect
+import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
@@ -615,7 +617,7 @@ fun SurfacesPanelScreen(
             deviceAppearance = runCatching { host.devices.appearance(devId, sessionRef.sessionId) }.getOrNull()
         }.onFailure { err ->
             deviceStreamState = MobileDeviceStreamState.ERROR
-            deviceStreamError = err.message
+            deviceStreamError = err.words()
         }
 
         // Screenshot fallback loop while hardware MediaCodec frames are not arriving
@@ -739,7 +741,7 @@ fun SurfacesPanelScreen(
                                 activeTab = ActiveSurfaceTab.Terminal(created.id)
                             }.onFailure { err ->
                                 handleTerminalRpcFailure(err)
-                                app.showToast(err.message ?: KettuStrings.t("Couldn't open terminal"))
+                                app.showToast(err.words() ?: KettuStrings.t("Couldn't open terminal"))
                             }
                         }
                     },
@@ -779,7 +781,7 @@ fun SurfacesPanelScreen(
                                             allDevices = host.devices.list()
                                             activeTab = ActiveSurfaceTab.Device(opened.id)
                                         }.onFailure { err ->
-                                            app.showToast(err.message ?: KettuStrings.t("Couldn't open device"))
+                                            app.showToast(err.words() ?: KettuStrings.t("Couldn't open device"))
                                         }
                                     }
                                 }
@@ -850,7 +852,7 @@ fun SurfacesPanelScreen(
                                     saveDeviceScreenshot(context, dev.name, png)
                                     app.showToast(KettuStrings.t("Screenshot saved"))
                                 }.onFailure { err ->
-                                    app.showToast(err.message ?: KettuStrings.t("Screenshot failed"))
+                                    app.showToast(err.words() ?: KettuStrings.t("Screenshot failed"))
                                 }
                             }
                         },
@@ -1022,7 +1024,7 @@ fun SurfacesPanelScreen(
                                                     activeTab = ActiveSurfaceTab.Terminal(created.id)
                                                 }.onFailure { err ->
                                                     handleTerminalRpcFailure(err)
-                                                    app.showToast(err.message ?: KettuStrings.t("Couldn't open terminal"))
+                                                    app.showToast(err.words() ?: KettuStrings.t("Couldn't open terminal"))
                                                 }
                                             }
                                         },
@@ -1062,7 +1064,7 @@ fun SurfacesPanelScreen(
                                                                 allDevices = host.devices.list()
                                                                 activeTab = ActiveSurfaceTab.Device(opened.id)
                                                             }.onFailure { err ->
-                                                                app.showToast(err.message ?: KettuStrings.t("Couldn't open device"))
+                                                                app.showToast(err.words() ?: KettuStrings.t("Couldn't open device"))
                                                             }
                                                         }
                                                     }
@@ -1145,7 +1147,7 @@ fun SurfacesPanelScreen(
                                                             saveDeviceScreenshot(context, dev.name, png)
                                                             app.showToast(KettuStrings.t("Screenshot saved"))
                                                         }.onFailure { err ->
-                                                            app.showToast(err.message ?: KettuStrings.t("Screenshot failed"))
+                                                            app.showToast(err.words() ?: KettuStrings.t("Screenshot failed"))
                                                         }
                                                     }
                                                 },
@@ -1483,7 +1485,7 @@ fun SurfacesPanelScreen(
                                             }
                                         }.onFailure { err ->
                                             handleTerminalRpcFailure(err)
-                                            app.showToast(err.message ?: KettuStrings.t("Restart failed"))
+                                            app.showToast(err.words() ?: KettuStrings.t("Restart failed"))
                                         }
                                     }
                                 },
@@ -1641,13 +1643,13 @@ fun SurfacesPanelScreen(
                         onTakeOver = {
                             scope.launch {
                                 runCatching { host.terminals.takeOver(term.id) }
-                                    .onFailure { err -> app.showToast(err.message ?: KettuStrings.t("Take over failed")) }
+                                    .onFailure { err -> app.showToast(err.words() ?: KettuStrings.t("Take over failed")) }
                             }
                         },
                         onHandBack = {
                             scope.launch {
                                 runCatching { host.terminals.handBack(term.id) }
-                                    .onFailure { err -> app.showToast(err.message ?: KettuStrings.t("Hand back failed")) }
+                                    .onFailure { err -> app.showToast(err.words() ?: KettuStrings.t("Hand back failed")) }
                             }
                         },
                     )
@@ -2007,7 +2009,7 @@ fun SurfacesPanelScreen(
                                             activeTab = ActiveSurfaceTab.Terminal(created.id)
                                         }.onFailure { err ->
                                             handleTerminalRpcFailure(err)
-                                            app.showToast(err.message ?: KettuStrings.t("Couldn't open terminal"))
+                                            app.showToast(err.words() ?: KettuStrings.t("Couldn't open terminal"))
                                         }
                                     }
                                 },

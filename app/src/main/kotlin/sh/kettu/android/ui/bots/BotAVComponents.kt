@@ -51,6 +51,7 @@ import sh.kettu.android.app.HostManagePage
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
@@ -677,7 +678,7 @@ fun BotAVSegmentPreview(
                                                 scope.launch {
                                                     host.answerBotMemoryProposal(bot.id, prop.sessionId, prop.entryId, remember = true)
                                                         .onSuccess { onMemoryChanged() }
-                                                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                                                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                                                     answeringProposalId = null
                                                 }
                                             },
@@ -692,7 +693,7 @@ fun BotAVSegmentPreview(
                                                 scope.launch {
                                                     host.answerBotMemoryProposal(bot.id, prop.sessionId, prop.entryId, remember = false)
                                                         .onSuccess { onMemoryChanged() }
-                                                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                                                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                                                     answeringProposalId = null
                                                 }
                                             },
@@ -921,7 +922,7 @@ fun BotStatusCapsuleButton(
     when (val state = resolveBotStatusCapsule(online, paused, waitingCount, activeCount)) {
         BotStatusCapsuleState.Idle -> {
             KettuGlassIconButton(
-                icon = KettuIcon.Panel,
+                icon = KettuIcon.More,
                 contentDescription = KettuStrings.t("Bot overview"),
                 onClick = onClick,
                 iconSize = 17.dp,

@@ -32,6 +32,10 @@ import sh.kettu.kit.model.UserContent
 import sh.kettu.kit.remote.KnownHost
 import java.io.File
 
+/**
+ * Every test waits for its last draft to be written, or the folder may be filled again while it is
+ * being removed.
+ */
 class SessionPutBackPreserveDraftTest {
 
     private lateinit var prevLocale: String

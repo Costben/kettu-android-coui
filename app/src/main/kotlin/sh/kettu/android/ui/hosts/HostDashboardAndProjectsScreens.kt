@@ -66,6 +66,7 @@ import sh.kettu.android.app.NewSessionTarget
 import sh.kettu.android.app.RelayDisplay
 import sh.kettu.android.app.SessionPanelKind
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuIcon
@@ -81,7 +82,9 @@ import sh.kettu.android.ui.common.KettuCouiInputDialog
 import sh.kettu.android.ui.common.AttentionCountBadge
 import sh.kettu.android.ui.common.ConnectionStatusDot
 import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.HostLinkVisual
+import sh.kettu.android.ui.common.KeptPart
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
@@ -1948,24 +1951,26 @@ fun HostProjectsScreen(
         }
     }
 
-    editingIconProject?.let { target ->
-        val liveProject = hostUi.projects.firstOrNull { it.path == target.path } ?: target
-        ProjectIconPickerSheet(
-            project = liveProject,
-            online = online,
-            onDismiss = { editingIconProject = null },
-            onSave = { nextIcon -> host.updateProjectIcon(liveProject.path, nextIcon) },
-            onSaved = { nextIcon ->
-                editingIconProject = null
-                app.showToast(
-                    if (nextIcon == null) {
-                        KettuStrings.t("Project icon reset")
-                    } else {
-                        KettuStrings.t("Project icon updated")
-                    },
-                )
-            },
-        )
+    KeptPart("icon", open = editingIconProject != null) {
+        editingIconProject?.let { target ->
+            val liveProject = hostUi.projects.firstOrNull { it.path == target.path } ?: target
+            ProjectIconPickerSheet(
+                project = liveProject,
+                online = online,
+                onDismiss = { editingIconProject = null },
+                onSave = { nextIcon -> host.updateProjectIcon(liveProject.path, nextIcon) },
+                onSaved = { nextIcon ->
+                    editingIconProject = null
+                    app.showToast(
+                        if (nextIcon == null) {
+                            KettuStrings.t("Project icon reset")
+                        } else {
+                            KettuStrings.t("Project icon updated")
+                        },
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -1993,7 +1998,7 @@ private fun AddProjectPathBrowserSheet(
                 completion = it
                 errorText = null
             }
-            .onFailure { errorText = it.message }
+            .onFailure { errorText = it.words() }
         loading = false
     }
 
@@ -2148,7 +2153,7 @@ private fun AddProjectPathBrowserSheet(
                         added
                     }.onSuccess { onAdded(it) }
                         .onFailure {
-                            errorText = it.message ?: KettuStrings.t("Could not add folder")
+                            errorText = it.words() ?: KettuStrings.t("Could not add folder")
                             adding = false
                         }
                 }
@@ -2547,7 +2552,7 @@ fun ProjectDetailScreen(
                                             app.showToast(KettuStrings.t("Worktree settings saved"))
                                         }
                                         .onFailure {
-                                            wtError = it.message ?: KettuStrings.t("Could not save settings")
+                                            wtError = it.words() ?: KettuStrings.t("Could not save settings")
                                         }
                                     wtSaving = false
                                 }
@@ -2603,30 +2608,32 @@ fun ProjectDetailScreen(
                         host.refreshAll()
                         onBack()
                     }.onFailure {
-                        app.showToast(it.message ?: KettuStrings.t("Could not remove project"))
+                        app.showToast(it.words() ?: KettuStrings.t("Could not remove project"))
                     }
                 }
             },
         )
     }
 
-    if (showIconPicker) {
-        ProjectIconPickerSheet(
-            project = project,
-            online = online,
-            onDismiss = { showIconPicker = false },
-            onSave = { nextIcon -> host.updateProjectIcon(project.path, nextIcon) },
-            onSaved = { nextIcon ->
-                showIconPicker = false
-                app.showToast(
-                    if (nextIcon == null) {
-                        KettuStrings.t("Project icon reset")
-                    } else {
-                        KettuStrings.t("Project icon updated")
-                    },
-                )
-            },
-        )
+    KeptPart("icon", open = showIconPicker) {
+        if (showIconPicker) {
+            ProjectIconPickerSheet(
+                project = project,
+                online = online,
+                onDismiss = { showIconPicker = false },
+                onSave = { nextIcon -> host.updateProjectIcon(project.path, nextIcon) },
+                onSaved = { nextIcon ->
+                    showIconPicker = false
+                    app.showToast(
+                        if (nextIcon == null) {
+                            KettuStrings.t("Project icon reset")
+                        } else {
+                            KettuStrings.t("Project icon updated")
+                        },
+                    )
+                },
+            )
+        }
     }
 }
 

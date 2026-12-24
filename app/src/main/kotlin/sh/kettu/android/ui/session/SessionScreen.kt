@@ -130,6 +130,7 @@ import sh.kettu.android.app.RoutineRunRef
 import sh.kettu.android.app.SessionModel
 import sh.kettu.android.app.SessionPanelKind
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.system.Traces
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
@@ -138,7 +139,12 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.theme.tabular
+import sh.kettu.android.ui.common.KeptPart
 import sh.kettu.android.ui.common.LocalThreadRefs
+import sh.kettu.android.ui.common.rememberKeptState
+import sh.kettu.android.ui.home.DeleteSessionDialog
+import sh.kettu.android.ui.home.RenameSessionDialog
+import sh.kettu.android.ui.home.displayTitle
 import sh.kettu.kit.model.KettuThemeBackgroundRegion
 import sh.kettu.android.ui.bots.BotChangeTimelineCard
 import sh.kettu.android.ui.bots.BotDispatchCard
@@ -162,7 +168,6 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberKettuHaptics
-import sh.kettu.android.ui.common.KettuDialogTextField
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSwitch
@@ -333,15 +338,6 @@ fun SessionScreen(
     // System Back closes the find bar, then Reply instead, before it leaves the session.
     BackHandler(enabled = sessionState.replyInsteadMode) { sessionModel.setReplyInstead(false) }
     BackHandler(enabled = sessionState.findOpen) { sessionModel.toggleFind(false) }
-
-    // 监听主机动作报错并统一弹出 Toast
-    LaunchedEffect(hostState.actionError) {
-        val err = hostState.actionError
-        if (!err.isNullOrBlank()) {
-            app.showToast(err)
-            host.clearActionError()
-        }
-    }
 
     val summary = sessionState.summary ?: host.sessionSummary(sessionRef.sessionId)
     val view = sessionState.sessionView
@@ -568,7 +564,7 @@ fun SessionScreen(
             }.onSuccess { full ->
                 if (full != null) expandedTools[entryId] = full
             }.onFailure { err ->
-                app.showToast(err.message ?: KettuStrings.t("Failed to load full content"))
+                app.showToast(err.words() ?: KettuStrings.t("Failed to load full content"))
             }
             loadingToolIds = loadingToolIds - entryId
         }
@@ -898,7 +894,7 @@ fun SessionScreen(
     var branchesResult by remember(sessionRef) { mutableStateOf<SessionBranchesResult?>(null) }
     val decisionSelections = remember(sessionRef) { mutableStateMapOf<String, String>() }
     var comparingDecision by remember(sessionRef) { mutableStateOf<DecisionEntry?>(null) }
-    var showRenameDialog by remember { mutableStateOf(false) }
+    var showRenameDialog by rememberKeptState("renaming") { false }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showSessionInfo by remember { mutableStateOf(false) }
     var showWorktreeSheet by remember { mutableStateOf(false) }
@@ -1030,7 +1026,7 @@ fun SessionScreen(
                             shareOrOpenExportedFile(context, file, mime, preferOpen = true)
                         }
                     }.onFailure { err ->
-                        app.showToast(err.message ?: KettuStrings.t("Media file is not accessible"))
+                        app.showToast(err.words() ?: KettuStrings.t("Media file is not accessible"))
                     }
                 }
             }
@@ -1293,7 +1289,7 @@ fun SessionScreen(
                                     onUndoMemory = { memId ->
                                         scope.launch {
                                             runCatching { host.client.undoMemory(sessionRef.sessionId, memId) }
-                                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Undo failed")) }
+                                                .onFailure { app.showToast(it.words() ?: KettuStrings.t("Undo failed")) }
                                         }
                                     },
                                     onOpenBotMemory = botSessionRef?.let { ref ->
@@ -1531,7 +1527,7 @@ fun SessionScreen(
                                                 runCatching {
                                                     host.client.dismissFileAccessFallback(sessionRef.sessionId, entry.entry.id)
                                                 }.onFailure { err ->
-                                                    app.showToast(err.message ?: KettuStrings.t("Dismiss failed"))
+                                                    app.showToast(err.words() ?: KettuStrings.t("Dismiss failed"))
                                                 }
                                             }
                                         },
@@ -1855,13 +1851,13 @@ fun SessionScreen(
                                                 onUndoMemory = { memId ->
                                                     scope.launch {
                                                         runCatching { host.client.undoMemory(sessionRef.sessionId, memId) }
-                                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Undo failed")) }
+                                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Undo failed")) }
                                                     }
                                                 },
                                                 onUndoSettings = { entryId ->
                                                     scope.launch {
                                                         runCatching { host.client.undoSettingsChange(sessionRef.sessionId, entryId) }
-                                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Undo failed")) }
+                                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Undo failed")) }
                                                     }
                                                 },
                                             )
@@ -1891,13 +1887,13 @@ fun SessionScreen(
                                         onUndoMemory = { memId ->
                                             scope.launch {
                                                 runCatching { host.client.undoMemory(sessionRef.sessionId, memId) }
-                                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Undo failed")) }
+                                                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Undo failed")) }
                                             }
                                         },
                                         onUndoSettings = { entryId ->
                                             scope.launch {
                                                 runCatching { host.client.undoSettingsChange(sessionRef.sessionId, entryId) }
-                                                    .onFailure { app.showToast(it.message ?: KettuStrings.t("Undo failed")) }
+                                                    .onFailure { app.showToast(it.words() ?: KettuStrings.t("Undo failed")) }
                                             }
                                         },
                                     )
@@ -2383,7 +2379,7 @@ fun SessionScreen(
                                     worktreeBusy = true
                                     scope.launch {
                                         runCatching { host.client.retryWorktreeSetup(sessionRef.sessionId) }
-                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Retry failed")) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Retry failed")) }
                                         worktreeBusy = false
                                     }
                                 },
@@ -2391,7 +2387,7 @@ fun SessionScreen(
                                     worktreeBusy = true
                                     scope.launch {
                                         runCatching { host.client.skipWorktreeSetup(sessionRef.sessionId) }
-                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Skip failed")) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Skip failed")) }
                                         worktreeBusy = false
                                     }
                                 },
@@ -2400,7 +2396,7 @@ fun SessionScreen(
                                     scope.launch {
                                         runCatching { host.client.worktreeSetupLog(sessionRef.sessionId) }
                                             .onSuccess { log -> worktreeLogText = log.ifBlank { KettuStrings.t("No setup log available.") } }
-                                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Failed to load log")) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed to load log")) }
                                         worktreeBusy = false
                                     }
                                 },
@@ -2543,7 +2539,7 @@ fun SessionScreen(
                                                 app.showToast(KettuStrings.t("Auto-continue cancelled"))
                                             }
                                             .onFailure { err ->
-                                                app.showToast(err.message ?: KettuStrings.t("Failed to cancel"))
+                                                app.showToast(err.words() ?: KettuStrings.t("Failed to cancel"))
                                             }
                                     }
                                 }
@@ -2885,15 +2881,18 @@ fun SessionScreen(
         )
     }
 
-    if (showRenameDialog) {
-        RenameSessionDialog(
-            currentTitle = summary?.title.orEmpty(),
-            onConfirm = { next ->
-                host.renameSession(sessionRef.sessionId, next)
-                showRenameDialog = false
-            },
-            onDismiss = { showRenameDialog = false },
-        )
+    KeptPart("rename", open = showRenameDialog) {
+        if (showRenameDialog) {
+            RenameSessionDialog(
+                id = sessionRef.sessionId,
+                title = summary?.title,
+                onRename = { next ->
+                    host.renameSession(sessionRef.sessionId, next)
+                    showRenameDialog = false
+                },
+                onDismiss = { showRenameDialog = false },
+            )
+        }
     }
 
     val editFacts = pendingEditFacts
@@ -2910,19 +2909,15 @@ fun SessionScreen(
     }
 
     if (showDeleteConfirm) {
-        KettuCouiDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = KettuStrings.t("Delete session?"),
-            message = KettuStrings.t("This permanently deletes the session history on this computer."),
-            confirmLabel = KettuStrings.t("Delete"),
-            confirmDestructive = true,
-            onConfirm = {
+        DeleteSessionDialog(
+            title = summary?.displayTitle ?: KettuStrings.t("New session"),
+            computer = hostState.name,
+            onDelete = {
                 showDeleteConfirm = false
                 host.deleteSession(sessionRef.sessionId)
                 onBack()
             },
-            dismissLabel = KettuStrings.t("Cancel"),
-            onDismissAction = { showDeleteConfirm = false },
+            onDismiss = { showDeleteConfirm = false },
         )
     }
 
@@ -3816,7 +3811,7 @@ private fun WorktreeInspectRemoveSheet(
                 inspection = res
                 deleteBranch = res.choice == WorktreeInspection.Choice.BRANCH
             }
-            .onFailure { err -> onError(err.message ?: KettuStrings.t("Failed to inspect worktree")) }
+            .onFailure { err -> onError(err.words() ?: KettuStrings.t("Failed to inspect worktree")) }
         loading = false
     }
 
@@ -3920,7 +3915,7 @@ private fun WorktreeInspectRemoveSheet(
                                     }.onSuccess {
                                         onRemoved()
                                     }.onFailure { err ->
-                                        onError(err.message ?: KettuStrings.t("Failed to remove worktree"))
+                                        onError(err.words() ?: KettuStrings.t("Failed to remove worktree"))
                                     }
                                     removing = false
                                 }
@@ -3953,7 +3948,6 @@ private fun RenameSessionDialog(
         onConfirm = { next -> onConfirm(next.trim()) },
     )
 }
-
 // ============================================================================
 // 侧聊（Side Chat / `/btw`）半屏弹窗
 // ============================================================================

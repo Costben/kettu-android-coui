@@ -68,6 +68,7 @@ import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuIcon
@@ -302,7 +303,7 @@ internal fun SessionBranchesSheet(
                 errorText = null
             }
             .onFailure { err ->
-                if (result == null) errorText = err.message ?: KettuStrings.t("Couldn't load branches")
+                if (result == null) errorText = err.words() ?: KettuStrings.t("Couldn't load branches")
             }
         loading = false
     }
@@ -409,7 +410,7 @@ internal fun SessionBranchesSheet(
                                             }
                                             .onFailure { err ->
                                                 switchingId = null
-                                                errorText = err.message ?: KettuStrings.t("Couldn't switch branch")
+                                                errorText = err.words() ?: KettuStrings.t("Couldn't switch branch")
                                             }
                                     }
                                 },
@@ -672,7 +673,7 @@ internal fun SessionExportSheet(
                 onToast(KettuStrings.t("Saved"))
                 onDismiss()
             }.onFailure { err ->
-                onToast(err.message ?: KettuStrings.t("Couldn't save file"))
+                onToast(err.words() ?: KettuStrings.t("Couldn't save file"))
             }
         }
     }
@@ -765,7 +766,7 @@ internal fun SessionExportSheet(
                             runCatching {
                                 shareTextFile(context, safeFilename, format.mime, exportedText)
                             }.onFailure { err ->
-                                onToast(err.message ?: KettuStrings.t("Couldn't share file"))
+                                onToast(err.words() ?: KettuStrings.t("Couldn't share file"))
                             }
                         }
                     },
@@ -832,13 +833,13 @@ internal fun ForkChoiceSheet(
                             onForked(created.id)
                         }
                         .onFailure { err ->
-                            errorText = err.message ?: KettuStrings.t("Fork failed")
+                            errorText = err.words() ?: KettuStrings.t("Fork failed")
                         }
                 } else {
-                    errorText = e.message ?: KettuStrings.t("Fork failed")
+                    errorText = e.words() ?: KettuStrings.t("Fork failed")
                 }
             } catch (e: Throwable) {
-                errorText = e.message ?: KettuStrings.t("Fork failed")
+                errorText = e.words() ?: KettuStrings.t("Fork failed")
             } finally {
                 busyMode = null
             }
@@ -1138,7 +1139,7 @@ internal fun SessionDelegateSheet(
                 onDismiss()
                 onOpened(SessionRef(destHost.id, created.id))
             } catch (e: Throwable) {
-                errorText = e.message ?: KettuStrings.t("Couldn't continue on target computer")
+                errorText = e.words() ?: KettuStrings.t("Couldn't continue on target computer")
             } finally {
                 submitting = false
             }

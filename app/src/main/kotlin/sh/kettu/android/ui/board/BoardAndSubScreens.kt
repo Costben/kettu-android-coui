@@ -61,6 +61,7 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -387,7 +388,7 @@ fun BoardPanelScreen(
                                                 sessionModel.reloadSnapshot()
                                                 app.showToast(KettuStrings.t("Stopped"))
                                             }.onFailure { err ->
-                                                app.showToast(err.message ?: KettuStrings.t("Could not stop task"))
+                                                app.showToast(err.words() ?: KettuStrings.t("Could not stop task"))
                                             }
                                             stoppingTaskId = null
                                         }
@@ -1249,7 +1250,7 @@ fun NewSubSessionScreen(
                             host.refreshAll()
                             onNavigate(AppRoute.Session(SessionRef(host.id, created.id)))
                         }.onFailure { err ->
-                            errorText = err.message ?: KettuStrings.t("Could not create sub-session")
+                            errorText = err.words() ?: KettuStrings.t("Could not create sub-session")
                         }
                         creating = false
                     }
@@ -1317,7 +1318,7 @@ fun ModelRequestsPanelScreen(
                 sourceName = page?.source ?: ov?.source
             }
         }.onFailure { err ->
-            errorText = err.message ?: KettuStrings.t("Couldn't read the requests")
+            errorText = err.words() ?: KettuStrings.t("Couldn't read the requests")
         }
         loading = false
     }
@@ -1337,7 +1338,7 @@ fun ModelRequestsPanelScreen(
                 beforeCursor = null
             }
         }.onFailure { err ->
-            app.showToast(err.message ?: KettuStrings.t("Could not load earlier turns"))
+            app.showToast(err.words() ?: KettuStrings.t("Could not load earlier turns"))
         }
         loadingOlder = false
     }
@@ -1350,7 +1351,7 @@ fun ModelRequestsPanelScreen(
             runCatching {
                 rawPayload = host.client.modelRequestRaw(sessionRef.sessionId, req.raw, full = full)
             }.onFailure { err ->
-                rawError = err.message ?: KettuStrings.t("Could not read raw request")
+                rawError = err.words() ?: KettuStrings.t("Could not read raw request")
             }
             loadingRaw = false
         }

@@ -54,6 +54,7 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.MarketTabKind
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
@@ -208,7 +209,7 @@ fun BotChannelsSheet(
                                         channelKey = channel.channelKey,
                                         enabled = enabled,
                                     ).onFailure {
-                                        app.showToast(it.message ?: KettuStrings.t("Failed to update channel"))
+                                        app.showToast(it.words() ?: KettuStrings.t("Failed to update channel"))
                                     }
                                     savingKeys[channel.channelKey] = false
                                 }
@@ -221,7 +222,7 @@ fun BotChannelsSheet(
                                         defaultBotId = if (setDefault) liveBot.id else null,
                                         clearDefaultBotId = !setDefault,
                                     ).onFailure {
-                                        app.showToast(it.message ?: KettuStrings.t("Failed to update channel"))
+                                        app.showToast(it.words() ?: KettuStrings.t("Failed to update channel"))
                                     }
                                     savingKeys[channel.channelKey] = false
                                 }
@@ -234,7 +235,7 @@ fun BotChannelsSheet(
                                         channelKey = channel.channelKey,
                                         binding = nextBinding,
                                     ).onFailure {
-                                        app.showToast(it.message ?: KettuStrings.t("Failed to update channel"))
+                                        app.showToast(it.words() ?: KettuStrings.t("Failed to update channel"))
                                     }
                                     savingKeys[channel.channelKey] = false
                                 }
@@ -247,7 +248,7 @@ fun BotChannelsSheet(
                                         .onFailure { err ->
                                             testResults[channel.channelKey] = BotChannelTestResult(
                                                 ok = false,
-                                                error = err.message ?: KettuStrings.t("Connection test failed"),
+                                                error = err.words() ?: KettuStrings.t("Connection test failed"),
                                             )
                                         }
                                     testingKeys[channel.channelKey] = false
@@ -258,7 +259,7 @@ fun BotChannelsSheet(
                                     pairingKeys[channel.channelKey] = true
                                     host.startBotChannelPairing(channel.channelKey)
                                         .onFailure { err ->
-                                            app.showToast(err.message ?: KettuStrings.t("Failed to generate pairing code"))
+                                            app.showToast(err.words() ?: KettuStrings.t("Failed to generate pairing code"))
                                         }
                                     pairingKeys[channel.channelKey] = false
                                 }

@@ -55,6 +55,7 @@ import kotlinx.coroutines.withContext
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.system.ApkInstaller
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -122,7 +123,7 @@ fun BotSpaceView(
             error = null
             host.botSpaceList(bot.id)
                 .onSuccess { space = it }
-                .onFailure { error = it.message ?: KettuStrings.t("Failed to load space") }
+                .onFailure { error = it.words() ?: KettuStrings.t("Failed to load space") }
             loading = false
         }
     }
@@ -158,10 +159,10 @@ fun BotSpaceView(
                         reload()
                     }
                     .onFailure { err ->
-                        error = err.message ?: KettuStrings.t("Upload failed")
+                        error = err.words() ?: KettuStrings.t("Upload failed")
                     }
             }.onFailure { err ->
-                error = err.message ?: KettuStrings.t("Failed to read selected file")
+                error = err.words() ?: KettuStrings.t("Failed to read selected file")
             }
             uploading = false
         }
@@ -251,7 +252,7 @@ fun BotSpaceView(
                                         .onSuccess { ok ->
                                             if (ok) app.showToast(KettuStrings.tf("Revealed on %@", hostState.name))
                                         }
-                                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                                 }
                             },
                         )
@@ -361,7 +362,7 @@ fun BotSpaceView(
                             app.showToast(KettuStrings.tf("Cleaned %lld files", removed.toLong()))
                             reload()
                         }
-                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Clean failed")) }
+                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Clean failed")) }
                     cleaning = false
                 }
             },
@@ -532,7 +533,7 @@ private fun BotSpaceFilePreviewSheet(
                     }
                 }
             }
-            .onFailure { error = it.message ?: KettuStrings.t("Failed to load file") }
+            .onFailure { error = it.words() ?: KettuStrings.t("Failed to load file") }
         loading = false
     }
 
@@ -566,7 +567,7 @@ private fun BotSpaceFilePreviewSheet(
                     shareOrOpenExportedFile(context, file, mime, preferOpen = preferOpen)
                 }
             }.onFailure { err ->
-                actionError = err.message ?: KettuStrings.t("Download failed")
+                actionError = err.words() ?: KettuStrings.t("Download failed")
             }
             downloading = false
         }

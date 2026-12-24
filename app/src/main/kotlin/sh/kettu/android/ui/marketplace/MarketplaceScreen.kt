@@ -74,12 +74,14 @@ import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.MarketTabKind
 import sh.kettu.android.app.NewSessionTarget
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeStore
+import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuPagerSegmentedControl
@@ -480,7 +482,7 @@ fun MarketplaceScreen(
             )
             succeeded = true
         }.onFailure {
-            loadError = it.message ?: KettuStrings.t("Could not load Marketplace")
+            loadError = it.words() ?: KettuStrings.t("Could not load Marketplace")
         }
         if (!succeeded) {
             marketStore.update { cur ->
@@ -673,7 +675,7 @@ fun MarketplaceScreen(
                     }
                 }
                 .onFailure { err ->
-                    marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Could not start sign-in")) }
+                    marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Could not start sign-in")) }
                 }
         }
     }
@@ -702,7 +704,7 @@ fun MarketplaceScreen(
                             modals.skillAgentsTargetId = sk.id
                         }
                     }.onFailure { err ->
-                        marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Could not install skill")) }
+                        marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Could not install skill")) }
                     }
                     marketStore.update { it.copy(installingKeys = it.installingKeys - entry.key) }
                 }
@@ -734,7 +736,7 @@ fun MarketplaceScreen(
                                     modals.skillAgentsTargetId = keptId
                                 }
                             }.onFailure { err ->
-                                marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Could not install skill")) }
+                                marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Could not install skill")) }
                             }
                             marketStore.update { it.copy(installingKeys = it.installingKeys - entry.key) }
                         }
@@ -751,7 +753,7 @@ fun MarketplaceScreen(
                                     navigateFromMarketplace(AppRoute.WorkflowDetail(activeHost.id, addedWf.id))
                                 }
                             }.onFailure { err ->
-                                marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Could not install workflow")) }
+                                marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Could not install workflow")) }
                             }
                             marketStore.update { it.copy(installingKeys = it.installingKeys - entry.key) }
                         }
@@ -763,7 +765,7 @@ fun MarketplaceScreen(
                                 val plan = activeHost.client.inspectPlugin(PluginSource.Kettu(ci.id))
                                 modals.pluginPlan = plan
                             }.onFailure { err ->
-                                marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Could not prepare plugin")) }
+                                marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Could not prepare plugin")) }
                             }
                             marketStore.update { it.copy(installingKeys = it.installingKeys - entry.key) }
                         }
@@ -792,7 +794,7 @@ fun MarketplaceScreen(
                                     else -> openDiscoverEntry(entry)
                                 }
                             }.onFailure { err ->
-                                marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Could not prepare server")) }
+                                marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Could not prepare server")) }
                             }
                             marketStore.update { it.copy(installingKeys = it.installingKeys - entry.key) }
                         }
@@ -826,7 +828,7 @@ fun MarketplaceScreen(
                                     }
                                 }
                             }.onFailure { err ->
-                                marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Couldn't install theme")) }
+                                marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Couldn't install theme")) }
                             }
                             marketStore.update { it.copy(installingKeys = it.installingKeys - entry.key) }
                         }
@@ -1099,7 +1101,7 @@ fun MarketplaceScreen(
                                                 }
                                             }
                                         }.onFailure { err ->
-                                            marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Couldn't install theme")) }
+                                            marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Couldn't install theme")) }
                                         }
                                         marketStore.update { it.copy(installingKeys = it.installingKeys - key) }
                                     }
@@ -1221,7 +1223,7 @@ fun MarketplaceScreen(
                                                 }
                                             }
                                         }.onFailure { err ->
-                                            marketStore.update { it.copy(error = err.message ?: KettuStrings.t("Some updates failed")) }
+                                            marketStore.update { it.copy(error = err.words() ?: KettuStrings.t("Some updates failed")) }
                                         }
                                         marketStore.update { it.copy(updatingAll = false) }
                                         if (updatedCount > 0) {
@@ -1245,7 +1247,7 @@ fun MarketplaceScreen(
                                                     },
                                                 )
                                             }
-                                        }.onFailure { err -> marketStore.update { it.copy(error = err.message) } }
+                                        }.onFailure { err -> marketStore.update { it.copy(error = err.words()) } }
                                     }
                                 },
                                 onOpenPluginHome = { plugin -> navigateFromMarketplace(AppRoute.PluginHome(activeHost.id, plugin.id)) },
@@ -1256,7 +1258,7 @@ fun MarketplaceScreen(
                                         runCatching {
                                             val updatedSettings = activeHost.client.setMarketSkills(next)
                                             marketStore.update { it.copy(settings = updatedSettings) }
-                                        }.onFailure { err -> marketStore.update { it.copy(error = err.message) } }
+                                        }.onFailure { err -> marketStore.update { it.copy(error = err.words()) } }
                                     }
                                 },
                                 onOpenSkillDetail = { sk -> navigateFromMarketplace(AppRoute.MarketSkillDetail(activeHost.id, sk.id)) },
@@ -1269,7 +1271,7 @@ fun MarketplaceScreen(
                                                 kept = settings.mcp,
                                             )
                                             marketStore.update { it.copy(settings = updatedSettings) }
-                                        }.onFailure { err -> marketStore.update { it.copy(error = err.message) } }
+                                        }.onFailure { err -> marketStore.update { it.copy(error = err.words()) } }
                                     }
                                 },
                                 onOpenServerDetail = { srv -> navigateFromMarketplace(AppRoute.McpServerDetail(activeHost.id, srv.id)) },
@@ -1284,7 +1286,7 @@ fun MarketplaceScreen(
                                                     },
                                                 )
                                             }
-                                        }.onFailure { err -> marketStore.update { it.copy(error = err.message) } }
+                                        }.onFailure { err -> marketStore.update { it.copy(error = err.words()) } }
                                     }
                                 },
                                 onOpenWorkflowDetail = { wf -> navigateFromMarketplace(AppRoute.WorkflowDetail(activeHost.id, wf.id)) },
@@ -1311,7 +1313,7 @@ fun MarketplaceScreen(
                                                     )
                                                 }
                                             }
-                                        }.onFailure { err -> marketStore.update { it.copy(error = err.message) } }
+                                        }.onFailure { err -> marketStore.update { it.copy(error = err.words()) } }
                                     }
                                 },
                                 onRemoveTheme = { theme -> modals.removingTheme = theme },
@@ -1335,7 +1337,7 @@ fun MarketplaceScreen(
                                                     )
                                                 }
                                             }
-                                        }.onFailure { err -> marketStore.update { it.copy(error = err.message) } }
+                                        }.onFailure { err -> marketStore.update { it.copy(error = err.words()) } }
                                         modals.reinstallingBrokenTheme = false
                                     }
                                 },
@@ -1615,7 +1617,7 @@ private fun MarketplaceModalHost(
                                     ?: KettuStrings.t("Couldn't replace this theme."),
                             )
                         }
-                    }.onFailure { onError(it.message) }
+                    }.onFailure { onError(it.words()) }
                 }
             },
             onDismiss = { modals.themeConflict = null },
@@ -1632,7 +1634,7 @@ private fun MarketplaceModalHost(
                     runCatching {
                         app.themeStore.remove(theme = theme, host = activeHost)
                         app.showToast(KettuStrings.tf("Removed \"%@\"", theme.theme.name))
-                    }.onFailure { onError(it.message) }
+                    }.onFailure { onError(it.words()) }
                 }
             },
             onDismiss = { modals.removingTheme = null },
@@ -1677,7 +1679,7 @@ private fun MarketplaceModalHost(
                             }
                             onSettingsUpdated(activeHost.client.setMarketSkills(updatedList))
                             app.showToast(KettuStrings.t("Saved"))
-                        }.onFailure { onError(it.message) }
+                        }.onFailure { onError(it.words()) }
                     }
                 },
             )

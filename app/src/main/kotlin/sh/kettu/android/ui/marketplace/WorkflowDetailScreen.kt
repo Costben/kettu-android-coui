@@ -58,6 +58,7 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.NewSessionTarget
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -66,6 +67,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
@@ -140,7 +142,7 @@ fun WorkflowDetailScreen(
             file = host.client.workflow(workflowId)
             marketSettings = runCatching { host.client.marketplace() }.getOrNull()
             connections = runCatching { host.client.marketConnections() }.getOrDefault(emptyMap())
-        }.onFailure { error = it.message ?: KettuStrings.t("Could not load workflow") }
+        }.onFailure { error = it.words() ?: KettuStrings.t("Could not load workflow") }
         loading = false
     }
 
@@ -204,7 +206,7 @@ fun WorkflowDetailScreen(
                                                         app.showToast(KettuStrings.t("Up to date"))
                                                     }
                                                 }
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                             busy = false
                                         }
                                     },
@@ -293,7 +295,7 @@ fun WorkflowDetailScreen(
                                                 communityUpdateVersion = null
                                                 reload()
                                                 app.showToast(KettuStrings.t("Updated"))
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                             busy = false
                                         }
                                     },
@@ -341,7 +343,7 @@ fun WorkflowDetailScreen(
                                                 val updated = host.client.setWorkflowEnabled(workflowId, on)
                                                 host.marketplaceState.markInstalledDirty()
                                                 file = file?.copy(entry = updated)
-                                            }.onFailure { error = it.message }
+                                            }.onFailure { error = it.words() }
                                         }
                                     },
                                 )
@@ -440,7 +442,7 @@ fun WorkflowDetailScreen(
                                                     file = file?.copy(entry = approved, approved = null)
                                                     app.showToast(KettuStrings.t("Workflow approved"))
                                                 }.onFailure {
-                                                    error = it.message
+                                                    error = it.words()
                                                     reload()
                                                 }
                                                 busy = false
@@ -784,7 +786,7 @@ fun WorkflowDetailScreen(
                                 runCatching {
                                     val updated = host.client.pinWorkflowStep(workflowId, step.id, null)
                                     file = file?.copy(entry = updated)
-                                }.onFailure { error = it.message }
+                                }.onFailure { error = it.words() }
                             }
                         },
                     backgroundColor = colors.card,
@@ -801,7 +803,7 @@ fun WorkflowDetailScreen(
                                     runCatching {
                                         val updated = host.client.pinWorkflowStep(workflowId, step.id, StepPick(agentId = ag.id))
                                         file = file?.copy(entry = updated)
-                                    }.onFailure { error = it.message }
+                                    }.onFailure { error = it.words() }
                                 }
                             },
                     ) {
@@ -846,7 +848,7 @@ fun WorkflowDetailScreen(
                         host.marketplaceState.markInstalledDirty()
                         app.showToast(KettuStrings.t("Workflow removed"))
                         onBack()
-                    }.onFailure { error = it.message }
+                    }.onFailure { error = it.words() }
                 }
             },
         )
@@ -938,7 +940,7 @@ private fun WorkflowFileSheet(
         failure = null
         runCatching { host.client.workflow(entry.id) }
             .onSuccess { loaded = it }
-            .onFailure { failure = it.message ?: KettuStrings.t("Couldn't read the file") }
+            .onFailure { failure = it.words() ?: KettuStrings.t("Couldn't read the file") }
         loading = false
     }
 

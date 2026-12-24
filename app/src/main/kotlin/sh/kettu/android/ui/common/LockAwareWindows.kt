@@ -1,6 +1,10 @@
 package sh.kettu.android.ui.common
 
+import android.graphics.PixelFormat
 import android.os.Build
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -15,14 +19,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -39,7 +42,9 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +57,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -67,10 +71,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.itos.coui.button.CouiButtonDefaults
+import androidx.core.content.getSystemService
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogDefaults
@@ -91,24 +96,119 @@ import com.itos.coui.sheet.CouiSheetDefaults
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import kotlinx.coroutines.delay
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.system.AppLockCover
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 
-// Sheets, dialogs and menus are windows of their own, above the lock cover drawn in the content,
-// so the app uses these instead of Material's: each closes once Kettu locks, as a tap outside would,
-// and applies COUI-Kit's surfaces, shapes, materials, and spring motion by default.
+// Sheets, dialogs and menus are windows of their own, above the cover drawn over the content, so
+// the app uses these instead of Material's and Compose's: each is out of sight and out of reach
+// while something covers Kettu, and is back with what was typed and the cursor once it is gone.
+// They also apply COUI-Kit's surfaces, shapes, materials, and spring motion by default.
 
-/** Whether Kettu is locked. */
-val LocalAppLocked = compositionLocalOf { false }
+/** What covers Kettu's screens right now. */
+val LocalAppCover = compositionLocalOf { AppLockCover.CLEAR }
+
+/** Whether the keyboard, with the words it suggests, was up when the cover came. */
+internal class CoveredKeyboard {
+    var wasUp = false
+
+    /** What puts it away from each window that is open. */
+    val windows = mutableSetOf<() -> Unit>()
+
+    fun putAway() = windows.toList().forEach { it() }
+}
+
+internal val LocalCoveredKeyboard = compositionLocalOf { CoveredKeyboard() }
 
 private val DialogCardShape: Shape = CouiDialogDefaults.shape
 private val MenuPopoverShape: Shape = CouiMenuDefaults.shape
 private const val SHEET_DISMISS_SETTLE_MS = 260L
 
+/**
+ * Whether a window [wanted] now is there: one asked for under a cover waits until the cover is
+ * gone, and one that was open before the cover stays, hidden by [HideWithCover].
+ */
 @Composable
-private fun DismissWhenLocked(onDismissRequest: () -> Unit) {
-    val dismiss by rememberUpdatedState(onDismissRequest)
-    LaunchedEffect(Unit) { dismiss() }
+internal fun rememberWindowOpen(wanted: Boolean = true): Boolean {
+    val covered = LocalAppCover.current.hidesWindows
+    var opened by remember(wanted) { mutableStateOf(!covered) }
+    if (!covered && !opened) opened = true
+    return wanted && opened
+}
+
+/**
+ * Hides the window this is composed in while something covers Kettu. An invisible window is not in
+ * the picture the app switcher takes, gets no touches, keys or keyboard, and keeps its focus; its
+ * root view must not be `GONE`, which would clear that focus.
+ */
+@Composable
+internal fun HideWithCover() {
+    val hidden = LocalAppCover.current.hidesWindows
+    val view = LocalView.current
+    SideEffect { view.rootView.visibility = if (hidden) View.INVISIBLE else View.VISIBLE }
+    HideKeyboardWithCover()
+}
+
+/** Puts the keyboard of the window this is composed in away under a cover, and back up after it. */
+@Composable
+internal fun HideKeyboardWithCover() {
+    val hidden = LocalAppCover.current.hidesWindows
+    val view = LocalView.current
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val covered = LocalCoveredKeyboard.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    DisposableEffect(covered, view) {
+        val putAway = {
+            val up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            val away = view.context.getSystemService<InputMethodManager>()?.hideSoftInputFromWindow(view.windowToken, 0) == true
+            if (up && away) covered.wasUp = true
+        }
+        covered.windows += putAway
+        onDispose { covered.windows -= putAway }
+    }
+    SideEffect {
+        if (hidden) {
+            covered.putAway()
+        } else if (focused && covered.wasUp) {
+            covered.wasUp = false
+            keyboard?.show()
+        }
+    }
+}
+
+/**
+ * Has the system note that the keyboard belongs to Kettu's main window now, so it puts both away
+ * together when Kettu is left.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SettleKeyboardOwner() {
+    val view = LocalView.current
+    if (!LocalWindowInfo.current.isWindowFocused || !WindowInsets.isImeVisible) return
+    LaunchedEffect(view) {
+        for (wait in KEYBOARD_SETTLES_MS) {
+            delay(wait)
+            view.addAndRemoveWindow()
+        }
+    }
+}
+
+private val KEYBOARD_SETTLES_MS = longArrayOf(300, 700, 2000)
+
+private fun View.addAndRemoveWindow() {
+    val windows = context.getSystemService<WindowManager>() ?: return
+    val empty = View(context)
+    val params = WindowManager.LayoutParams(
+        1,
+        1,
+        WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        PixelFormat.TRANSPARENT,
+    ).apply { token = windowToken ?: return }
+    runCatching {
+        windows.addView(empty, params)
+        windows.removeViewImmediate(empty)
+    }
 }
 
 /** Slim `36×4dp` rounded grabber pill used at the top of Kettu bottom sheets. */
@@ -155,12 +255,8 @@ private fun kettuOverlayMaterial(dark: Boolean): CouiDialogMaterial = if (dark) 
 
 /**
  * Kettu-styled bottom sheet backed by COUI-Kit's [CouiBottomSheet] (ColorOS 17 squircle surface,
- * Kawase backdrop blur material on API 33+, spring drag-to-dismiss, and lock-gate dismissal).
- *
- * Wide tablet sheets exceeding [CouiSheetDefaults.maxWidth] (`540.dp`) use a full-width Compose
- * dialog anchored at the bottom with COUI shape, frosted surface, hairline contour, and hardware
- * window blur on API 31+ because [CouiBottomSheet] clamps width internally before `modifier` and
- * `CouiDialogWindow` is `internal` in `coui:17.0.1`.
+ * continuous corners, frosted card material on API 33+, drag-to-dismiss, predictive back, and
+ * spring entrance/exit). Hidden under [LocalAppCover] without losing state or focus.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -182,10 +278,7 @@ fun ModalBottomSheet(
     trailingButton: CouiSheetButton? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalAppLocked.current) {
-        DismissWhenLocked(onDismissRequest)
-        return
-    }
+    if (!rememberWindowOpen()) return
     val colors = Palette.colors
     val dark = colors.isDark
     val windowBackdrop = LocalKettuWindowBackdrop.current
@@ -237,6 +330,7 @@ fun ModalBottomSheet(
                 decorFitsSystemWindows = false,
             ),
         ) {
+            HideWithCover()
             val view = LocalView.current
             val density = LocalDensity.current
             val dimAmount = scrimColor.alpha.coerceIn(0f, 1f)
@@ -244,7 +338,7 @@ fun ModalBottomSheet(
                 val window = (view.parent as? DialogWindowProvider)?.window
                 if (window != null) {
                     runCatching {
-                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                         if (Build.VERSION.SDK_INT >= 31) {
                             window.setBackgroundBlurRadius(0)
                         }
@@ -255,7 +349,9 @@ fun ModalBottomSheet(
             val progress = enterProgress.value
             val slideOffsetPx = with(density) { 48.dp.toPx() } * (1f - progress)
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .takesStrayKeys(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 Box(
@@ -326,8 +422,6 @@ fun ModalBottomSheet(
             delay(SHEET_DISMISS_SETTLE_MS)
             if (latestDismissible) {
                 latestOnDismiss()
-                // If the parent kept the sheet composed (e.g. an async guard rejected
-                // dismissal), restore visibility so the sheet is never trapped hidden.
                 delay(SHEET_DISMISS_SETTLE_MS)
                 dismissing = false
                 visibleState.value = true
@@ -345,7 +439,7 @@ fun ModalBottomSheet(
     }
 
     CouiBottomSheet(
-        modifier = clampedModifier,
+        modifier = clampedModifier.takesStrayKeys(),
         visible = visibleState,
         onDismissRequest = {
             if (latestDismissible && !dismissing) {
@@ -371,6 +465,7 @@ fun ModalBottomSheet(
         titleContent = titleContent,
         trailingButton = trailingButton,
     ) {
+        HideWithCover()
         BackHandler(enabled = !allowBackDismiss) {
             // Swallow back press while the sheet is marked non-dismissible.
         }
@@ -389,10 +484,7 @@ private val CouiDialogEnterEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
 
 /**
  * Native COUI-Kit bottom-anchored action dialog backed directly by [com.itos.coui.dialog.Dialog].
- *
- * Keeps the underlying page sharp (no full-screen `FLAG_BLUR_BEHIND`), applies COUI-Kit's native
- * frosted card material on API 33+ when a window backdrop is available, and uses
- * [CouiDialogPlacement.Bottom] by default.
+ * Hidden under [LocalAppCover] without losing state or focus.
  */
 @Composable
 fun KettuCouiDialog(
@@ -412,10 +504,7 @@ fun KettuCouiDialog(
     properties: DialogProperties = DialogProperties(),
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    if (LocalAppLocked.current) {
-        DismissWhenLocked(onDismissRequest)
-        return
-    }
+    if (!rememberWindowOpen()) return
     val colors = Palette.colors
     val dark = colors.isDark
     val windowBackdrop = LocalKettuWindowBackdrop.current
@@ -460,7 +549,7 @@ fun KettuCouiDialog(
     }
 
     CouiDialog(
-        modifier = modifier,
+        modifier = modifier.takesStrayKeys(),
         onDismissRequest = onDismissRequest,
         confirmAction = confirmAction,
         dark = dark,
@@ -475,6 +564,7 @@ fun KettuCouiDialog(
         properties = properties,
         themeTint = Color.Unspecified,
         content = {
+            HideWithCover()
             if (content != null) {
                 val hasHeader = title != null || message != null
                 val horizontalPadding = if (hasHeader) {
@@ -527,10 +617,7 @@ fun KettuCouiActionDialog(
     properties: DialogProperties = DialogProperties(),
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    if (LocalAppLocked.current) {
-        DismissWhenLocked(onDismissRequest)
-        return
-    }
+    if (!rememberWindowOpen()) return
     val colors = Palette.colors
     val dark = colors.isDark
     val windowBackdrop = LocalKettuWindowBackdrop.current
@@ -545,7 +632,7 @@ fun KettuCouiActionDialog(
     }
 
     CouiDialog(
-        modifier = modifier,
+        modifier = modifier.takesStrayKeys(),
         onDismissRequest = onDismissRequest,
         actionRows = actions,
         dark = dark,
@@ -558,6 +645,7 @@ fun KettuCouiActionDialog(
         properties = properties,
         themeTint = Color.Unspecified,
         content = {
+            HideWithCover()
             if (content != null) {
                 val hasHeader = title != null || message != null
                 val horizontalPadding = if (hasHeader) {
@@ -605,10 +693,7 @@ fun KettuCouiLoadingDialog(
     onDismissRequest: () -> Unit = {},
     dismissOnClickOutside: Boolean = false,
 ) {
-    if (LocalAppLocked.current) {
-        DismissWhenLocked(onDismissRequest)
-        return
-    }
+    if (!rememberWindowOpen() || LocalAppCover.current.hidesWindows) return
     val colors = Palette.colors
     val dark = colors.isDark
     val windowBackdrop = LocalKettuWindowBackdrop.current
@@ -623,7 +708,7 @@ fun KettuCouiLoadingDialog(
     }
 
     CouiLoadingDialog(
-        modifier = modifier,
+        modifier = modifier.takesStrayKeys(),
         visible = true,
         message = message,
         onDismissRequest = onDismissRequest,
@@ -657,10 +742,7 @@ fun KettuCouiInputDialog(
     placement: CouiDialogPlacement = CouiDialogPlacement.Bottom,
     properties: DialogProperties = DialogProperties(),
 ) {
-    if (LocalAppLocked.current) {
-        DismissWhenLocked(onDismissRequest)
-        return
-    }
+    if (!rememberWindowOpen() || LocalAppCover.current.hidesWindows) return
     val colors = Palette.colors
     val dark = colors.isDark
     val windowBackdrop = LocalKettuWindowBackdrop.current
@@ -681,7 +763,7 @@ fun KettuCouiInputDialog(
     }
 
     CouiInputDialog(
-        modifier = modifier,
+        modifier = modifier.takesStrayKeys(),
         state = textState,
         onDismissRequest = onDismissRequest,
         confirmAction = CouiDialogAction(
@@ -713,26 +795,106 @@ fun KettuCouiInputDialog(
     )
 }
 
-/** Compose's [androidx.compose.ui.window.Dialog], closed while Kettu is locked. */
+/** Kettu-styled [androidx.compose.material3.AlertDialog], hidden while something covers Kettu. */
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+    shape: Shape = DialogCardShape,
+    containerColor: Color = Palette.colors.card,
+    iconContentColor: Color = Palette.colors.ink2,
+    titleContentColor: Color = Palette.colors.ink,
+    textContentColor: Color = Palette.colors.ink2,
+    tonalElevation: Dp = 0.dp,
+    properties: DialogProperties = DialogProperties(),
+) {
+    if (!rememberWindowOpen()) return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            HideWithCover()
+            confirmButton()
+        },
+        modifier = modifier.takesStrayKeys(),
+        dismissButton = dismissButton,
+        icon = icon,
+        title = title,
+        text = text,
+        shape = shape,
+        containerColor = containerColor,
+        iconContentColor = iconContentColor,
+        titleContentColor = titleContentColor,
+        textContentColor = textContentColor,
+        tonalElevation = tonalElevation,
+        properties = properties,
+    )
+}
+
+/** Compose's [androidx.compose.ui.window.Dialog], hidden while something covers Kettu. */
 @Composable
 fun Dialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
-    if (LocalAppLocked.current) {
-        DismissWhenLocked(onDismissRequest)
-        return
+    if (!rememberWindowOpen()) return
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+        HideWithCover()
+        Box(modifier = Modifier.takesStrayKeys(), propagateMinConstraints = true) { content() }
     }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties, content = content)
+}
+
+/** Compose's [androidx.compose.ui.window.Popup], hidden while something covers Kettu. */
+@Composable
+fun Popup(
+    alignment: Alignment = Alignment.TopStart,
+    offset: IntOffset = IntOffset.Zero,
+    onDismissRequest: (() -> Unit)? = null,
+    properties: PopupProperties = PopupProperties(),
+    content: @Composable () -> Unit,
+) {
+    if (!rememberWindowOpen()) return
+    androidx.compose.ui.window.Popup(
+        alignment = alignment,
+        offset = offset,
+        onDismissRequest = onDismissRequest,
+        properties = properties,
+    ) {
+        HideWithCover()
+        content()
+    }
+}
+
+/** Material's [androidx.compose.material3.DatePickerDialog], hidden while something covers Kettu. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DatePickerDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!rememberWindowOpen()) return
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier.takesStrayKeys(),
+        dismissButton = dismissButton,
+    ) {
+        HideWithCover()
+        content()
+    }
 }
 
 /**
- * Kettu-styled dropdown menu rendered using public COUI-Kit surface primitives
- * ([couiGlassPanel], [CouiMenuDefaults.shape], [rememberCouiWindowBackdrop], Gaussian backdrop
- * blur, spring open animation, capped scrollable height, and edge-safe anchor positioning).
- * Primary action/overflow menus use [KettuCouiMoreMenu] (`com.itos.coui.menu.Menu`) directly;
- * this wrapper ensures every custom-content dropdown also renders as a frosted COUI-Kit menu.
+ * Kettu-styled dropdown menu rendered using public COUI-Kit surface primitives, hidden while
+ * something covers Kettu without dismissing or losing state.
  */
 @Composable
 fun DropdownMenu(
@@ -749,10 +911,7 @@ fun DropdownMenu(
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val locked = LocalAppLocked.current
-    if (locked && expanded) DismissWhenLocked(onDismissRequest)
-    val effectiveExpanded = expanded && !locked
-    if (!effectiveExpanded) return
+    if (!rememberWindowOpen(expanded)) return
 
     val colors = Palette.colors
     val dark = colors.isDark
@@ -865,11 +1024,12 @@ fun DropdownMenu(
             .border(panelBorder, shape)
     }
 
-    Popup(
+    androidx.compose.ui.window.Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
+        HideWithCover()
         val progress = enterProgress.value
         val scale = 0.92f + 0.08f * progress
         Box(

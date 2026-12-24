@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,17 +49,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.KeptPart
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuDialogTextField
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.PlainTextField
+import sh.kettu.android.ui.common.rememberKeptLive
+import sh.kettu.android.ui.common.rememberKeptOpen
+import sh.kettu.android.ui.common.rememberKeptScope
+import sh.kettu.android.ui.common.rememberKeptState
 import sh.kettu.kit.client.completePath
 import sh.kettu.kit.client.fsMkdir
 import sh.kettu.kit.client.listDrives
@@ -74,6 +80,8 @@ import sh.kettu.kit.model.PathCompletion
  * Remote host folder browser with **New folder** creation (`fs.mkdir`), quick shortcuts
  * (Home / Volumes / Root / Drives), breadcrumbs, manual path jump, show-hidden toggle,
  * and Git repo badges. Uses native 3x3 [DotMatrix] loaders everywhere.
+ *
+ * Put it in a [KeptPart], where the folder shown and what is typed are kept.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +94,7 @@ fun ProjectFolderBrowserSheet(
     onChoose: suspend (String) -> Unit,
 ) {
     val colors = Palette.colors
-    var opening by remember(host.id) { mutableStateOf(false) }
+    var opening by rememberKeptOpen("opening:${host.id}")
     ModalBottomSheet(
         onDismissRequest = { if (!opening) onDismiss() },
         dismissible = !opening,
@@ -118,7 +126,7 @@ private fun ProjectFolderBrowserContent(
     onChoose: suspend (String) -> Unit,
 ) {
     val colors = Palette.colors
-    val scope = rememberCoroutineScope()
+    val scope = rememberKeptScope()
     val hostState by host.state.collectAsState()
     var homePath by remember(host.id) { mutableStateOf<String?>(null) }
     val initialPlatform = remember(hostState.platform) {
@@ -126,7 +134,7 @@ private fun ProjectFolderBrowserContent(
     }
     val initialHomeListing = HostFolderPath.homeListing(initialPlatform)
 
-    var currentDir by remember(host.id) { mutableStateOf(initialHomeListing) }
+    var currentDir by rememberKeptState("folder:${host.id}") { initialHomeListing }
     val platform = remember(hostState.platform, homePath, currentDir) {
         HostFolderPlatform.detect(system = hostState.platform, samplePath = homePath ?: currentDir)
     }
@@ -138,20 +146,21 @@ private fun ProjectFolderBrowserContent(
     var listedDrives by remember(host.id) { mutableStateOf<List<String>?>(null) }
     var loading by remember(host.id) { mutableStateOf(true) }
     var loadError by remember(host.id) { mutableStateOf<String?>(null) }
-    var attempt by remember(host.id) { mutableIntStateOf(0) }
+    var attempt by rememberKeptLive("attempt:${host.id}") { 0 }
     var requestSeq by remember(host.id) { mutableIntStateOf(0) }
 
-    var pickedPath by remember(currentDir) { mutableStateOf<String?>(null) }
-    var showHidden by remember(host.id) { mutableStateOf(false) }
-    var editingPath by remember(host.id) { mutableStateOf(false) }
-    var typedPath by remember(host.id) { mutableStateOf("") }
-    var actionError by remember(host.id) { mutableStateOf<String?>(null) }
+    // The folder tapped in the one listed; whatever lists another lets go of it.
+    var pickedPath by rememberKeptState<String?>("picked:${host.id}") { null }
+    var showHidden by rememberKeptState("hidden:${host.id}") { false }
+    var editingPath by rememberKeptState("typing:${host.id}") { false }
+    var typedPath by rememberKeptState("typed:${host.id}") { "" }
+    var actionError by rememberKeptLive<String?>("failed:${host.id}") { null }
 
     // New folder creation dialog state
-    var newFolderOpen by remember(host.id) { mutableStateOf(false) }
-    var newFolderName by remember(host.id) { mutableStateOf("") }
-    var creatingFolder by remember(host.id) { mutableStateOf(false) }
-    var newFolderError by remember(host.id) { mutableStateOf<String?>(null) }
+    var newFolderOpen by rememberKeptState("naming:${host.id}") { false }
+    var newFolderName by rememberKeptState("name:${host.id}") { "" }
+    var creatingFolder by rememberKeptOpen("creating:${host.id}")
+    var newFolderError by rememberKeptLive<String?>("not-created:${host.id}") { null }
 
     val atDrives = !editingPath && HostFolderPath.isDrivesSentinel(currentDir)
 
@@ -186,7 +195,7 @@ private fun ProjectFolderBrowserContent(
                 }
                 .onFailure { err ->
                     if ((err as? HostRpcException)?.code == "unknown_method") supportsDrives = false
-                    loadError = err.message ?: KettuStrings.t("Could not read this folder")
+                    loadError = host.words(err) ?: KettuStrings.t("Could not read this folder")
                 }
             loading = false
             return@LaunchedEffect
@@ -230,10 +239,9 @@ private fun ProjectFolderBrowserContent(
                 completion = res
                 listedDrives = null
                 loadError = null
-                if (editingPath) pickedPath = null
             }
             .onFailure { err ->
-                loadError = err.message ?: KettuStrings.t("Could not read this folder")
+                loadError = host.words(err) ?: KettuStrings.t("Could not read this folder")
             }
         loading = false
     }
@@ -291,6 +299,7 @@ private fun ProjectFolderBrowserContent(
         if (editingPath) {
             editingPath = false
         } else if (parentPath != null) {
+            pickedPath = null
             currentDir = parentPath
         }
     }
@@ -369,6 +378,7 @@ private fun ProjectFolderBrowserContent(
                 contentDescription = KettuStrings.t("Search"),
                 enabled = !opening,
                 onClick = {
+                    pickedPath = null
                     editingPath = !editingPath
                     if (editingPath) {
                         typedPath = if (atDrives) "" else resolvedFolder
@@ -402,9 +412,13 @@ private fun ProjectFolderBrowserContent(
                             color = colors.faint,
                         )
                     }
-                    BasicTextField(
+                    PlainTextField(
+                        name = "path",
                         value = typedPath,
-                        onValueChange = { typedPath = it },
+                        onValueChange = {
+                            pickedPath = null
+                            typedPath = it
+                        },
                         singleLine = true,
                         textStyle = KettuType.code.copy(color = colors.ink),
                         cursorBrush = SolidColor(colors.control),
@@ -416,7 +430,10 @@ private fun ProjectFolderBrowserContent(
                         icon = KettuIcon.Close,
                         size = 13.dp,
                         tint = colors.ink3,
-                        modifier = Modifier.clickable { typedPath = "" },
+                        modifier = Modifier.clickable {
+                            pickedPath = null
+                            typedPath = ""
+                        },
                     )
                 }
             }
@@ -744,7 +761,7 @@ private fun ProjectFolderBrowserContent(
                             }
                             .onFailure { err ->
                                 onOpeningChange(false)
-                                actionError = err.message ?: KettuStrings.t("Could not open this folder")
+                                actionError = host.words(err) ?: KettuStrings.t("Could not open this folder")
                             }
                     }
                 },
@@ -783,7 +800,7 @@ private fun ProjectFolderBrowserContent(
                         }
                         .onFailure { err ->
                             creatingFolder = false
-                            newFolderError = err.message ?: KettuStrings.t("Couldn't create folder")
+                            newFolderError = err.words() ?: KettuStrings.t("Couldn't create folder")
                         }
                 }
             },
@@ -801,6 +818,21 @@ private fun ProjectFolderBrowserContent(
                     onValueChange = {
                         newFolderName = it
                         newFolderError = null
+                        val targetPath = HostFolderPath.join(resolvedFolder, trimmed)
+                        scope.launch {
+                            runCatching { host.client.fsMkdir(targetPath) }
+                                .onSuccess {
+                                    creatingFolder = false
+                                    newFolderOpen = false
+                                    pickedPath = null
+                                    currentDir = targetPath
+                                    attempt++
+                                }
+                                .onFailure { err ->
+                                    creatingFolder = false
+                                    newFolderError = host.words(err) ?: KettuStrings.t("Couldn't create folder")
+                                }
+                        }
                     },
                     placeholder = KettuStrings.t("Folder name"),
                     singleLine = true,

@@ -23,5 +23,5 @@ internal fun <T, R> StateFlow<T>.collectSliceAsState(
     return sliceFlow.collectAsState(initial = initial)
 }
 
-/** 读取 StateFlow 当前瞬间快照，供 [collectSliceAsState] 在 `remember` 内初始化首帧值。 */
-private fun <T> snapshotValue(flow: StateFlow<T>): T = flow.value
+/** 读取 StateFlow 当前瞬间快照，供 [collectSliceAsState] 与组合内 `remember` 初始化首帧值。 */
+internal fun <T> snapshotValue(flow: StateFlow<T>): T = flow.value

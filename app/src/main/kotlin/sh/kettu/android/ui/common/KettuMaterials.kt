@@ -84,6 +84,8 @@ import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingShadow
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.motion.couiPressMotion
+import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.topappbar.CouiToolbarStyle
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
@@ -288,7 +290,7 @@ fun rememberKettuTopBarButtonStyle(
 }
 
 /** Standard height of Kettu's floating phone top bar (excluding status bar inset). */
-const val PHONE_TOP_BAR_HEIGHT_DP = 54
+const val PHONE_TOP_BAR_HEIGHT_DP = 52
 
 /**
  * Canonical visual edge-to-edge gap between adjacent `40.dp` circular top-bar action buttons
@@ -963,7 +965,54 @@ internal fun KettuGlassStyle.resolveFallbackColor(
 }
 
 /**
- * Applies a calibrated dual-tone shadow that always specifies both [ambientColor] and [spotColor],
+ * Applies COUI-Kit's spring press scale motion (`rememberCouiPressMotion` + `couiPressMotion`)
+ * in a graphics layer while remaining passive to downstream click handlers.
+ */
+@Composable
+fun Modifier.kettuCouiPressMotion(enabled: Boolean = true): Modifier {
+    val press = rememberCouiPressMotion()
+    return this
+        .graphicsLayer {
+            val s = press.scale.value
+            scaleX = s
+            scaleY = s
+        }
+        .couiPressMotion(press, enabled = enabled)
+}
+
+/**
+ * Applies Kettu's frosted capsule glass surface backed by COUI-Kit's [couiGlassPanel] on API 34+
+ * when a live [couiBackdrop] is available, falling back cleanly to [kettuGlass] on API < 34 or
+ * when no backdrop is attached.
+ */
+@Composable
+fun Modifier.kettuCouiGlassCapsule(
+    shadowElevation: Dp = 4.dp,
+    cornerRadius: Dp = 21.dp,
+    couiBackdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
+    hazeState: HazeState? = LocalKettuHazeState.current,
+): Modifier {
+    val colors = Palette.colors
+    if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null) {
+        val renderer = remember(couiBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+        if (renderer != null) {
+            val mat = rememberKettuTopBarGlassMaterial(dark = colors.isDark, capsule = true)
+            val shadow = rememberKettuTopBarGlassShadow(dark = colors.isDark, capsule = true)
+            return this.couiGlassPanel(
+                backdrop = couiBackdrop,
+                renderer = renderer,
+                dark = colors.isDark,
+                shape = CouiShape(cornerRadius, 2f),
+                material = mat,
+                shadow = shadow,
+            )
+        }
+    }
+    return this.kettuGlass(shape = CircleShape, shadowElevation = shadowElevation, hazeState = hazeState)
+}
+
+/**
+ * Applies Kettu's calibrated dual-tone shadow that always specifies both [ambientColor] and [spotColor],
  * avoiding Android's harsh default black spot halo.
  */
 @Composable

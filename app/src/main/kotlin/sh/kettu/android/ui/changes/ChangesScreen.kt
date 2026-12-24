@@ -72,6 +72,7 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
@@ -229,7 +230,7 @@ fun ChangesPanelScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
-            loadError = err.message ?: KettuStrings.t("Couldn't load the changes")
+            loadError = err.words() ?: KettuStrings.t("Couldn't load the changes")
         } finally {
             loading = false
         }
@@ -261,7 +262,7 @@ fun ChangesPanelScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (err: Throwable) {
-                actionError = err.message ?: KettuStrings.t("Operation failed")
+                actionError = err.words() ?: KettuStrings.t("Operation failed")
             } finally {
                 busyAction = null
             }
@@ -707,7 +708,7 @@ fun ChangesPanelScreen(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (err: Throwable) {
-                            actionError = err.message ?: KettuStrings.t("Commit failed")
+                            actionError = err.words() ?: KettuStrings.t("Commit failed")
                         } finally {
                             busyAction = null
                         }
@@ -957,7 +958,7 @@ fun DiffViewerScreen(
                 lineDiff = null
             }
         }.onFailure { err ->
-            errorText = err.message ?: KettuStrings.t("Couldn't load diff")
+            errorText = err.words() ?: KettuStrings.t("Couldn't load diff")
         }
         loading = false
     }
@@ -2435,7 +2436,7 @@ private fun CreatePullRequestModalSheet(
                         )
                         onCreated(created)
                     }.onFailure { err ->
-                        onError(err.message ?: KettuStrings.t("Couldn't create pull request"))
+                        onError(err.words() ?: KettuStrings.t("Couldn't create pull request"))
                     }
                     creating = false
                 }

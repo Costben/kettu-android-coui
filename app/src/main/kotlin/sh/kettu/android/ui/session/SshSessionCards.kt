@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
@@ -57,6 +58,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.DropdownMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSegmentedControl
@@ -584,7 +586,7 @@ fun SshAccessLine(
                                 res.onSuccess {
                                     onToast?.invoke(KettuStrings.t("SSH access revoked and connections closed."))
                                 }.onFailure { err ->
-                                    onToast?.invoke(err.message ?: KettuStrings.t("Action failed"))
+                                    onToast?.invoke(err.words() ?: KettuStrings.t("Action failed"))
                                 }
                                 revoking = false
                             }

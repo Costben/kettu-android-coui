@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +69,25 @@ private val filledTabIconVectorCache = ConcurrentHashMap<KettuIcon, ImageVector>
  * switch cleanly between outlined and solid silhouettes in the exact 24×24 Hugeicons viewport.
  */
 private fun KettuIcon.filledTabPaths(): List<Pair<String, PathFillType>>? = when (this) {
+    KettuIcon.Home -> listOf(
+        // Solid house silhouette with rounded pill cutout matching the outlined smile curve.
+        ("M3 11.9896V14.5C3 17.7998 3 19.4497 4.02513 20.4749C5.05025 21.5 6.70017 21.5 10 21.5H14C17.2998 21.5 18.9497 21.5 19.9749 20.4749C21 19.4497 21 17.7998 21 14.5V11.9896C21 10.3083 21 9.46773 20.6441 8.74005C20.2882 8.01237 19.6247 7.49628 18.2976 6.46411L16.2976 4.90855C14.2331 3.30285 13.2009 2.5 12 2.5C10.7991 2.5 9.76689 3.30285 7.70242 4.90855L5.70241 6.46411C4.37533 7.49628 3.71179 8.01237 3.3559 8.74005C3 9.46773 3 10.3083 3 11.9896Z " +
+            "M9.2 16.5H14.8A0.85 0.85 0 0 1 14.8 18.2H9.2A0.85 0.85 0 0 1 9.2 16.5Z") to PathFillType.EvenOdd,
+    )
+    KettuIcon.Library -> listOf(
+        // Solid upright book with upper band and lower dot cutouts matching KettuIcons.Library.
+        ("M2 7C2 5.59987 2 4.8998 2.27248 4.36502C2.51217 3.89462 2.89462 3.51217 3.36502 3.27248C3.8998 3 4.59987 3 6 3C7.40013 3 8.1002 3 8.63498 3.27248C9.10538 3.51217 9.48783 3.89462 9.72752 4.36502C10 4.8998 10 5.59987 10 7V17C10 18.4001 10 19.1002 9.72752 19.635C9.48783 20.1054 9.10538 20.4878 8.63498 20.7275C8.1002 21 7.40013 21 6 21C4.59987 21 3.8998 21 3.36502 20.7275C2.89462 20.4878 2.51217 20.1054 2.27248 19.635C2 19.1002 2 18.4001 2 17V7Z " +
+            "M2 6.2H10V7.7H2V6.2Z " +
+            "M5.05 17A0.95 0.95 0 1 0 6.95 17A0.95 0.95 0 1 0 5.05 17Z") to PathFillType.EvenOdd,
+        // Solid tilted book with angled band and lower dot cutouts matching KettuIcons.Library.
+        ("M11.4486 8.26843C11.0937 6.93838 10.9163 6.27336 11.0385 5.69599C11.146 5.18812 11.4108 4.72747 11.7951 4.38005C12.2319 3.98508 12.8942 3.80689 14.2187 3.4505C15.5432 3.09412 16.2055 2.91593 16.7804 3.03865C17.2862 3.1466 17.7449 3.41256 18.0909 3.79841C18.4842 4.23706 18.6617 4.90209 19.0166 6.23213L21.5514 15.7316C21.9063 17.0616 22.0837 17.7266 21.9615 18.304C21.854 18.8119 21.5892 19.2725 21.2049 19.62C20.7681 20.0149 20.1058 20.1931 18.7813 20.5495C17.4568 20.9059 16.7945 21.0841 16.2196 20.9614C15.7138 20.8534 15.2551 20.5874 14.9091 20.2016C14.5158 19.7629 14.3383 19.0979 13.9834 17.7679L11.4486 8.26843Z " +
+            "M11.75 7.28L18.32 5.26L18.76 6.69L12.19 8.71L11.75 7.28Z " +
+            "M16.84 16.695A0.95 0.95 0 1 0 18.74 16.695A0.95 0.95 0 1 0 16.84 16.695Z") to PathFillType.EvenOdd,
+    )
+    KettuIcon.Laptop -> listOf(
+        "M3.5 8.5C3.5 6.14298 3.5 4.96447 4.23223 4.23223C4.96447 3.5 6.14298 3.5 8.5 3.5H15.5C17.857 3.5 19.0355 3.5 19.7678 4.23223C20.5 4.96447 20.5 6.14298 20.5 8.5V15.5H3.5V8.5Z" to PathFillType.NonZero,
+        "M21.9841 20.5H2.01567C1.63273 20.5 1.38367 20.1088 1.55493 19.7764L3.49988 16.5H20.4999L22.4448 19.7764C22.6161 20.1088 22.367 20.5 21.9841 20.5Z" to PathFillType.NonZero,
+    )
     KettuIcon.Sessions -> listOf(
         // Solid rounded inbox squircle with upper cavity cutout matching the outlined notch.
         ("M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z " +
@@ -146,6 +167,23 @@ fun KettuIcon.toImageVector(): ImageVector = iconVectorCache.getOrPut(this) {
     }.build()
 }
 
+/** How large an icon grows with the reader's text size, over the size it is given. */
+private const val LARGEST_ICON = 23f / 17f
+
+/** False where an icon keeps its size at every text size, as a project's own mark on Home. */
+val LocalIconsGrow = staticCompositionLocalOf { true }
+
+/** An icon's [size] grown with the reader's text size, up to [LARGEST_ICON]. */
+@Composable
+internal fun grownIcon(size: Dp): Dp =
+    if (LocalIconsGrow.current) size * LocalDensity.current.fontScale.coerceAtMost(LARGEST_ICON) else size
+
+/**
+ * A grown icon pushes what stands beside it away. Only in a slot of a fixed width, as at the start of
+ * a list's rows, it reaches over the slot's edges, so that the rows' words stay in one line.
+ */
+private fun Modifier.iconSize(size: Dp, grown: Dp): Modifier = if (grown > size) requiredSize(grown) else size(grown)
+
 /** 绘制 Kettu 套件线条图标（Hugeicons）。 */
 @Composable
 fun KettuIconView(
@@ -158,7 +196,7 @@ fun KettuIconView(
     Icon(
         imageVector = remember(icon) { icon.toImageVector() },
         contentDescription = contentDescription,
-        modifier = modifier.size(size),
+        modifier = modifier.iconSize(size, grownIcon(size)),
         tint = tint,
     )
 }
@@ -267,7 +305,7 @@ fun HostSystemIcon(
     }
     val pad = if (key == "Windows") 3.2f else 2.4f
     val argb = tint.toArgb()
-    Canvas(modifier = modifier.size(size)) {
+    Canvas(modifier = modifier.iconSize(size, grownIcon(size))) {
         val vbW = 24f + 2f * pad
         val scale = min(this.size.width, this.size.height) / vbW
         matrix.reset()
@@ -635,6 +673,7 @@ fun AgentMark(
     color: String? = null,
     dotRingColor: Color = Palette.colors.card,
 ) {
+    val grown = grownIcon(size)
     val harness = remember(agentId) { agentId.substringBefore("~") }
     val art = remember(harness) { AgentMarkArt.of(harness) }
     val colors = Palette.colors
@@ -644,23 +683,23 @@ fun AgentMark(
     val markContent: @Composable (Modifier) -> Unit = { contentModifier ->
         if (art != null) {
             val density = LocalDensity.current
-            val pxSize = ceil(with(density) { size.toPx() }).toInt().coerceAtLeast(16)
+            val pxSize = ceil(with(density) { grown.toPx() }).toInt().coerceAtLeast(16)
             val bmp = remember(harness, pxSize, colors.isDark, mono, tint) {
                 rasterizeAgentMark(harness, art, pxSize, colors.isDark, mono, tint.toArgb())
             }
             Image(
                 bitmap = bmp,
                 contentDescription = null,
-                modifier = contentModifier.size(size),
+                modifier = contentModifier.iconSize(size, grown),
             )
         } else {
             val initial = (agentId.firstOrNull()?.uppercaseChar() ?: 'A').toString()
             Box(
                 modifier = contentModifier
-                    .size(size)
+                    .iconSize(size, grown)
                     .background(
                         if (mono) Color.Transparent else colors.subtle,
-                        RoundedCornerShape(size * 0.25f),
+                        RoundedCornerShape(grown * 0.25f),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -677,10 +716,10 @@ fun AgentMark(
     if (dotColor == null) {
         markContent(modifier)
     } else {
-        val dotDiameter = (size.value / 3.4f).coerceIn(4.5f, 7f).dp
+        val dotDiameter = (grown.value / 3.4f).coerceIn(4.5f, 7f).dp
         val ringWidth = (dotDiameter.value * 0.22f).coerceIn(1f, 1.5f).dp
         Box(
-            modifier = modifier.size(size),
+            modifier = modifier.iconSize(size, grown),
             contentAlignment = Alignment.Center,
         ) {
             markContent(Modifier)

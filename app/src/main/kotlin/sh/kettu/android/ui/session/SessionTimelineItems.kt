@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Scale
+import sh.kettu.android.app.words
 import sh.kettu.android.ui.common.deliverableFileDisplayName
 import sh.kettu.android.ui.common.openDeliverableFile
 import sh.kettu.android.app.AppRoute
@@ -3907,7 +3908,7 @@ internal fun TaskDeliveryCard(
                                     saved = true
                                     onToast(KettuStrings.t("Saved to your library"))
                                 }.onFailure { err ->
-                                    errorMessage = err.message ?: KettuStrings.t("Something went wrong")
+                                    errorMessage = err.words() ?: KettuStrings.t("Something went wrong")
                                 }
                                 busy = false
                             }
@@ -3930,7 +3931,7 @@ internal fun TaskDeliveryCard(
                                     publishRequested = true
                                     onToast(KettuStrings.t("Publish request sent"))
                                 }.onFailure { err ->
-                                    errorMessage = err.message ?: KettuStrings.t("Something went wrong")
+                                    errorMessage = err.words() ?: KettuStrings.t("Something went wrong")
                                 }
                                 busy = false
                             }

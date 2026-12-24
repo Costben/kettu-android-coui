@@ -1,4 +1,6 @@
 package sh.kettu.android.ui.bots
+import sh.kettu.android.app.words
+import sh.kettu.android.ui.common.KeptPart
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import android.content.Intent
@@ -756,7 +758,7 @@ fun BotChatScreen(
                             shareOrOpenExportedFile(context, file, mime, preferOpen = true)
                         }
                     }.onFailure { err ->
-                        app.showToast(err.message ?: KettuStrings.t("Media file is not accessible"))
+                        app.showToast(err.words() ?: KettuStrings.t("Media file is not accessible"))
                     }
                 }
             }
@@ -1734,7 +1736,7 @@ fun BotChatScreen(
                                     onUndoMemory = { memId ->
                                         scope.launch {
                                             runCatching { host.client.undoMemory(activeSid, memId) }
-                                                .onFailure { app.showToast(it.message ?: KettuStrings.t("Undo failed")) }
+                                                .onFailure { app.showToast(it.words() ?: KettuStrings.t("Undo failed")) }
                                         }
                                     },
                                     onOpenBotMemory = {
@@ -2177,7 +2179,7 @@ fun BotChatScreen(
                                                     runCatching {
                                                         host.client.dismissFileAccessFallback(activeSid, entry.entry.id)
                                                     }.onFailure { err ->
-                                                        app.showToast(err.message ?: KettuStrings.t("Dismiss failed"))
+                                                        app.showToast(err.words() ?: KettuStrings.t("Dismiss failed"))
                                                     }
                                                 }
                                             },
@@ -2390,7 +2392,7 @@ fun BotChatScreen(
                         val currentItem = dockWorkApprovals[safeIdx]
                         val workHost = currentItem.targetHost ?: host
                         val workHostState = allHostPairs.firstOrNull { it.first.id == workHost.id }?.second
-                            ?: workHost.state.value
+                            ?: workHost.state.collectAsState().value
                         val visibleEscalated = escalatedWorkRequests.filterNot {
                             answersFor(host.id, it.sessionId).hides(it.request)
                         }
@@ -2765,59 +2767,61 @@ fun BotChatScreen(
     }
 
     // Model picker sheet (scoped to this Bot conversation; never mutates global Bot settings)
-    if (showModelPicker) {
-        ModelPickerSheet(
-            agentId = composerAgentId,
-            host = host,
-            options = resolvedModelOptions,
-            running = if (switchTargetId != null || !hasMainSession) false else isMainRunning,
-            isOnline = host.isOnline,
-            loading = loadingModelOptions,
-            footerNote = KettuStrings.t("Applies to this conversation only"),
-            activeSwitchSourceAgentId = if (switchTargetId != null) sessionAgentId else null,
-            switchAgentFooterNote = if (!hasMainSession) KettuStrings.t("Applies to this conversation only") else null,
-            activeProvider = activeBotProvider,
-            baseProvider = if (sessionModel != null) sessionState?.baseProvider else activeBotProvider,
-            hasTurns = if (sessionModel != null && switchTargetId == null) sessionState?.hasTurns == true else false,
-            onPickProvider = { selection ->
-                if (sessionModel != null) {
-                    sessionModel.selectProvider(selection)
-                } else {
-                    botComposer.pickPreSessionProvider(
-                        selection = selection,
-                        agentId = composerAgentId,
-                        agentOptions = hostState.agentOptions,
-                    )
-                }
-            },
-            onSetOption = { optId, value ->
-                when {
-                    sessionModel != null && switchTargetId != null ->
-                        sessionModel.setPendingSwitchOption(optId, value)
-                    sessionModel != null ->
-                        sessionModel.setConfigOption(optId, value)
-                    else ->
-                        botComposer.pickPreSessionOption(
-                            optionId = optId,
-                            value = value,
+    KeptPart("models", open = showModelPicker) {
+        if (showModelPicker) {
+            ModelPickerSheet(
+                agentId = composerAgentId,
+                host = host,
+                options = resolvedModelOptions,
+                running = if (switchTargetId != null || !hasMainSession) false else isMainRunning,
+                isOnline = host.isOnline,
+                loading = loadingModelOptions,
+                footerNote = KettuStrings.t("Applies to this conversation only"),
+                activeSwitchSourceAgentId = if (switchTargetId != null) sessionAgentId else null,
+                switchAgentFooterNote = if (!hasMainSession) KettuStrings.t("Applies to this conversation only") else null,
+                activeProvider = activeBotProvider,
+                baseProvider = if (sessionModel != null) sessionState?.baseProvider else activeBotProvider,
+                hasTurns = if (sessionModel != null && switchTargetId == null) sessionState?.hasTurns == true else false,
+                onPickProvider = { selection ->
+                    if (sessionModel != null) {
+                        sessionModel.selectProvider(selection)
+                    } else {
+                        botComposer.pickPreSessionProvider(
+                            selection = selection,
                             agentId = composerAgentId,
                             agentOptions = hostState.agentOptions,
                         )
-                }
-            },
-            onSwitchAgent = { targetId ->
-                if (sessionModel != null) {
-                    sessionModel.stageAgentSwitch(targetId)
-                } else {
-                    botComposer.selectPreSessionAgent(
-                        targetAgentId = targetId,
-                        bot = bot,
-                        agentOptions = hostState.agentOptions,
-                    )
-                }
-            },
-            onDismiss = { showModelPicker = false },
-        )
+                    }
+                },
+                onSetOption = { optId, value ->
+                    when {
+                        sessionModel != null && switchTargetId != null ->
+                            sessionModel.setPendingSwitchOption(optId, value)
+                        sessionModel != null ->
+                            sessionModel.setConfigOption(optId, value)
+                        else ->
+                            botComposer.pickPreSessionOption(
+                                optionId = optId,
+                                value = value,
+                                agentId = composerAgentId,
+                                agentOptions = hostState.agentOptions,
+                            )
+                    }
+                },
+                onSwitchAgent = { targetId ->
+                    if (sessionModel != null) {
+                        sessionModel.stageAgentSwitch(targetId)
+                    } else {
+                        botComposer.selectPreSessionAgent(
+                            targetAgentId = targetId,
+                            bot = bot,
+                            agentOptions = hostState.agentOptions,
+                        )
+                    }
+                },
+                onDismiss = { showModelPicker = false },
+            )
+        }
     }
 
     // Native Permission Mode picker (personal chats: any mode; outside group chats: capped at bot.chatCeiling)
@@ -2910,7 +2914,7 @@ fun BotChatScreen(
                 if (clean.isNotEmpty()) {
                     scope.launch {
                         host.renameBotChat(bot.id, currentChat.id, clean)
-                            .onFailure { app.showToast(it.message ?: KettuStrings.t("Rename failed")) }
+                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Rename failed")) }
                     }
                 }
             },
@@ -2935,7 +2939,7 @@ fun BotChatScreen(
                             app.showToast(KettuStrings.t("Chat deleted"))
                             onBack()
                         }
-                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Delete failed")) }
+                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Delete failed")) }
                 }
             },
         )
@@ -2996,7 +3000,7 @@ fun BotChatScreen(
                         }
                         .onFailure { err ->
                             creatingChat = false
-                            app.showToast(err.message ?: KettuStrings.t("Failed to start chat"))
+                            app.showToast(err.words() ?: KettuStrings.t("Failed to start chat"))
                         }
                 }
             },
@@ -3010,7 +3014,7 @@ fun BotChatScreen(
                 scope.launch {
                     host.setBotDefaultChat(bot.id, cid)
                         .onSuccess { app.showToast(KettuStrings.t("Set as default chat")) }
-                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                 }
             },
             onArchiveCurrent = {
@@ -3029,14 +3033,14 @@ fun BotChatScreen(
                                     host.restoreBotChat(bot.id, cid)
                                         .onFailure { err ->
                                             app.showToast(
-                                                err.message?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Undo failed"),
+                                                err.words() ?: KettuStrings.t("Undo failed"),
                                             )
                                         }
                                 },
                             )
                             onBack()
                         }
-                        .onFailure { app.showToast(it.message ?: KettuStrings.t("Action failed")) }
+                        .onFailure { app.showToast(it.words() ?: KettuStrings.t("Action failed")) }
                 }
             },
             onRestoreCurrent = {

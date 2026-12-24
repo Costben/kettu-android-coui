@@ -7,6 +7,7 @@ import com.itos.coui.chip.ChipTabRow
 import com.itos.coui.chip.CouiChipTabItem
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.picker.CalendarPicker
+import sh.kettu.android.app.words
 import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
@@ -4594,7 +4595,7 @@ private fun ResetCreditsSheet(
                                     }
                                 }.onFailure { err ->
                                     haptics.reject()
-                                    feedback = err.message ?: trU(isZh, "Request failed", "请求失败")
+                                    feedback = err.words() ?: trU(isZh, "Request failed", "请求失败")
                                 }
                             } finally {
                                 spending = false

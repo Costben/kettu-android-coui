@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,14 +30,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
@@ -66,7 +66,13 @@ import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.PlainTextField
 import sh.kettu.android.ui.common.ProjectIconMark
+import sh.kettu.android.ui.common.clearsField
+import sh.kettu.android.ui.common.rememberKept
+import sh.kettu.android.ui.common.rememberKeptOpen
+import sh.kettu.android.ui.common.rememberKeptScope
+import sh.kettu.android.ui.common.rememberKeptState
 import sh.kettu.android.ui.composer.PluginMentionGroup
 import sh.kettu.android.ui.main.pickerConnection
 import sh.kettu.android.ui.projects.ProjectRpcActions
@@ -87,6 +93,7 @@ import sh.kettu.kit.remote.RelayRegionService
 import kotlin.math.roundToInt
 
 /** Worktree local draft configuration for New Session. */
+@Serializable
 internal data class WorktreeChoice(
     val enabled: Boolean = false,
     val base: String? = null,
@@ -110,7 +117,7 @@ internal fun NewSessionComputerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    var query by remember { mutableStateOf("") }
+    var query by rememberKeptState("computers") { "" }
 
     val filtered = remember(pairedHosts, hostStates, query) {
         val trimmed = query.trim()
@@ -283,8 +290,8 @@ internal fun NewSessionProjectSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    var query by remember { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) }
+    var query by rememberKeptState("projects") { "" }
+    var expanded by rememberKeptOpen("all-projects")
 
     val recentProjects = remember(hostState.projects) {
         hostState.projects
@@ -566,8 +573,8 @@ internal fun NewSessionAgentSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val scope = rememberCoroutineScope()
-    val busyAgents = remember(host.id) { mutableStateMapOf<String, Boolean>() }
+    val scope = rememberKeptScope()
+    val busyAgents = rememberKept("busy:${host.id}") { mutableStateMapOf<String, Boolean>() }
 
     val usableAgents = remember(hostState.agents) { hostState.agents.menuAgents() }
     val configuredDefaultAgentId = remember(
@@ -1087,7 +1094,7 @@ internal fun NewSessionWorktreeSheetContent(
     onDone: () -> Unit,
 ) {
     val colors = Palette.colors
-    var branchFilter by remember { mutableStateOf("") }
+    var branchFilter by rememberKeptState("branches") { "" }
     val (prefix, suffix) = remember(settings.branchTemplate) { BranchName.frame(settings.branchTemplate) }
     val previewFull = remember(choice.customSlug, settings.branchTemplate) {
         BranchName.named(choice.customSlug.trim().ifEmpty { null }, settings.branchTemplate)
@@ -1221,7 +1228,8 @@ internal fun NewSessionWorktreeSheetContent(
                                 color = colors.faint,
                             )
                         }
-                        BasicTextField(
+                        PlainTextField(
+                            name = "branch",
                             value = choice.customSlug,
                             onValueChange = { onChange(choice.copy(customSlug = it)) },
                             singleLine = true,
