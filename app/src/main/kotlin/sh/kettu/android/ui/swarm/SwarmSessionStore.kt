@@ -122,6 +122,8 @@ data class SwarmContextState(
     val loading: Boolean,
     val approvals: List<SwarmPendingApproval>,
     val memberTurnStartedAt: Map<String, Long>,
+    /** How far this phone's clock is ahead of the computer's, whose times the lanes hold. */
+    val clockOffsetMs: Long,
 ) {
     val swarmId: String
         get() = snapshot?.id?.takeIf { it.isNotBlank() } ?: coordinatorSessionId ?: sessionId
@@ -724,6 +726,7 @@ fun rememberSwarmContext(
         loading = loading,
         approvals = approvals,
         memberTurnStartedAt = memberTurnStartedAt,
+        clockOffsetMs = hostUi.clockOffsetMs,
     )
 }
 
