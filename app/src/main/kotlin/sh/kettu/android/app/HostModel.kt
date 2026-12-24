@@ -745,6 +745,10 @@ data class HostUiState(
         main = main,
     )
 
+    /** [connectionEpoch] while online, else null: changes each time the computer comes online. */
+    val onlineEpoch: Long?
+        get() = connectionEpoch.takeIf { linkVisual == HostLinkVisual.Online }
+
     /** Whether tapping Retry can attempt a reconnection (false while online or permanently forgotten). */
     val canRetry: Boolean
         get() = linkVisual != HostLinkVisual.Online && closingReason?.forgetsDevice != true
@@ -1460,6 +1464,15 @@ class HostModel(
     }
 
     private fun observeRemote(ch: RemoteChannel) {
+        // 统一消费非合流的 ChannelMessage 流（1:1 对齐 iOS HostModel.handle）：
+        // 避免 StateFlow 合流吞掉静默断线未恢复重连时的 Reconnecting -> Online 过渡导致永远不刷新
+        // Undispatched, so that it listens before this returns: a message nobody hears is lost, and the
+        // computer would show as connecting until the connection dropped.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            ch.messages.collect { msg ->
+                handleChannelMessage(msg)
+            }
+        }
         // 先对齐订阅前的当前连接态（例如刚配对完接管的已在线通道，其首个 State(Online) 已在订阅前发出）
         val initialState = ch.connectionState.value
         applyConnectionState(initialState, shouldRefreshIfOnline = initialState is ConnectionState.Online)
@@ -1518,13 +1531,6 @@ class HostModel(
                     daemonBackfillAttempts = 0
                     maybeBackfillDaemonAccount()
                 }
-            }
-        }
-        // 统一消费非合流的 ChannelMessage 流（1:1 对齐 iOS HostModel.handle）：
-        // 避免 StateFlow 合流吞掉静默断线未恢复重连时的 Reconnecting -> Online 过渡导致永远不刷新
-        scope.launch {
-            ch.messages.collect { msg ->
-                handleChannelMessage(msg)
             }
         }
     }
