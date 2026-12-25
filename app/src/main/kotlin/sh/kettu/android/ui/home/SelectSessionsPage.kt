@@ -288,15 +288,8 @@ internal fun SelectSessionsPage(
 
 @Composable
 private fun ChoiceCircle(on: Boolean) {
-    val colors = Palette.colors
-    Box(
-        Modifier
-            .size(22.dp)
-            .then(
-                if (on) Modifier.background(colors.control, CircleShape) else Modifier.border(1.4.dp, colors.faint, CircleShape),
-            ),
-        Alignment.Center,
-    ) {
-        if (on) KettuIconView(KettuIcon.Check, size = 13.dp, tint = Color.White)
-    }
+    sh.kettu.android.ui.common.KettuCheckbox(
+        checked = on,
+        onCheckedChange = null,
+    )
 }

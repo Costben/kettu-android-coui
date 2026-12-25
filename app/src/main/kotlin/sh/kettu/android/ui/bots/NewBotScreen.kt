@@ -25,8 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +58,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.KettuButton
@@ -299,7 +300,8 @@ fun NewBotScreen(
             if (appState.hosts.size > 1 && host != null) {
                 item(key = "newbot_host") {
                     BotFormSectionCard(title = KettuStrings.t("Home computer")) {
-                        Box {
+                        val hostAnchor = rememberCouiMenuAnchor()
+                        Box(modifier = Modifier.couiMenuAnchor(hostAnchor)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -324,6 +326,7 @@ fun NewBotScreen(
                             KettuCouiMoreMenu(
                                 expanded = hostMenuOpen,
                                 onDismissRequest = { hostMenuOpen = false },
+                                anchor = hostAnchor,
                                 showSelectionCheckmark = true,
                                 items = onlineHostPairs.map { (candidate, st) ->
                                     KettuCouiMenuItem(
@@ -343,7 +346,8 @@ fun NewBotScreen(
             item(key = "newbot_engine") {
                 BotFormSectionCard(title = KettuStrings.t("Default agent & level")) {
                     // Agent row
-                    Box {
+                    val agentAnchor = rememberCouiMenuAnchor()
+                    Box(modifier = Modifier.couiMenuAnchor(agentAnchor)) {
                         val agentName = availableAgents.firstOrNull { it.id == agentId }?.name ?: agentId
                         Row(
                             modifier = Modifier
@@ -362,6 +366,7 @@ fun NewBotScreen(
                         KettuCouiMoreMenu(
                             expanded = agentMenuOpen,
                             onDismissRequest = { agentMenuOpen = false },
+                            anchor = agentAnchor,
                             showSelectionCheckmark = true,
                             items = availableAgents.map { a ->
                                 KettuCouiMenuItem(
@@ -380,7 +385,8 @@ fun NewBotScreen(
                     HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
 
                     // Model row
-                    Box {
+                    val modelAnchor = rememberCouiMenuAnchor()
+                    Box(modifier = Modifier.couiMenuAnchor(modelAnchor)) {
                         val modelDisplay = hostState?.formatModelChoiceLabel(agentId, model)
                             ?: model.takeIf { it.isNotBlank() }
                             ?: KettuStrings.t("Agent default")
@@ -408,6 +414,7 @@ fun NewBotScreen(
                         KettuCouiMoreMenu(
                             expanded = modelMenuOpen,
                             onDismissRequest = { modelMenuOpen = false },
+                            anchor = modelAnchor,
                             showSelectionCheckmark = true,
                             items = buildList {
                                 add(
@@ -434,7 +441,8 @@ fun NewBotScreen(
                     HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
 
                     // Default chat level row
-                    Box {
+                    val levelAnchor = rememberCouiMenuAnchor()
+                    Box(modifier = Modifier.couiMenuAnchor(levelAnchor)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -451,6 +459,7 @@ fun NewBotScreen(
                         KettuCouiMoreMenu(
                             expanded = levelMenuOpen,
                             onDismissRequest = { levelMenuOpen = false },
+                            anchor = levelAnchor,
                             showSelectionCheckmark = true,
                             items = BotGrantLevel.entries.map { lvl ->
                                 KettuCouiMenuItem(
@@ -582,12 +591,11 @@ fun NewBotScreen(
         }
 
         // Bottom Create CTA
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(colors.card)
                 .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp),
-            color = colors.card,
-            border = BorderStroke(0.5.dp, colors.line),
         ) {
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 KettuButton(

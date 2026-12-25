@@ -33,8 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -105,7 +105,6 @@ import sh.kettu.android.ui.common.bottomSafeInsetPadding
 import sh.kettu.android.ui.common.dustAnchor
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuHazeSource
-import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberKettuHazeState
 import sh.kettu.android.ui.session.SessionBackButton
@@ -975,13 +974,13 @@ private fun BotStatusBannerCard(
     onSecondary: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    Surface(
+    KettuCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = bgColor,
-        border = BorderStroke(0.5.dp, colors.lineSubtle),
+        cornerRadius = 14.dp,
+        backgroundColor = bgColor,
+        padding = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier
@@ -1144,12 +1143,13 @@ private fun BotChatRowItem(
                 .dustAnchor(key = dustKey, part = DustPart.Primary, background = colors.app),
         ) { isRevealed, close ->
             Box {
-                Surface(
-                    shape = rowShape,
-                    color = colors.card,
-                    border = BorderStroke(0.5.dp, colors.line),
+                KettuCard(
+                    cornerRadius = 14.dp,
+                    backgroundColor = colors.card,
+                    padding = PaddingValues(0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(rowShape)
                         .combinedClickable(
                             onClick = {
                                 if (isRevealed) close() else onClick()

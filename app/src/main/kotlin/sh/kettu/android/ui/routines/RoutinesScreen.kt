@@ -31,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
@@ -1240,11 +1240,11 @@ private fun RoutineRowCard(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
     val borderColor = when (routine.rowStatus) {
         is Routine.RowStatus.Waiting -> colors.fox.copy(alpha = 0.45f)
         is Routine.RowStatus.Failed -> colors.dangerBorder
-        else -> colors.line
+        else -> Color.Transparent
     }
 
     Column(
@@ -1253,7 +1253,10 @@ private fun RoutineRowCard(
             .padding(horizontal = 16.dp)
             .clip(shape)
             .background(colors.card)
-            .border(0.5.dp, borderColor, shape)
+            .then(
+                if (borderColor != Color.Transparent) Modifier.border(0.5.dp, borderColor, shape)
+                else Modifier,
+            )
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

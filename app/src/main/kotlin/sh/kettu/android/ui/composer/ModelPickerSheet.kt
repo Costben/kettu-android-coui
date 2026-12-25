@@ -47,7 +47,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -3196,20 +3196,13 @@ private fun PromptCacheProgressBar(
     val colors = Palette.colors
     val clamped = share.coerceIn(0f, 1f)
     val fillColor = if (tone == PromptCacheTone.WARNING) colors.limitWarn else colors.control
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .clip(CircleShape)
-            .background(colors.selected),
-    ) {
-        if (clamped <= 0f) return@Canvas
-        drawRect(
-            color = fillColor,
-            topLeft = Offset.Zero,
-            size = androidx.compose.ui.geometry.Size(size.width * clamped, size.height),
-        )
-    }
+    sh.kettu.android.ui.common.KettuProgressBar(
+        progress = clamped,
+        modifier = Modifier.fillMaxWidth(),
+        thickness = 6.dp,
+        color = fillColor,
+        trackColor = colors.selected,
+    )
 }
 
 @Composable

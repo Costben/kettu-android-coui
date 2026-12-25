@@ -65,8 +65,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.itos.coui.effect.couiButtonFeedback
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -1916,17 +1916,7 @@ fun KettuPullToRefreshBox(
                             outsetDp = 16.dp,
                         )
                         .size(36.dp)
-                        .kettuShadow(
-                            elevation = 8.dp,
-                            shape = CircleShape,
-                            ambientAlphaLight = 0.06f,
-                            spotAlphaLight = 0.14f,
-                            ambientAlphaDark = 0.26f,
-                            spotAlphaDark = 0.44f,
-                        )
-                        .clip(CircleShape)
-                        .background(colors.card)
-                        .border(0.5.dp, colors.lineSubtle, CircleShape),
+                        .kettuCouiGlassCapsule(shadowElevation = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     DotMatrix(
@@ -1975,4 +1965,37 @@ fun Modifier.kettuCouiHorizontalScroll(
     overscrollEffect = rememberCouiOverscrollEffect(),
     enabled = enabled,
     reverseScrolling = reverseScrolling,
+)
+
+/**
+ * COUI-Kit backed hairline divider replacing Material 3's `HorizontalDivider` across Kettu screens.
+ */
+@Composable
+fun HorizontalDivider(
+    modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") thickness: Dp = 0.5.dp,
+    color: Color = Palette.colors.lineSubtle,
+) {
+    com.itos.coui.layout.Divider(
+        modifier = modifier,
+        startIndent = 0.dp,
+        endIndent = 0.dp,
+        color = color,
+    )
+}
+
+/**
+ * Applies COUI-Kit's native [CouiListPressMask] state feedback (`couiButtonFeedback(..., list = true)`)
+ * to list rows backed by a [MutableInteractionSource].
+ */
+@Composable
+fun Modifier.kettuCouiListPressFeedback(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+): Modifier = this.couiButtonFeedback(
+    dark = Palette.colors.isDark,
+    interactionSource = interactionSource,
+    enabled = enabled,
+    pressFeedback = true,
+    list = true,
 )

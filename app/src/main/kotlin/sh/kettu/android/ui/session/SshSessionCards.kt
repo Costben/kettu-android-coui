@@ -21,10 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.PaddingValues
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -205,10 +208,10 @@ private fun SshAccessPendingTimelineCard(
 ) {
     val colors = Palette.colors
     val hasProduction = entry.targets.any { it.tier == SshServerTier.PRODUCTION }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
     val a11yLabel = KettuStrings.t("SSH access request")
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -221,9 +224,10 @@ private fun SshAccessPendingTimelineCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, if (hasProduction) colors.dangerBorder else colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (hasProduction) colors.dangerBorder else colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -572,12 +576,11 @@ fun SshAccessLine(
                 }
             }
             if (leaseStillActive && onRevokeLease != null) {
-                Surface(
-                    shape = RoundedCornerShape(7.dp),
-                    color = colors.dangerTint,
-                    border = BorderStroke(0.5.dp, colors.dangerBorder),
+                val revokeShape = com.itos.coui.shape.CouiShape(8.dp, 2.2f)
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(revokeShape)
+                        .background(colors.dangerTint, revokeShape)
                         .clickable(enabled = connected && !revoking) {
                             val targetLease = leaseId ?: return@clickable
                             revoking = true
@@ -704,9 +707,9 @@ private fun SshExecPendingTimelineCard(
     val colors = Palette.colors
     val isHighRisk = entry.highRiskMatches.isNotEmpty()
     val danger = entry.hasProduction || isHighRisk
-    val shape = RoundedCornerShape(14.dp)
+    val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -719,9 +722,10 @@ private fun SshExecPendingTimelineCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, if (danger) colors.dangerBorder else colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (danger) colors.dangerBorder else colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -865,10 +869,10 @@ internal fun SshExecDockBody(
 
         // 多台目标时支持先试跑 1 台再确认全量执行
         if (canCanary) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = colors.subtle,
-                border = BorderStroke(0.5.dp, colors.lineSubtle),
+            KettuCard(
+                cornerRadius = 10.dp,
+                backgroundColor = colors.subtle,
+                padding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -905,13 +909,13 @@ internal fun SshExecDockBody(
                                 style = KettuType.tag,
                                 color = colors.ink3,
                             )
-                            Box {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = colors.card,
-                                    border = BorderStroke(0.5.dp, colors.lineStrong),
+                            val canaryAnchor = rememberCouiMenuAnchor()
+                            val canaryShape = com.itos.coui.shape.CouiShape(8.dp, 2.2f)
+                            Box(modifier = Modifier.couiMenuAnchor(canaryAnchor)) {
+                                Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(canaryShape)
+                                        .background(colors.card, canaryShape)
                                         .clickable(enabled = enabled) { canaryMenuOpen = true },
                                 ) {
                                     Row(
@@ -939,6 +943,7 @@ internal fun SshExecDockBody(
                                 KettuCouiMoreMenu(
                                     expanded = canaryMenuOpen,
                                     onDismissRequest = { canaryMenuOpen = false },
+                                    anchor = canaryAnchor,
                                     items = entry.targets.map { target ->
                                         KettuCouiMenuItem(
                                             id = target.alias,
@@ -1022,14 +1027,13 @@ fun SshExecRunningCard(
         KettuStrings.tf("Running across servers (%1\$lld/%2\$lld, %3\$lld failed)…", completed, total, 0)
     }
 
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.lineStrong),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1107,9 +1111,9 @@ private fun SshRolloutPendingTimelineCard(
     val canary = entry.canaryResult
     val failed = isSshCanaryFailed(canary)
     val remainingCount = (entry.targets.size - 1).coerceAtLeast(0)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -1122,9 +1126,10 @@ private fun SshRolloutPendingTimelineCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, if (failed) colors.dangerBorder else colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (failed) colors.dangerBorder else colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1500,10 +1505,10 @@ private fun SshNodeResultRow(item: SshExecNodeOutcome) {
         else -> colors.dangerStrong to colors.dangerTint
     }
 
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.lineSubtle),
+    KettuCard(
+        cornerRadius = 10.dp,
+        backgroundColor = colors.card,
+        padding = PaddingValues(0.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -1574,13 +1579,14 @@ fun SshAlertCard(
     val computerLabel = hostName?.takeIf { it.isNotBlank() } ?: KettuStrings.t("your computer")
 
     if (entry.alertKind == SshAlertKind.HOST_KEY_MISMATCH) {
-        Surface(
+        KettuCard(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = colors.dangerTint,
-            border = BorderStroke(1.dp, colors.dangerBorder),
+            cornerRadius = 14.dp,
+            backgroundColor = colors.dangerTint,
+            borderColor = colors.dangerBorder,
+            padding = PaddingValues(0.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -1618,10 +1624,11 @@ fun SshAlertCard(
                 }
 
                 // 主机、已固定指纹与实际收到指纹对比块
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = colors.card,
-                    border = BorderStroke(0.5.dp, colors.dangerBorder),
+                KettuCard(
+                    cornerRadius = 10.dp,
+                    backgroundColor = colors.card,
+                    borderColor = colors.dangerBorder,
+                    padding = PaddingValues(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     SelectionContainer {
@@ -1673,13 +1680,14 @@ fun SshAlertCard(
     }
 
     // 未验证主机警告卡
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.warningTint,
-        border = BorderStroke(0.5.dp, colors.warning.copy(alpha = 0.35f)),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.warningTint,
+        borderColor = colors.warning.copy(alpha = 0.35f),
+        padding = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier

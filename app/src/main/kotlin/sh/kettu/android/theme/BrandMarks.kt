@@ -233,12 +233,7 @@ fun KettuBrandIcon(
     contentDescription: String? = null,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(size * 0.225f)
-    val borderColor = if (colors.isDark) {
-        Color.White.copy(alpha = 0.16f)
-    } else {
-        Color.Black.copy(alpha = 0.10f)
-    }
+    val shape = com.itos.coui.shape.CouiShape(size * 0.225f, 2.5f)
     val shadowElevation = when {
         !elevated -> 0.dp
         size >= 72.dp -> 10.dp
@@ -267,8 +262,7 @@ fun KettuBrandIcon(
                     Modifier
                 },
             )
-            .clip(shape)
-            .border(0.5.dp, borderColor, shape),
+            .clip(shape),
     )
 }
 

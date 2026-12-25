@@ -514,42 +514,20 @@ internal fun FluidCloudInteractivePreviewCard(
 
         Spacer(Modifier.height(9.dp))
 
-        // 4 态可点击切换芯片栏
-        Row(
+        // 4 态可点击切换分段栏
+        val tabItems = listOf(
+            FluidCloudPreviewTab.WAITING to (if (isZh) "待审批" else "Waiting"),
+            FluidCloudPreviewTab.RUNNING to (if (isZh) "运行中" else "Running"),
+            FluidCloudPreviewTab.DONE to (if (isZh) "已完成" else "Done"),
+            FluidCloudPreviewTab.LIMIT to (if (isZh) "已限额" else "Limit"),
+        )
+        sh.kettu.android.ui.common.KettuSegmentedControl(
+            options = tabItems,
+            selected = selectedTab,
+            onSelect = { selectedTab = it },
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val tabItems = listOf(
-                FluidCloudPreviewTab.WAITING to (if (isZh) "待审批" else "Waiting"),
-                FluidCloudPreviewTab.RUNNING to (if (isZh) "运行中" else "Running"),
-                FluidCloudPreviewTab.DONE to (if (isZh) "已完成" else "Done"),
-                FluidCloudPreviewTab.LIMIT to (if (isZh) "已限额" else "Limit"),
-            )
-            for ((tab, label) in tabItems) {
-                val active = selectedTab == tab
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) colors.ink else colors.subtle)
-                        .border(
-                            width = 0.5.dp,
-                            color = if (active) colors.ink else colors.line,
-                            shape = RoundedCornerShape(8.dp),
-                        )
-                        .clickable { selectedTab = tab },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = KettuType.tag.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (active) colors.app else colors.ink2,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+            small = true,
+        )
 
         Spacer(Modifier.height(10.dp))
 

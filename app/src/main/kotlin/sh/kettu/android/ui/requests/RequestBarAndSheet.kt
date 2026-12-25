@@ -31,9 +31,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.Role
 import sh.kettu.android.app.words
@@ -772,10 +773,10 @@ private fun RequestSheetPage(
         }
 
         // Request body
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = colors.card,
-            border = BorderStroke(0.5.dp, colors.line),
+        KettuCard(
+            cornerRadius = 16.dp,
+            backgroundColor = colors.card,
+            padding = PaddingValues(0.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (connected) 1f else 0.6f),

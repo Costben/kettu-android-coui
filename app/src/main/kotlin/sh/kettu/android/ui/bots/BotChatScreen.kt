@@ -50,8 +50,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.shape.CouiCapsuleShape
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -3362,13 +3364,12 @@ private fun BotEmptyChatView(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
+            Box(
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .kettuCouiPressMotion(enabled = isOnline && !sending)
+                    .clip(CouiCapsuleShape)
+                    .background(colors.card, CouiCapsuleShape)
                     .clickable(enabled = isOnline && !sending, onClick = onAttachPhotos),
-                shape = CircleShape,
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -3383,13 +3384,12 @@ private fun BotEmptyChatView(
                     )
                 }
             }
-            Surface(
+            Box(
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .kettuCouiPressMotion(enabled = isOnline && !sending)
+                    .clip(CouiCapsuleShape)
+                    .background(colors.card, CouiCapsuleShape)
                     .clickable(enabled = isOnline && !sending, onClick = onAttachFiles),
-                shape = CircleShape,
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -3458,12 +3458,8 @@ private fun BotWorkApprovalDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = resolvedMaxHeight)
-                .kettuGlass(
-                    shape = dockShape,
-                    style = KettuGlassStyle.Tray,
-                    borderColor = colors.attRing,
-                    borderWidth = 1.dp,
-                ),
+                .kettuCouiGlassCapsule(cornerRadius = 24.dp, continuousCorners = true)
+                .border(1.dp, colors.attRing, com.itos.coui.shape.CouiShape(24.dp)),
         ) {
             Column(
                 modifier = Modifier

@@ -19,9 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -830,13 +830,14 @@ internal fun FileAccessTimelineRow(
     }
 
     // Blocking waiting `source == "tool"` request card.
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 16.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1039,20 +1040,19 @@ internal fun StepCheckCard(
         parseStepCheckLines(structuredObj, outcome)
     }
 
-    val cardShape = RoundedCornerShape(14.dp)
     val borderColor = when {
         refused -> colors.dangerBorder
-        else -> colors.line
+        else -> Color.Transparent
     }
 
-    // Clean full-border card with ZERO colored left vertical bar (per g7-flow & iOS StepCheckCards.swift).
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp),
-        shape = cardShape,
-        color = colors.card,
-        border = BorderStroke(if (refused) 1.dp else 0.5.dp, borderColor),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = borderColor,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier

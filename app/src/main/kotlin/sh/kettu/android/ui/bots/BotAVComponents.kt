@@ -20,8 +20,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import androidx.compose.foundation.layout.PaddingValues
+import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.shape.CouiShape
+import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -373,14 +377,16 @@ fun BotAVSegmentPreview(
                 val runningHandoffs = bot.handoffs.orEmpty().filter { it.status == BotHandoffStatus.RUNNING }
 
                 if (heldCalls.isNotEmpty()) {
-                    Surface(
+                    val heldShape = CouiShape(14.dp, 2.2f)
+                    KettuCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(heldShape)
                             .clickable(onClick = onOpenPausedCalls),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.warningTint,
-                        border = BorderStroke(0.5.dp, colors.warning.copy(alpha = 0.35f)),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.warningTint,
+                        borderColor = colors.warning.copy(alpha = 0.35f),
+                        padding = PaddingValues(0.dp),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -404,11 +410,12 @@ fun BotAVSegmentPreview(
                 // Waiting for you block (grant asks, held channel replies, waiting tasks)
                 val hasWaiting = grantAsks.isNotEmpty() || heldReplies.isNotEmpty() || needsYou.isNotEmpty()
                 if (hasWaiting) {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.attTint,
-                        border = BorderStroke(0.5.dp, colors.attRing),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.attTint,
+                        borderColor = colors.attRing,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -482,11 +489,11 @@ fun BotAVSegmentPreview(
                 // Working block (top 2 running tasks / handoffs)
                 val hasWorking = runningReqs.isNotEmpty() || runningHandoffs.isNotEmpty()
                 if (hasWorking) {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card,
-                        border = BorderStroke(0.5.dp, colors.line),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.card,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -535,11 +542,11 @@ fun BotAVSegmentPreview(
 
                 // Quiet empty state + Today's completed tasks when idle
                 if (!hasWaiting && !hasWorking) {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card,
-                        border = BorderStroke(0.5.dp, colors.line),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.card,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             if (taskSections.todayDone.isEmpty()) {
@@ -621,11 +628,12 @@ fun BotAVSegmentPreview(
                 }
 
                 if (memoryProposals.isNotEmpty()) {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.attTint,
-                        border = BorderStroke(0.5.dp, colors.attRing),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.attTint,
+                        borderColor = colors.attRing,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -718,11 +726,11 @@ fun BotAVSegmentPreview(
                         compact = true,
                     )
                 } else {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card,
-                        border = BorderStroke(0.5.dp, colors.line),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.card,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             if (memoryEntries.isEmpty()) {
@@ -769,11 +777,11 @@ fun BotAVSegmentPreview(
                 }
                 val hasFiles = notes.isNotEmpty() || inbox.isNotEmpty()
 
-                Surface(
+                KettuCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.card,
-                    border = BorderStroke(0.5.dp, colors.line),
+                    cornerRadius = 14.dp,
+                    backgroundColor = colors.card,
+                    padding = PaddingValues(0.dp),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (!hasFiles) {
@@ -932,13 +940,12 @@ fun BotStatusCapsuleButton(
         }
 
         BotStatusCapsuleState.Offline -> {
-            Surface(
+            Box(
                 modifier = modifier
-                    .clip(CircleShape)
+                    .kettuCouiPressMotion()
+                    .clip(CouiCapsuleShape)
+                    .background(colors.subtle, CouiCapsuleShape)
                     .clickable(onClick = onClick),
-                shape = CircleShape,
-                color = colors.subtle,
-                border = BorderStroke(0.5.dp, colors.line),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -956,13 +963,12 @@ fun BotStatusCapsuleButton(
         }
 
         BotStatusCapsuleState.Paused -> {
-            Surface(
+            Box(
                 modifier = modifier
-                    .clip(CircleShape)
+                    .kettuCouiPressMotion()
+                    .clip(CouiCapsuleShape)
+                    .background(colors.warningTint, CouiCapsuleShape)
                     .clickable(onClick = onClick),
-                shape = CircleShape,
-                color = colors.warningTint,
-                border = BorderStroke(0.5.dp, colors.warning.copy(alpha = 0.4f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -980,13 +986,12 @@ fun BotStatusCapsuleButton(
         }
 
         is BotStatusCapsuleState.Waiting -> {
-            Surface(
+            Box(
                 modifier = modifier
-                    .clip(CircleShape)
+                    .kettuCouiPressMotion()
+                    .clip(CouiCapsuleShape)
+                    .background(colors.attTint, CouiCapsuleShape)
                     .clickable(onClick = onClick),
-                shape = CircleShape,
-                color = colors.attTint,
-                border = BorderStroke(0.5.dp, colors.attRing),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1004,13 +1009,12 @@ fun BotStatusCapsuleButton(
         }
 
         is BotStatusCapsuleState.Working -> {
-            Surface(
+            Box(
                 modifier = modifier
-                    .clip(CircleShape)
+                    .kettuCouiPressMotion()
+                    .clip(CouiCapsuleShape)
+                    .background(colors.subtle, CouiCapsuleShape)
                     .clickable(onClick = onClick),
-                shape = CircleShape,
-                color = colors.subtle,
-                border = BorderStroke(0.5.dp, colors.line),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

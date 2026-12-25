@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -182,10 +182,11 @@ private fun IdleBotRow(item: HomeBotItem, picked: Boolean, enabled: Boolean, onC
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KettuIconView(
-            if (picked) KettuIcon.CheckCircle else KettuIcon.Circle,
-            size = 19.dp,
-            tint = if (picked) colors.danger else colors.ink3,
+        sh.kettu.android.ui.common.KettuCheckbox(
+            checked = picked,
+            onCheckedChange = null,
+            enabled = enabled,
+            checkedColor = colors.danger,
         )
         BotAvatarView(
             avatar = item.bot.avatar,

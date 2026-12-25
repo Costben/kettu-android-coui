@@ -1935,7 +1935,7 @@ private fun YouGitHubStarCard(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = com.itos.coui.shape.CouiShape(16.dp, 2.2f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1951,7 +1951,6 @@ private fun YouGitHubStarCard(
                     radius = 520f,
                 ),
             )
-            .border(0.5.dp, colors.line, shape)
             .padding(14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2842,20 +2841,11 @@ private fun OfficialRegionPickerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(if (effectiveSelected) colors.control else Color.Transparent)
-                .then(
-                    if (effectiveSelected) Modifier else Modifier.border(1.5.dp, colors.ink3.copy(alpha = 0.6f), CircleShape),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (effectiveSelected) {
-                KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.card)
-            }
-        }
+        sh.kettu.android.ui.common.KettuRadioButton(
+            selected = effectiveSelected,
+            onClick = null,
+            enabled = interactive,
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

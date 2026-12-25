@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -970,17 +970,12 @@ fun LanguageScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     choices.forEach { (code, title, subtitle) ->
                         val selected = ui.language == code
-                        val shape = RoundedCornerShape(16.dp)
+                        val shape = com.itos.coui.shape.CouiShape(16.dp, 2.2f)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(shape)
                                 .background(if (selected) colors.controlTint else colors.card)
-                                .border(
-                                    width = if (selected) 1.5.dp else 0.5.dp,
-                                    color = if (selected) colors.control else colors.line,
-                                    shape = shape,
-                                )
                                 .clickable { app.setLanguage(code) }
                                 .padding(horizontal = 16.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1005,24 +1000,10 @@ fun LanguageScreen(
                                     )
                                 }
                             }
-                            if (selected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.control),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    KettuIconView(icon = KettuIcon.Check, size = 15.dp, tint = colors.onFill)
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .border(1.5.dp, colors.lineStrong, CircleShape),
-                                )
-                            }
+                            sh.kettu.android.ui.common.KettuRadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }

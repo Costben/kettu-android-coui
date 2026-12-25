@@ -29,8 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.kettuShadow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -539,10 +541,11 @@ fun BotDispatchCard(
         ((entry.status == BotRequestStatus.WaitingHost || entry.status == BotRequestStatus.Failed) && onRetry != null) ||
         (entry.status.isWorking && onCancel != null)
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
+            .then(if (isWaiting) Modifier.kettuShadow(elevation = 2.dp, shape = shape) else Modifier)
             .clip(shape)
             .then(
                 if (onOpenSession != null && entry.sessionId != null) {
@@ -551,10 +554,10 @@ fun BotDispatchCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(if (isWaiting) 1.dp else 0.5.dp, borderColor),
-        shadowElevation = if (isWaiting) 2.dp else 0.dp,
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (isWaiting) borderColor else Color.Transparent,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -863,7 +866,7 @@ fun BotChangeTimelineCard(
     val widerIndices = entry.proposer?.widerGrantIndices.orEmpty().toSet()
     val widerThanProposer = widerIndices.isNotEmpty()
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -875,9 +878,10 @@ fun BotChangeTimelineCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(if (waiting) 1.dp else 0.5.dp, if (waiting) colors.attRing else colors.line),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (waiting) colors.attRing else Color.Transparent,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1062,7 +1066,8 @@ fun BotSortMenuButton(
     val sortLabel = KettuStrings.t("Sort bots")
     val highlight = sortMode != BotSortMode.LastConversation
 
-    Box(modifier = modifier) {
+    val sortAnchor = rememberCouiMenuAnchor()
+    Box(modifier = modifier.couiMenuAnchor(sortAnchor)) {
         if (circularButtonSize != null) {
             sh.kettu.android.ui.common.KettuTopBarIconButton(
                 icon = KettuIcon.Sort,
@@ -1095,6 +1100,7 @@ fun BotSortMenuButton(
         KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            anchor = sortAnchor,
             showSelectionCheckmark = true,
             items = listOf(
                 KettuCouiMenuItem(

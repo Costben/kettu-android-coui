@@ -49,7 +49,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -134,6 +134,8 @@ import com.itos.coui.dialog.CouiDialogDefaults
 import sh.kettu.android.ui.common.KettuCouiActionDialog
 import sh.kettu.android.ui.common.ContextPie
 import sh.kettu.android.ui.common.DashedFolderMark
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -145,6 +147,7 @@ import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.SiteIconBadge
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.kettuRaised
@@ -321,8 +324,7 @@ fun KettuGlassComposerTray(
     fieldContent: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Palette.colors
-    val outerShape = RoundedCornerShape(30.dp)
-    val innerShape = RoundedCornerShape(25.dp)
+    val innerShape = com.itos.coui.shape.CouiShape(25.dp)
     val showFooter = !folded && footer != null
     val outerBottomPad by animateDpAsState(
         targetValue = if (showFooter) 0.dp else 5.dp,
@@ -338,9 +340,9 @@ fun KettuGlassComposerTray(
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .padding(bottom = 2.dp)
-            .kettuGlass(
-                shape = outerShape,
-                style = KettuGlassStyle.Tray,
+            .kettuCouiGlassCapsule(
+                cornerRadius = 30.dp,
+                continuousCorners = true,
             )
             .padding(bottom = outerBottomPad),
     ) {
@@ -3043,7 +3045,8 @@ internal fun ComposerActionControls(
             SendFace.Send, SendFace.Idle -> KettuStrings.t("Send")
         }
         val primaryInteraction = remember { MutableInteractionSource() }
-        Box {
+        val runningMenuAnchor = rememberCouiMenuAnchor()
+        Box(modifier = Modifier.couiMenuAnchor(runningMenuAnchor)) {
             Box(
                 modifier = Modifier
                     .size(width = hitWidth, height = 40.dp)
@@ -3099,6 +3102,7 @@ internal fun ComposerActionControls(
                 KettuCouiMoreMenu(
                     expanded = showRunningMenu,
                     onDismissRequest = { showRunningMenu = false },
+                    anchor = runningMenuAnchor,
                     items = menuOrder.map { mode ->
                         if (mode == RunningSendMode.STEER) {
                             KettuCouiMenuItem(

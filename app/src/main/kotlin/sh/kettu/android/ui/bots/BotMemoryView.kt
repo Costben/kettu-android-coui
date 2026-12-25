@@ -20,7 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Surface
+import com.itos.coui.shape.CouiShape
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -373,66 +374,35 @@ fun BotMemoryView(
                 }
             }
         } else {
-            // Raised search bar
+            // COUI search bar
             if (entries.isNotEmpty() || searchQuery.isNotEmpty() || !botStatus.isBuiltin) {
                 item(key = "memory_search") {
-                    val shape = RoundedCornerShape(12.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                            .clip(shape)
-                            .background(colors.card)
-                            .border(0.5.dp, colors.line, shape)
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = if (botStatus.supportsSemanticSearch) {
-                                        KettuStrings.t("Semantic search memory")
-                                    } else {
-                                        KettuStrings.t("Search memory")
-                                    },
-                                    style = KettuType.facts.copy(fontSize = 14.5.sp),
-                                    color = colors.faint,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                textStyle = KettuType.facts.copy(fontSize = 14.5.sp, color = colors.ink),
-                                cursorBrush = SolidColor(colors.control),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (showSemanticBadge) {
-                            SemanticSearchBadge()
-                        }
-                        if (searchQuery.isNotEmpty()) {
-                            KettuIconView(
-                                icon = KettuIcon.XCircle,
-                                size = 15.dp,
-                                tint = colors.faint,
-                                modifier = Modifier.clickable { searchQuery = "" },
-                            )
-                        }
-                    }
+                    sh.kettu.android.ui.common.KettuSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = if (botStatus.supportsSemanticSearch) {
+                            KettuStrings.t("Semantic search memory")
+                        } else {
+                            KettuStrings.t("Search memory")
+                        },
+                        surfaceColor = colors.app,
+                        trailing = if (showSemanticBadge) {
+                            { SemanticSearchBadge() }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
 
             if (!loadError.isNullOrBlank()) {
                 item(key = "memory_error") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.dangerTint,
-                        border = BorderStroke(0.5.dp, colors.dangerBorder),
+                    KettuCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 12.dp,
+                        backgroundColor = colors.dangerTint,
+                        borderColor = colors.dangerBorder,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Text(
                             text = loadError!!,
@@ -544,12 +514,13 @@ fun BotMemoryView(
                         modifier = Modifier.clip(cardShape),
                     ) { isRevealed, close ->
                         Box {
-                            Surface(
-                                shape = cardShape,
-                                color = colors.card,
-                                border = BorderStroke(0.5.dp, colors.line),
+                            KettuCard(
+                                cornerRadius = 14.dp,
+                                backgroundColor = colors.card,
+                                padding = PaddingValues(0.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(cardShape)
                                     .combinedClickable(
                                         onClick = {
                                             if (isRevealed) {
@@ -703,13 +674,14 @@ fun BotMemoryView(
                     .padding(top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.card,
-                    border = BorderStroke(0.5.dp, colors.line),
+                val footerShape = CouiShape(14.dp, 2.2f)
+                KettuCard(
+                    cornerRadius = 14.dp,
+                    backgroundColor = colors.card,
+                    padding = PaddingValues(0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(footerShape)
                         .clickable {
                             onNavigate(AppRoute.HostManage(host.id, HostManagePage.Memory))
                         },
@@ -812,11 +784,12 @@ private fun BotMemoryProposalCard(
     onAnswer: (remember: Boolean) -> Unit,
 ) {
     val colors = Palette.colors
-    Surface(
+    KettuCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier

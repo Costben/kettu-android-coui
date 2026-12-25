@@ -28,7 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -294,11 +295,11 @@ fun BotAvatarPickerSheet(
 
                     // 12-animal 4x3 grid
                     val rows = remember { BotAvatarPreset.ALL_PRESETS.chunked(4) }
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = colors.card,
-                        border = BorderStroke(0.5.dp, colors.line),
+                        cornerRadius = 16.dp,
+                        backgroundColor = colors.card,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(
                             modifier = Modifier
@@ -375,11 +376,11 @@ fun BotAvatarPickerSheet(
                         },
                     )
 
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card,
-                        border = BorderStroke(0.5.dp, colors.line),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.card,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(
                             modifier = Modifier
@@ -425,11 +426,11 @@ fun BotAvatarPickerSheet(
 
                 AvatarPickerTab.Photo -> {
                     if (pickedBitmap != null) {
-                        Surface(
+                        KettuCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = colors.card,
-                            border = BorderStroke(0.5.dp, colors.line),
+                            cornerRadius = 14.dp,
+                            backgroundColor = colors.card,
+                            padding = PaddingValues(0.dp),
                         ) {
                             Column(
                                 modifier = Modifier

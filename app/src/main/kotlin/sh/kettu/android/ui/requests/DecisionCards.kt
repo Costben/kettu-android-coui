@@ -34,9 +34,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,6 +91,8 @@ import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
@@ -333,13 +337,14 @@ internal fun DecisionThreadCard(
     val colors = Palette.colors
     val ordered = remember(entry.options) { entry.orderedOptions }
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 16.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -807,33 +812,21 @@ internal fun DecisionOptionRow(
         letter != null -> "$letter · ${option.label}"
         else -> option.label
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = com.itos.coui.shape.CouiShape(12.dp, 2.2f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) colors.primaryBg else colors.card)
-            .border(
-                width = if (selected) 1.5.dp else 0.5.dp,
-                color = if (selected) colors.control else colors.lineSubtle,
-                shape = shape,
-            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Radio mark
-        Box(
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .size(18.dp)
-                .clip(CircleShape)
-                .border(
-                    width = if (selected) 5.dp else 1.5.dp,
-                    color = if (selected) colors.control else colors.lineStrong,
-                    shape = CircleShape,
-                ),
+        sh.kettu.android.ui.common.KettuRadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.padding(top = 2.dp),
         )
 
         DecisionPreviewView(
@@ -1023,12 +1016,12 @@ internal fun DecisionCompareSheet(
                 )
 
                 if (ordered.size >= 2 && leftOption != null && rightOption != null) {
-                    Box {
+                    val pairAnchor = rememberCouiMenuAnchor()
+                    Box(modifier = Modifier.couiMenuAnchor(pairAnchor)) {
                         Row(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(com.itos.coui.shape.CouiCapsuleShape)
                                 .background(colors.subtle)
-                                .border(0.5.dp, colors.line, CircleShape)
                                 .clickable { showPairMenu = true }
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1050,6 +1043,7 @@ internal fun DecisionCompareSheet(
                         KettuCouiMoreMenu(
                             expanded = showPairMenu,
                             onDismissRequest = { showPairMenu = false },
+                            anchor = pairAnchor,
                             showSelectionCheckmark = true,
                             items = allPairs.map { (l, r) ->
                                 val active = l.id == leftId && r.id == rightId
@@ -1351,13 +1345,14 @@ internal fun InlineQuestionsThreadCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 16.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier

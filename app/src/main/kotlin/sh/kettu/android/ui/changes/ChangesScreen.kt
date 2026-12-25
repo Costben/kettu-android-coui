@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
@@ -1371,28 +1371,30 @@ private fun GitTickBox(
     partial: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (!partial) {
+        sh.kettu.android.ui.common.KettuCheckbox(
+            checked = checked,
+            onCheckedChange = { onClick() },
+        )
+        return
+    }
     val colors = Palette.colors
-    val filled = checked || partial
+    val shape = com.itos.coui.shape.CouiShape(6.dp, 2.2f)
     Box(
         modifier = Modifier
             .size(20.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (filled) colors.control else Color.Transparent)
-            .border(1.5.dp, if (filled) Color.Transparent else colors.lineStrong, RoundedCornerShape(6.dp))
+            .clip(shape)
+            .background(colors.control, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) {
-            KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = Color.White)
-        } else if (partial) {
-            Box(
-                modifier = Modifier
-                    .width(9.dp)
-                    .height(2.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .width(9.dp)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
     }
 }
 

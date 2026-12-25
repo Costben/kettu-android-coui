@@ -28,8 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -212,13 +211,59 @@ fun BotsListScreen(
             .forEach { it.first.scheduleRefresh() }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(if (isTabRoot) colors.app else colors.desk)
-            .then(if (isTabRoot) Modifier else Modifier.navigationBarsPadding()),
-    ) {
-        if (isTabRoot) {
+    val botsBody: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { topOverlayPadding ->
+        if (botItems.isEmpty()) {
+            BotsEmptyState(
+                hasHosts = scopedHostPairs.isNotEmpty(),
+                canCreate = canCreate,
+                onCreateWithTemplate = { tpl -> openNewBot(template = tpl) },
+                onCreateBlank = { openNewBot(template = null) },
+                bottomPadding = if (isTabRoot) 108.dp else 24.dp,
+                modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding),
+            )
+        } else {
+            LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = topOverlayPadding + if (isTabRoot) 8.dp else 14.dp,
+                    bottom = if (isTabRoot) 112.dp else 32.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(botItems, key = { it.stableKey }) { item ->
+                    BotDirectoryCard(
+                        item = item,
+                        showHostName = multiHost,
+                        onOpenChat = { onNavigate(AppRoute.BotPage(item.host.id, item.bot.id)) },
+                        onOpenChannels = {
+                            onNavigate(AppRoute.BotSettings(item.host.id, item.bot.id, BotSettingsTab.Triggers))
+                        },
+                        onTogglePin = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            app.togglePinBot(item.host.id, item.bot.id)
+                        },
+                        onLongPress = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            actionSheetTarget = item
+                        },
+                        onTogglePaused = { paused ->
+                            item.host.setBotPaused(item.bot.id, paused)
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    if (isTabRoot) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.app),
+        ) {
             // Inline tab-root header matching sibling primary tabs (KettuAppRoot draws top & bottom bars).
             Row(
                 modifier = Modifier
@@ -276,91 +321,59 @@ fun BotsListScreen(
                     )
                 }
             }
-        } else {
-            SettingsTopBar(
-                title = KettuStrings.t("Bots"),
-                subtitle = subtitle,
-                onBack = onBack,
-                trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (botItems.isNotEmpty()) {
-                            BotSortMenuButton(
-                                sortMode = appState.botSortMode,
-                                onSelectSortMode = app::setBotSortMode,
-                                circularButtonSize = 40.dp,
-                            )
-                        }
-                        sh.kettu.android.ui.common.KettuTopBarIconButton(
-                            icon = KettuIcon.Refresh,
-                            contentDescription = KettuStrings.t("Refresh"),
-                            onClick = ::refreshVisibleHosts,
-                            touchSize = 48.dp,
-                            iconSize = 19.dp,
-                            tint = colors.ink,
-                        )
-                        if (scopedHostPairs.isNotEmpty()) {
-                            val newBotLabel = KettuStrings.t("New Bot")
-                            sh.kettu.android.ui.common.KettuTopBarIconButton(
-                                icon = KettuIcon.Plus,
-                                contentDescription = newBotLabel,
-                                onClick = { openNewBot(template = null) },
-                                enabled = canCreate,
-                                touchSize = 48.dp,
-                                iconSize = 26.dp,
-                                tint = colors.control,
-                            )
-                        }
-                    }
-                },
-            )
-        }
-
-        if (botItems.isEmpty()) {
-            BotsEmptyState(
-                hasHosts = scopedHostPairs.isNotEmpty(),
-                canCreate = canCreate,
-                onCreateWithTemplate = { tpl -> openNewBot(template = tpl) },
-                onCreateBlank = { openNewBot(template = null) },
-                bottomPadding = if (isTabRoot) 108.dp else 24.dp,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            LazyColumn(
-                overscrollEffect = rememberCouiOverscrollEffect(),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = if (isTabRoot) 8.dp else 14.dp,
-                    bottom = if (isTabRoot) 112.dp else 32.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(botItems, key = { it.stableKey }) { item ->
-                    BotDirectoryCard(
-                        item = item,
-                        showHostName = multiHost,
-                        onOpenChat = { onNavigate(AppRoute.BotPage(item.host.id, item.bot.id)) },
-                        onOpenChannels = {
-                            onNavigate(AppRoute.BotSettings(item.host.id, item.bot.id, BotSettingsTab.Triggers))
-                        },
-                        onTogglePin = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            app.togglePinBot(item.host.id, item.bot.id)
-                        },
-                        onLongPress = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            actionSheetTarget = item
-                        },
-                        onTogglePaused = { paused ->
-                            item.host.setBotPaused(item.bot.id, paused)
-                        },
-                    )
-                }
+            Box(modifier = Modifier.weight(1f)) {
+                botsBody(0.dp)
             }
+        }
+    } else {
+        sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+            surfaceColor = colors.desk,
+            modifier = Modifier.navigationBarsPadding(),
+            topBar = {
+                SettingsTopBar(
+                    title = KettuStrings.t("Bots"),
+                    subtitle = subtitle,
+                    onBack = onBack,
+                    overlaid = true,
+                    surfaceColor = colors.desk,
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (botItems.isNotEmpty()) {
+                                BotSortMenuButton(
+                                    sortMode = appState.botSortMode,
+                                    onSelectSortMode = app::setBotSortMode,
+                                    circularButtonSize = 40.dp,
+                                )
+                            }
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                icon = KettuIcon.Refresh,
+                                contentDescription = KettuStrings.t("Refresh"),
+                                onClick = ::refreshVisibleHosts,
+                                touchSize = 48.dp,
+                                iconSize = 19.dp,
+                                tint = colors.ink,
+                            )
+                            if (scopedHostPairs.isNotEmpty()) {
+                                val newBotLabel = KettuStrings.t("New Bot")
+                                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                    icon = KettuIcon.Plus,
+                                    contentDescription = newBotLabel,
+                                    onClick = { openNewBot(template = null) },
+                                    enabled = canCreate,
+                                    touchSize = 48.dp,
+                                    iconSize = 26.dp,
+                                    tint = colors.control,
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+        ) { topOverlayPadding ->
+            botsBody(topOverlayPadding)
         }
     }
 
@@ -709,10 +722,10 @@ private fun BotsEmptyState(
                 .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = bottomPadding),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 18.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(

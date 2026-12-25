@@ -86,6 +86,7 @@ import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 import sh.kettu.android.ui.common.popAnchor
 import sh.kettu.android.ui.common.rememberKept
 import sh.kettu.android.ui.common.rememberKeptOpen
+import sh.kettu.android.ui.common.kettuCouiListPressFeedback
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.common.rememberPopAnchor
 import sh.kettu.android.ui.home.HomeOnly
@@ -358,12 +359,11 @@ private fun PressRow(
     content: @Composable () -> Unit,
 ) {
     val press = remember { MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
     val haptics = rememberKettuHaptics()
     Box(
         modifier
             .fillMaxWidth()
-            .then(if (pressed) Modifier.background(Palette.colors.hover) else Modifier)
+            .kettuCouiListPressFeedback(interactionSource = press)
             .combinedClickable(
                 interactionSource = press,
                 indication = null,
@@ -604,12 +604,12 @@ private fun LoadMeter(name: String, value: String?, share: Double, level: LoadLe
                 Box(Modifier.size(24.dp, 10.dp).clip(RoundedCornerShape(3.dp)).background(colors.subtle))
             }
         }
-        Spacer(
-            Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(colors.ringTrack).drawBehind {
-                if (value != null) {
-                    drawRoundRect(fill, size = Size(maxOf(size.height, size.width * shown), size.height), cornerRadius = CornerRadius(size.height / 2))
-                }
-            },
+        sh.kettu.android.ui.common.KettuProgressBar(
+            progress = if (value != null) shown else 0f,
+            modifier = Modifier.fillMaxWidth(),
+            thickness = 4.dp,
+            color = fill,
+            trackColor = colors.ringTrack,
         )
         if (note != null) LineText(note, listText(11f).tabular, colors.ink3)
     }

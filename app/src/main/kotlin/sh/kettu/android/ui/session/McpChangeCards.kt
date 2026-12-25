@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -297,11 +298,11 @@ fun McpChangeCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
     val a11yLabel = KettuStrings.t("MCP server request")
     var busyDecision by remember(entry.id) { mutableStateOf<String?>(null) }
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -314,9 +315,10 @@ fun McpChangeCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -542,10 +544,10 @@ private fun McpChangeFactsContent(
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         if (server != null) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colors.subtle,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 14.dp,
+                backgroundColor = colors.subtle,
+                padding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -684,10 +686,10 @@ private fun McpChangeFactsContent(
                 )
             }
         } else {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colors.subtle,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 14.dp,
+                backgroundColor = colors.subtle,
+                padding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(

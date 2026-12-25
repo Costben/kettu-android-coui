@@ -21,9 +21,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -697,17 +698,14 @@ private fun ReviewRunningFloatingCapsule(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(999.dp)
-    Surface(
-        modifier = modifier,
-        shape = shape,
-        color = colors.card,
-        shadowElevation = 6.dp,
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, colors.line),
+    Box(
+        modifier = modifier
+            .kettuCouiPressMotion()
+            .kettuCouiGlassCapsule(shadowElevation = 6.dp)
+            .clickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier
-                .clickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),

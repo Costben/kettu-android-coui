@@ -24,9 +24,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
+import sh.kettu.android.ui.common.kettuShadow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -191,11 +197,12 @@ internal fun TaskWaitPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val shape = CircleShape
+    val shape = com.itos.coui.shape.CouiCapsuleShape
     Row(
         modifier = modifier
             .height(38.dp)
-            .kettuGlass(shape = shape, style = KettuGlassStyle.Surface)
+            .kettuCouiPressMotion()
+            .kettuCouiGlassCapsule(shadowElevation = 4.dp)
             .clip(shape)
             .clickable(onClick = onOpen)
             .padding(start = 13.dp, end = 10.dp),
@@ -282,7 +289,7 @@ internal fun TaskReviewDock(
         }
     }
 
-    val shape = RoundedCornerShape(24.dp)
+    val shape = com.itos.coui.shape.CouiShape(24.dp, 2.2f)
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp().value }
@@ -306,14 +313,15 @@ internal fun TaskReviewDock(
         } else {
             preferredMaxHeight
         }
-        Surface(
+        KettuCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = resolvedMaxHeight),
-            shape = shape,
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.attRing),
-            shadowElevation = 4.dp,
+                .heightIn(max = resolvedMaxHeight)
+                .kettuShadow(elevation = 4.dp, shape = shape),
+            cornerRadius = 24.dp,
+            backgroundColor = colors.card,
+            borderColor = colors.attRing,
+            padding = PaddingValues(0.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -980,13 +988,12 @@ internal fun TaskEndedBar(
         TaskStatus.DROPPED -> KettuStrings.t("Task ended as not worth doing")
         else -> KettuStrings.t("Task ended")
     }
-    val shape = RoundedCornerShape(28.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .heightIn(min = 54.dp)
-            .kettuGlass(shape = shape, style = KettuGlassStyle.Tray)
+            .kettuCouiGlassCapsule(cornerRadius = 26.dp, continuousCorners = true)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1400,14 +1407,15 @@ internal fun TaskCommentsModalSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(modifier = Modifier.weight(1f)) {
+                    val pickerAnchor = rememberCouiMenuAnchor()
+                    val pickerShape = com.itos.coui.shape.CouiShape(12.dp, 2.2f)
+                    Box(modifier = Modifier.weight(1f).couiMenuAnchor(pickerAnchor)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(pickerShape)
                                 .background(colors.subtle)
-                                .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
                                 .clickable(enabled = targetSessions.size > 1) { pickerExpanded = true }
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1430,6 +1438,7 @@ internal fun TaskCommentsModalSheet(
                         KettuCouiMoreMenu(
                             expanded = pickerExpanded,
                             onDismissRequest = { pickerExpanded = false },
+                            anchor = pickerAnchor,
                             items = targetSessions.map { candidate ->
                                 KettuCouiMenuItem(
                                     id = candidate.id,

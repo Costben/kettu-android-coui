@@ -32,10 +32,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -473,14 +474,14 @@ private fun SessionMcpUseNowBanner(
             }
         }
         val canTap = !applying && idle && connected
-        Surface(
+        val applyShape = com.itos.coui.shape.CouiShape(8.dp, 2.2f)
+        Box(
             modifier = Modifier
                 .heightIn(min = 32.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(applyShape)
+                .background(colors.card.copy(alpha = if (canTap) 0.92f else 0.55f), applyShape)
                 .clickable(enabled = canTap, onClick = onApply),
-            shape = RoundedCornerShape(8.dp),
-            color = colors.card.copy(alpha = if (canTap) 0.92f else 0.55f),
-            border = BorderStroke(0.5.dp, colors.primaryInk.copy(alpha = 0.22f)),
+            contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -954,10 +955,10 @@ fun SessionMcpServerSheet(
             }
 
             // Status & transport facts card
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colors.subtle,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 14.dp,
+                backgroundColor = colors.subtle,
+                padding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -1046,9 +1047,10 @@ fun SessionMcpServerSheet(
             // Held tool changes callout
             val held = server.changes?.takeIf { it.count > 0 }
             if (held != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.warningTint,
+                KettuCard(
+                    cornerRadius = 12.dp,
+                    backgroundColor = colors.warningTint,
+                    padding = PaddingValues(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1082,9 +1084,10 @@ fun SessionMcpServerSheet(
 
             // OAuth sign-in callout
             if (server.state is SessionMcpRunState.NeedsSignIn && !server.project) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.warningTint,
+                KettuCard(
+                    cornerRadius = 12.dp,
+                    backgroundColor = colors.warningTint,
+                    padding = PaddingValues(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1255,10 +1258,10 @@ fun SessionMcpServerSheet(
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 } else {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.subtle,
-                        border = BorderStroke(0.5.dp, colors.line),
+                    KettuCard(
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.subtle,
+                        padding = PaddingValues(0.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1508,10 +1511,10 @@ fun SessionMcpToolReviewSheet(
                     }
                     else -> {
                         val ordered = waiting + removed
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = colors.card,
-                            border = BorderStroke(0.5.dp, colors.line),
+                        KettuCard(
+                            cornerRadius = 14.dp,
+                            backgroundColor = colors.card,
+                            padding = PaddingValues(0.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -1704,10 +1707,10 @@ private fun ToolDiffReviewItem(
                     val descLines = diff.descriptionLines
                     val paramLines = diff.parameterLines
                     if (descLines.isNotEmpty() || paramLines.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(11.dp),
-                            color = colors.card,
-                            border = BorderStroke(0.5.dp, colors.line),
+                        KettuCard(
+                            cornerRadius = 11.dp,
+                            backgroundColor = colors.card,
+                            padding = PaddingValues(0.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -2023,10 +2026,10 @@ private fun SessionMcpSignInSheet(
                         style = KettuType.facts,
                         color = colors.ink2,
                     )
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.subtle,
-                        border = BorderStroke(0.5.dp, colors.line),
+                    KettuCard(
+                        cornerRadius = 12.dp,
+                        backgroundColor = colors.subtle,
+                        padding = PaddingValues(0.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(

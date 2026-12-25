@@ -16,9 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -358,13 +359,13 @@ private fun RoutineChangeWaitingTimelineCard(
     val colors = Palette.colors
     val langVersion = LocalLanguageVersion.current
     val isZh = remember(langVersion) { KettuStrings.isChinese() }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
     val a11yLabel = KettuStrings.t("Routine change request")
     val scheduleText = remember(entry.routine.schedule, isZh) {
         entry.routine.schedule.describe(if (isZh) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH)
     }
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -377,9 +378,10 @@ private fun RoutineChangeWaitingTimelineCard(
                     Modifier
                 },
             ),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier

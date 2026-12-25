@@ -35,8 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -80,6 +79,8 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.KettuCouiDialog
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.DustKey
@@ -416,7 +417,8 @@ fun ArchivedSessionsRedesignScreen(
                         projectFilter != ArchivedProjectFilter.All
                     ) {
                         val active = projectFilter != ArchivedProjectFilter.All
-                        Box {
+                        val projectAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
+                        Box(modifier = Modifier.couiMenuAnchor(projectAnchor)) {
                             ArchivedFilterChip(
                                 active = active,
                                 label = when (val pf = projectFilter) {
@@ -443,6 +445,7 @@ fun ArchivedSessionsRedesignScreen(
                             KettuCouiMoreMenu(
                                 expanded = projectMenuOpen,
                                 onDismissRequest = { projectMenuOpen = false },
+                                anchor = projectAnchor,
                                 showSelectionCheckmark = true,
                                 items = buildList {
                                     add(
@@ -490,7 +493,8 @@ fun ArchivedSessionsRedesignScreen(
                     // Agent filter chip + DropdownMenu
                     if (agentFacets.size > 1 || agentFilter != null) {
                         val active = agentFilter != null
-                        Box {
+                        val agentAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
+                        Box(modifier = Modifier.couiMenuAnchor(agentAnchor)) {
                             ArchivedFilterChip(
                                 active = active,
                                 label = agentFilter?.let { hostState.agentName(it) } ?: KettuStrings.t("Agent"),
@@ -510,6 +514,7 @@ fun ArchivedSessionsRedesignScreen(
                             KettuCouiMoreMenu(
                                 expanded = agentMenuOpen,
                                 onDismissRequest = { agentMenuOpen = false },
+                                anchor = agentAnchor,
                                 showSelectionCheckmark = true,
                                 items = buildList {
                                     add(
@@ -836,22 +841,10 @@ private fun ArchivedSessionRowItem(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (selecting) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) colors.control else colors.subtle)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (selected) colors.control else colors.line,
-                                    shape = CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (selected) {
-                                KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-                            }
-                        }
+                        sh.kettu.android.ui.common.KettuCheckbox(
+                            checked = selected,
+                            onCheckedChange = null,
+                        )
                     }
 
                     SessionAgentBubble(summary.agentId)

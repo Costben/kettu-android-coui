@@ -60,7 +60,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -4629,21 +4629,13 @@ private fun ShareBottomSheet(
                 sharing?.kettu?.storage?.takeIf { it.limit > 0 && page.target == SharingTarget.KETTU }?.let { st ->
                     val ratio = (st.used / st.limit).coerceIn(0.0, 1.0).toFloat()
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(colors.ringTrack),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(ratio.coerceAtLeast(0.02f))
-                                    .fillMaxHeight()
-                                    .clip(CircleShape)
-                                    .background(colors.limitOk),
-                            )
-                        }
+                        sh.kettu.android.ui.common.KettuProgressBar(
+                            progress = ratio.coerceAtLeast(0.02f),
+                            modifier = Modifier.fillMaxWidth(),
+                            thickness = 4.dp,
+                            color = colors.limitOk,
+                            trackColor = colors.ringTrack,
+                        )
                         Text(
                             text = KettuStrings.tf("%@ of %@ cloud storage used", formatBytesShort(st.used), formatBytesShort(st.limit)),
                             style = KettuType.facts,

@@ -68,7 +68,8 @@ import sh.kettu.android.ui.common.KettuRaise
 import sh.kettu.android.ui.common.PlanProgressRing
 import sh.kettu.android.ui.common.Popup
 import sh.kettu.android.ui.common.kettuGlass
-import sh.kettu.android.ui.common.kettuPressScale
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.kettuRaised
 import sh.kettu.android.ui.common.quantizedPingPongPhase
 import sh.kettu.android.ui.common.remember30FpsTimeMsState
@@ -157,12 +158,8 @@ internal fun FloatingPlanStrip(
                     contentDescription = a11yLabel
                     role = Role.Button
                 }
-                .kettuPressScale(pressedScale = 0.95f)
-                .kettuGlass(
-                    shape = CircleShape,
-                    style = KettuGlassStyle.Surface,
-                    shadowElevation = 6.dp,
-                )
+                .kettuCouiPressMotion()
+                .kettuCouiGlassCapsule(shadowElevation = 6.dp)
                 .clickable { expanded = !expanded },
             contentAlignment = Alignment.Center,
         ) {

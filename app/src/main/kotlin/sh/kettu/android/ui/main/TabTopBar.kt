@@ -97,7 +97,6 @@ import sh.kettu.android.ui.common.clearsField
 import sh.kettu.android.ui.common.collectKeyedHostStates
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuCouiPressMotion
-import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.rememberKettuTopBarButtonStyle
 import sh.kettu.android.ui.common.rememberKeptLive
 import sh.kettu.android.ui.common.topSafeInsetPadding

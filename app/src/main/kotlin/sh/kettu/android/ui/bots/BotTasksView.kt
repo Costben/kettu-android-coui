@@ -28,8 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.shape.CouiShape
+import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.kettuShadow
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -439,13 +441,14 @@ fun BotTasksView(
             // 7-day grouped history entry row
             if (sections.weekCount > 0) {
                 item(key = "last_7_days_link") {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card,
-                        border = BorderStroke(0.5.dp, colors.line),
+                    val rowShape = CouiShape(14.dp, 2.2f)
+                    KettuCard(
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.card,
+                        padding = PaddingValues(0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(rowShape)
                             .clickable { onNavigate(AppRoute.BotDoneIssues(host.id, bot.id)) },
                     ) {
                         Row(
@@ -534,11 +537,11 @@ private fun BotQuotaMeterCard(
     // 仅在用户主动设置上限时展示「当前 / 上限」，默认无限制只展示计数
     val maxSlots = bot.limits.maxConcurrent?.takeIf { it > 0 }
     val maxDaily = bot.limits.maxDaily?.takeIf { it > 0 }
-    Surface(
+    KettuCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.line),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        padding = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier
@@ -618,13 +621,15 @@ private fun BotGrantAskRow(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+    val rowShape = CouiShape(14.dp, 2.2f)
+    KettuCard(
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(rowShape)
             .clickable(onClick = onClick),
     ) {
         Row(
@@ -677,13 +682,15 @@ private fun BotChannelReplyWaitRow(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+    val rowShape = CouiShape(14.dp, 2.2f)
+    KettuCard(
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(rowShape)
             .clickable(onClick = onClick),
     ) {
         Row(
@@ -720,13 +727,14 @@ private fun BotRunningHandoffRow(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.line),
+    val rowShape = CouiShape(14.dp, 2.2f)
+    KettuCard(
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        padding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(rowShape)
             .clickable(onClick = onClick),
     ) {
         Row(
@@ -778,13 +786,15 @@ private fun BotTaskRequestRow(
         if (rel.isNotBlank()) add(rel)
     }.joinToString(" · ")
 
-    Surface(
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(if (highlight) 1.dp else 0.5.dp, if (highlight) colors.attRing else colors.line),
+    val rowShape = CouiShape(14.dp, 2.2f)
+    KettuCard(
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (highlight) colors.attRing else Color.Transparent,
+        padding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .clip(rowShape)
             .clickable(onClick = onClick),
     ) {
         Column(
@@ -867,15 +877,17 @@ private fun BotNotDoneFloatingDock(
     val colors = Palette.colors
     if (items.size == 1) {
         val single = items.first()
-        Surface(
+        val cardShape = CouiShape(16.dp, 2.2f)
+        KettuCard(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .kettuShadow(elevation = if (colors.isDark) 2.dp else 6.dp, shape = cardShape)
+                .clip(cardShape)
                 .clickable { onOpenTask(single) },
-            shape = RoundedCornerShape(16.dp),
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.dangerBorder),
-            shadowElevation = if (colors.isDark) 2.dp else 6.dp,
+            cornerRadius = 16.dp,
+            backgroundColor = colors.card,
+            borderColor = colors.dangerBorder,
+            padding = PaddingValues(0.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -934,15 +946,17 @@ private fun BotNotDoneFloatingDock(
         val summary = buckets.joinToString(" · ") { b ->
             "${BotV2Labels.notDoneCategoryLabel(b.category)} ${b.count}"
         }
-        Surface(
+        val cardShape = CouiShape(16.dp, 2.2f)
+        KettuCard(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .kettuShadow(elevation = if (colors.isDark) 2.dp else 6.dp, shape = cardShape)
+                .clip(cardShape)
                 .clickable(onClick = onOpenSheet),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.dangerBorder),
-            shadowElevation = if (colors.isDark) 2.dp else 6.dp,
+            cornerRadius = 16.dp,
+            backgroundColor = colors.card,
+            borderColor = colors.dangerBorder,
+            padding = PaddingValues(0.dp),
         ) {
             Row(
                 modifier = Modifier
@@ -1461,11 +1475,12 @@ fun BotTaskDetailScreen(
             // Error card with copy button
             if (!req.error.isNullOrBlank()) {
                 item(key = "detail_err") {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.dangerTint,
-                        border = BorderStroke(0.5.dp, colors.dangerBorder),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.dangerTint,
+                        borderColor = colors.dangerBorder,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Column(
                             modifier = Modifier
@@ -1625,12 +1640,11 @@ fun BotTaskDetailScreen(
         }
 
         // Bottom action bar
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(colors.card)
                 .navigationBarsPadding(),
-            color = colors.card,
-            border = BorderStroke(0.5.dp, colors.line),
         ) {
             Row(
                 modifier = Modifier
@@ -1812,45 +1826,12 @@ fun BotWorkRecordScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val shape = RoundedCornerShape(12.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(shape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, shape)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.faint)
-                Box(modifier = Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = KettuStrings.t("Search tasks…"),
-                            style = KettuType.facts.copy(fontSize = 14.5.sp),
-                            color = colors.faint,
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = KettuType.facts.copy(fontSize = 14.5.sp, color = colors.ink),
-                        cursorBrush = SolidColor(colors.control),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    KettuIconView(
-                        icon = KettuIcon.XCircle,
-                        size = 15.dp,
-                        tint = colors.faint,
-                        modifier = Modifier.clickable { query = "" },
-                    )
-                }
-            }
+            sh.kettu.android.ui.common.KettuSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = KettuStrings.t("Search tasks…"),
+                surfaceColor = colors.app,
+            )
 
             Row(
                 modifier = Modifier

@@ -22,8 +22,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.shape.CouiShape
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -188,11 +189,12 @@ fun BotChannelEntryScreen(
             // Conflict warning banner
             if (conn?.conflict == true) {
                 item(key = "ch_conflict") {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.dangerTint,
-                        border = BorderStroke(0.5.dp, colors.dangerBorder),
+                        cornerRadius = 14.dp,
+                        backgroundColor = colors.dangerTint,
+                        borderColor = colors.dangerBorder,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -321,12 +323,14 @@ fun BotChannelEntryScreen(
                         ) {
                             if (effectiveCode != null) {
                                 val cmd = "/pair ${effectiveCode.code}"
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = colors.subtle,
+                                val cmdShape = CouiShape(12.dp, 2.2f)
+                                KettuCard(
+                                    cornerRadius = 12.dp,
+                                    backgroundColor = colors.subtle,
+                                    padding = PaddingValues(0.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(cmdShape)
                                         .clickable {
                                             clipboard.setText(AnnotatedString(cmd))
                                             app.showToast(KettuStrings.t("Copied"))
@@ -1161,11 +1165,12 @@ private fun BotWebhookAuthSection(
                 )
             }
         } else if (authMode == BotWebhookAuthMode.NONE) {
-            Surface(
+            KettuCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = colors.attTint,
-                border = BorderStroke(0.5.dp, colors.attRing),
+                cornerRadius = 12.dp,
+                backgroundColor = colors.attTint,
+                borderColor = colors.attRing,
+                padding = PaddingValues(0.dp),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),

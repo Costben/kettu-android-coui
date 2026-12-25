@@ -92,11 +92,10 @@ fun ListRow(
 ) {
     val colors = Palette.colors
     val press = remember { MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (pressed) Modifier.background(colors.hover) else Modifier)
+            .kettuCouiListPressFeedback(interactionSource = press)
             .clickable(press, null, role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = 44.dp)
             .padding(horizontal = 20.dp, vertical = 9.dp),
@@ -138,28 +137,15 @@ fun Bubble(size: Dp = 30.dp, content: @Composable () -> Unit) {
     Box(Modifier.size(size).kettuRaised(KettuRaise.Card, CircleShape), Alignment.Center) { content() }
 }
 
-/** A filter: gray, or the ink fill while it is the one chosen. */
+/** A filter chip backed by COUI-Kit's [KettuChipTab]. */
 @Composable
 fun FilterChip(title: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val colors = Palette.colors
-    Box(
-        modifier
-            .kettuCouiPressMotion()
-            .clip(CouiCapsuleShape)
-            .background(if (on) colors.inkFill else colors.subtle)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { selected = on }
-            .defaultMinSize(minHeight = 32.dp)
-            .padding(horizontal = 12.dp),
-        Alignment.Center,
-    ) {
-        Text(
-            title,
-            style = listText(14f, FontWeight.Medium).tabular,
-            color = if (on) colors.onFill else colors.ink2,
-            maxLines = 1,
-        )
-    }
+    KettuChipTab(
+        label = title,
+        selected = on,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 /** A search field on the sunk gray, with a cross that clears it once something is typed. */

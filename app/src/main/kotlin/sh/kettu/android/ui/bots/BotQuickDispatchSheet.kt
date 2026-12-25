@@ -15,8 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import androidx.compose.foundation.layout.PaddingValues
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -155,11 +156,12 @@ fun BotQuickDispatchSheet(
             // Blocker banner (paused or daily limit)
             when (val blocker = capInfo.dispatchBlocker) {
                 BotPermissionCapInfo.DispatchBlocker.Paused -> {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.attTint,
-                        border = BorderStroke(0.5.dp, colors.attRing),
+                        cornerRadius = 12.dp,
+                        backgroundColor = colors.attTint,
+                        borderColor = colors.attRing,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Text(
                             text = KettuStrings.t("This Bot is paused. Resume it before dispatching new work."),
@@ -170,11 +172,12 @@ fun BotQuickDispatchSheet(
                     }
                 }
                 is BotPermissionCapInfo.DispatchBlocker.DailyLimitReached -> {
-                    Surface(
+                    KettuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.dangerTint,
-                        border = BorderStroke(0.5.dp, colors.dangerBorder),
+                        cornerRadius = 12.dp,
+                        backgroundColor = colors.dangerTint,
+                        borderColor = colors.dangerBorder,
+                        padding = PaddingValues(0.dp),
                     ) {
                         Text(
                             text = KettuStrings.tf("Daily dispatch limit (%lld) reached.", blocker.limit.toLong()),

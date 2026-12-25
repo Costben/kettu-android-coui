@@ -59,7 +59,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -2027,22 +2027,10 @@ private fun ArtifactGalleryCard(
                 modifier = Modifier.weight(1f),
             )
             if (selecting) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) colors.control else Color.Transparent)
-                        .border(
-                            width = 1.5.dp,
-                            color = if (selected) colors.control else colors.faint,
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) {
-                        KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-                    }
-                }
+                sh.kettu.android.ui.common.KettuCheckbox(
+                    checked = selected,
+                    onCheckedChange = null,
+                )
             }
         }
 
@@ -2741,33 +2729,33 @@ private fun ArtifactTitleFilter(
     val hint = KettuStrings.t("Filter by title")
     val clear = KettuStrings.t("Clear")
     val filters = KettuStrings.t("Filter")
+    val searchColors = com.itos.coui.search.CouiSearchBarDefaults.colors(dark = colors.isDark)
     LaunchedEffect(focus) { focus.requestFocus() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp)
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(colors.subtle)
-            .border(0.5.dp, colors.line, CircleShape)
+            .height(34.dp)
+            .clip(com.itos.coui.search.CouiSearchBarDefaults.shape)
+            .background(searchColors.fallbackBackground)
             .padding(start = 10.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KettuIconView(icon = KettuIcon.Search, size = 16.dp, tint = colors.ink3)
+        KettuIconView(icon = KettuIcon.Search, size = 16.dp, tint = searchColors.secondary)
         Spacer(Modifier.width(6.dp))
         BasicTextField(
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = KettuType.button.copy(color = colors.ink, fontSize = 14.sp),
+            textStyle = KettuType.button.copy(color = searchColors.foreground, fontSize = 14.sp),
             cursorBrush = SolidColor(colors.control),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
             modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = hint },
             decorationBox = { input ->
-                Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
-                        Text(hint, style = KettuType.button.copy(fontSize = 14.sp), color = colors.faint, maxLines = 1)
+                        Text(hint, style = KettuType.button.copy(fontSize = 14.sp), color = searchColors.secondary, maxLines = 1)
                     }
                     input()
                 }
@@ -2779,7 +2767,7 @@ private fun ArtifactTitleFilter(
                     .clickable { onQueryChange(""); focus.requestFocus() },
                 contentAlignment = Alignment.Center,
             ) {
-                KettuIconView(icon = KettuIcon.XCircle, size = 15.dp, tint = colors.ink3)
+                KettuIconView(icon = KettuIcon.XCircle, size = 15.dp, tint = searchColors.clear)
             }
         }
         Box(

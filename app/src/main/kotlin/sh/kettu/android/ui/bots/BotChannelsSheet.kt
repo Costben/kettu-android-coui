@@ -23,8 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.shape.CouiShape
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -742,14 +743,14 @@ private fun BotPluginChannelCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Surface(
+                val actionBtnShape = CouiShape(10.dp, 2.2f)
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .kettuCouiPressMotion(enabled = isOnline && !testing)
+                        .clip(actionBtnShape)
+                        .background(colors.subtle, actionBtnShape)
                         .clickable(enabled = isOnline && !testing, onClick = onTest),
-                    shape = RoundedCornerShape(10.dp),
-                    color = colors.subtle,
-                    border = BorderStroke(0.5.dp, colors.line),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -769,14 +770,13 @@ private fun BotPluginChannelCard(
                     }
                 }
                 if (supportsPairing) {
-                    Surface(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .kettuCouiPressMotion(enabled = isOnline && !pairing)
+                            .clip(actionBtnShape)
+                            .background(colors.primaryBg, actionBtnShape)
                             .clickable(enabled = isOnline && !pairing, onClick = onStartPairing),
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.primaryBg,
-                        border = BorderStroke(0.5.dp, colors.control.copy(alpha = 0.4f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),

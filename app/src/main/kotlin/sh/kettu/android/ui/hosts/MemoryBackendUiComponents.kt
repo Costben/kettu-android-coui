@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.itos.coui.shape.CouiCapsuleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,13 +151,11 @@ internal fun MemorySourcePill(
     val stateNote = memoryBackendStateAnnotation(status.state)
     val dotColor = memoryBackendStatusColor(status.state)
 
-    Surface(
+    Box(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(CouiCapsuleShape)
+            .background(colors.subtle, CouiCapsuleShape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = colors.subtle,
-        border = BorderStroke(0.5.dp, colors.line),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -355,10 +353,10 @@ internal fun MemoryDegradedLayerCard(
 @Composable
 internal fun SemanticSearchBadge(modifier: Modifier = Modifier) {
     val colors = Palette.colors
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = colors.primaryBg,
+    Box(
+        modifier = modifier
+            .clip(CouiCapsuleShape)
+            .background(colors.primaryBg, CouiCapsuleShape),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),

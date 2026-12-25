@@ -40,7 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import com.itos.coui.menu.couiMenuAnchor
 import androidx.compose.runtime.Composable
@@ -341,56 +341,61 @@ fun TaskScreen(
     val currentView = taskView
     val localeKey = remember(langVersion) { if (KettuStrings.isChinese()) "zh-CN" else "en" }
 
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
+            // Top bar: segmented progress ring + title + subtitle + clean task menu
+            TaskTopBar(
+                view = currentView,
+                localeKey = localeKey,
+                menuExpanded = menuExpanded,
+                onMenuToggle = { menuExpanded = it },
+                onBack = onBack,
+                onTogglePin = {
+                    val v = currentView ?: return@TaskTopBar
+                    val nextPin = v.summary.pinnedAt == null
+                    runTaskAction(
+                        successToast = if (nextPin) KettuStrings.t("Pinned") else KettuStrings.t("Unpinned"),
+                    ) {
+                        host.client.updateTask(v.id, pinned = nextPin)
+                    }
+                },
+                onToggleUnread = {
+                    val v = currentView ?: return@TaskTopBar
+                    val nextUnread = !v.summary.unread
+                    runTaskAction(
+                        successToast = if (nextUnread) {
+                            KettuStrings.t("Marked as unread")
+                        } else {
+                            KettuStrings.t("Marked as read")
+                        },
+                    ) {
+                        host.client.updateTask(v.id, unread = nextUnread)
+                    }
+                },
+                onToggleArchive = {
+                    val v = currentView ?: return@TaskTopBar
+                    val nextArchive = v.summary.archivedAt == null
+                    runTaskAction(
+                        successToast = if (nextArchive) KettuStrings.t("Archived") else KettuStrings.t("Restored"),
+                    ) {
+                        host.client.updateTask(v.id, archived = nextArchive)
+                    }
+                },
+                onRename = {
+                    renameDraft = currentView?.title.orEmpty()
+                    showRenameDialog = true
+                },
+                onCancelTask = { showCancelConfirm = true },
+                onDeleteTask = { showDeleteConfirm = true },
+            )
+        },
+    ) { topOverlayPadding ->
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.app),
+            .padding(top = topOverlayPadding),
     ) {
-        // Top bar: segmented progress ring + title + subtitle + clean task menu
-        TaskTopBar(
-            view = currentView,
-            localeKey = localeKey,
-            menuExpanded = menuExpanded,
-            onMenuToggle = { menuExpanded = it },
-            onBack = onBack,
-            onTogglePin = {
-                val v = currentView ?: return@TaskTopBar
-                val nextPin = v.summary.pinnedAt == null
-                runTaskAction(
-                    successToast = if (nextPin) KettuStrings.t("Pinned") else KettuStrings.t("Unpinned"),
-                ) {
-                    host.client.updateTask(v.id, pinned = nextPin)
-                }
-            },
-            onToggleUnread = {
-                val v = currentView ?: return@TaskTopBar
-                val nextUnread = !v.summary.unread
-                runTaskAction(
-                    successToast = if (nextUnread) {
-                        KettuStrings.t("Marked as unread")
-                    } else {
-                        KettuStrings.t("Marked as read")
-                    },
-                ) {
-                    host.client.updateTask(v.id, unread = nextUnread)
-                }
-            },
-            onToggleArchive = {
-                val v = currentView ?: return@TaskTopBar
-                val nextArchive = v.summary.archivedAt == null
-                runTaskAction(
-                    successToast = if (nextArchive) KettuStrings.t("Archived") else KettuStrings.t("Restored"),
-                ) {
-                    host.client.updateTask(v.id, archived = nextArchive)
-                }
-            },
-            onRename = {
-                renameDraft = currentView?.title.orEmpty()
-                showRenameDialog = true
-            },
-            onCancelTask = { showCancelConfirm = true },
-            onDeleteTask = { showDeleteConfirm = true },
-        )
 
         // 主体状态分发
         when {
@@ -574,6 +579,7 @@ fun TaskScreen(
                 }
             }
         }
+    }
     }
 
     // 流程图节点点击弹出的底部步骤详情卡

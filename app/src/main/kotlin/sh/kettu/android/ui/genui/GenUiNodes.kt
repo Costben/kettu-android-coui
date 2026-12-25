@@ -33,7 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import com.itos.coui.picker.CalendarPicker
 import com.itos.coui.picker.CouiCalendarDefaults
@@ -76,6 +76,8 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
@@ -364,32 +366,26 @@ private fun TabsNodeView(node: GenUiNode.Tabs, ctx: GenUiRenderContext) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .kettuCouiHorizontalScroll(rememberScrollState())
-                .clip(RoundedCornerShape(9.dp))
-                .background(colors.subtle)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            node.tabs.forEach { tab ->
-                val selected = tab.id == active.id
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(if (selected) colors.raised else Color.Transparent)
-                        .clickable { activeId = tab.id }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = tab.label,
-                        style = KettuType.facts.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = if (selected) colors.ink else colors.ink2,
-                        maxLines = 1,
+        if (node.tabs.size <= 4) {
+            sh.kettu.android.ui.common.KettuSegmentedControl(
+                options = node.tabs.map { it.id to it.label },
+                selected = active.id,
+                onSelect = { activeId = it },
+                modifier = Modifier.fillMaxWidth(),
+                small = true,
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                node.tabs.forEach { tab ->
+                    sh.kettu.android.ui.common.KettuChipTab(
+                        label = tab.label,
+                        selected = tab.id == active.id,
+                        onClick = { activeId = tab.id },
                     )
                 }
             }
@@ -592,21 +588,13 @@ private fun ProgressNodeView(node: GenUiNode.Progress, ctx: GenUiRenderContext) 
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(colors.track.copy(alpha = 0.55f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(ratio)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(fillColor),
-            )
-        }
+        sh.kettu.android.ui.common.KettuProgressBar(
+            progress = ratio,
+            modifier = Modifier.fillMaxWidth(),
+            thickness = 6.dp,
+            color = fillColor,
+            trackColor = colors.track.copy(alpha = 0.55f),
+        )
     }
 }
 
@@ -1662,40 +1650,15 @@ private fun SegmentedNodeView(node: GenUiNode.Segmented, ctx: GenUiRenderContext
                     }
                 }
             } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.subtle)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    node.options.forEach { opt ->
-                        val selected = current == opt.value
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) colors.raised else Color.Transparent)
-                                .clickable(enabled = ctx.interactive) {
-                                    ctx.onChange(node.bind, GenUiValue.Str(opt.value))
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = opt.label,
-                                style = KettuType.facts.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = if (selected) colors.ink else colors.ink2,
-                                softWrap = true,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                }
+                sh.kettu.android.ui.common.KettuSegmentedControl(
+                    options = node.options.map { it.value to it.label },
+                    selected = current,
+                    onSelect = { next ->
+                        if (ctx.interactive) ctx.onChange(node.bind, GenUiValue.Str(next))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    small = true,
+                )
             }
         }
     }
@@ -1718,15 +1681,15 @@ private fun SelectNodeView(node: GenUiNode.Select, ctx: GenUiRenderContext) {
             style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
             color = colors.ink,
         )
-        Box(modifier = Modifier.fillMaxWidth()) {
-            val shape = RoundedCornerShape(9.dp)
+        val selectAnchor = rememberCouiMenuAnchor()
+        Box(modifier = Modifier.fillMaxWidth().couiMenuAnchor(selectAnchor)) {
+            val shape = com.itos.coui.shape.CouiShape(9.dp, 2.2f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 38.dp)
                     .clip(shape)
                     .background(colors.card)
-                    .border(0.5.dp, colors.lineStrong, shape)
                     .clickable(enabled = ctx.interactive) { menuOpen = true }
                     .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1745,6 +1708,7 @@ private fun SelectNodeView(node: GenUiNode.Select, ctx: GenUiRenderContext) {
             KettuCouiMoreMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
+                anchor = selectAnchor,
                 items = node.options.map { opt ->
                     KettuCouiMenuItem(
                         id = opt.value,

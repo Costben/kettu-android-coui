@@ -38,8 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +85,8 @@ import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.isRejectRequestDecision
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.hosts.HostBanner
@@ -213,12 +214,11 @@ fun RequestDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = resolvedMaxHeight)
-                .kettuGlass(
-                    shape = dockShape,
-                    style = KettuGlassStyle.Tray,
-                    borderColor = colors.attRing,
-                    borderWidth = 1.dp,
-                ),
+                .kettuCouiGlassCapsule(
+                    cornerRadius = 24.dp,
+                    continuousCorners = true,
+                )
+                .border(1.dp, colors.attRing, com.itos.coui.shape.CouiShape(24.dp)),
         ) {
             Column(
                 modifier = Modifier
@@ -2690,11 +2690,11 @@ private fun PermissionActionCardButton(
         PermissionActionRole.Destructive -> colors.dangerTint
         PermissionActionRole.DestructiveAllow -> if (pressed) colors.dangerTint else colors.card
     }
-    val border = when (role) {
-        PermissionActionRole.Primary -> BorderStroke(1.dp, colors.control.copy(alpha = 0.28f))
-        PermissionActionRole.Secondary -> BorderStroke(0.75.dp, colors.lineStrong)
-        PermissionActionRole.Destructive -> BorderStroke(0.85.dp, colors.dangerBorder)
-        PermissionActionRole.DestructiveAllow -> BorderStroke(0.75.dp, colors.line)
+    val borderColor = when (role) {
+        PermissionActionRole.Primary -> Color.Transparent
+        PermissionActionRole.Secondary -> Color.Transparent
+        PermissionActionRole.Destructive -> colors.dangerBorder
+        PermissionActionRole.DestructiveAllow -> Color.Transparent
     }
     val titleColor = when (role) {
         PermissionActionRole.Primary -> colors.primaryInk
@@ -2721,19 +2721,23 @@ private fun PermissionActionCardButton(
         PermissionActionRole.DestructiveAllow -> colors.dangerStrong
     }
 
-    Surface(
+    val couiShape = com.itos.coui.shape.CouiShape(12.dp, 2.2f)
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clip(shape)
+            .kettuCouiPressMotion()
+            .clip(couiShape)
+            .background(bg, couiShape)
+            .then(
+                if (borderColor != Color.Transparent) Modifier.border(0.75.dp, borderColor, couiShape)
+                else Modifier,
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = if (role == PermissionActionRole.DestructiveAllow) null else LocalIndication.current,
                 onClick = onClick,
             ),
-        shape = shape,
-        color = bg,
-        border = border,
     ) {
         Row(
             modifier = Modifier
@@ -3328,28 +3332,18 @@ private fun RequestTextInputBox(
 @Composable
 private fun ChoiceIndicator(multi: Boolean, selected: Boolean) {
     val colors = Palette.colors
-    val shape = if (multi) RoundedCornerShape(5.dp) else CircleShape
-    Box(
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .size(18.dp)
-            .clip(shape)
-            .background(if (selected) colors.fox else Color.Transparent)
-            .border(1.5.dp, if (selected) colors.fox else colors.lineStrong, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            if (multi) {
-                KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                )
-            }
-        }
+    if (multi) {
+        sh.kettu.android.ui.common.KettuCheckbox(
+            checked = selected,
+            onCheckedChange = null,
+            checkedColor = colors.fox,
+        )
+    } else {
+        sh.kettu.android.ui.common.KettuRadioButton(
+            selected = selected,
+            onClick = null,
+            selectedColor = colors.fox,
+        )
     }
 }
 

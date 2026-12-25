@@ -19,8 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.Color
+import com.itos.coui.shape.CouiShape
+import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -117,15 +121,14 @@ fun BotReceiptCard(
 ) {
     val colors = Palette.colors
     if (entry.jobs.isEmpty()) return
-    val shape = RoundedCornerShape(14.dp)
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.line),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        padding = PaddingValues(0.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             entry.jobs.forEachIndexed { idx, job ->
@@ -260,15 +263,15 @@ fun BotDeliveryCard(
         hostState.botRequests.firstOrNull { it.id == entry.requestId }?.delivery ?: entry.delivery
     }
     val needsAction = liveDelivery.awaitsChoice || liveDelivery.isUnfinished
-    val shape = RoundedCornerShape(14.dp)
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(if (needsAction) 1.dp else 0.5.dp, if (needsAction) colors.attRing else colors.line),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (needsAction) colors.attRing else Color.Transparent,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -617,9 +620,9 @@ fun BotNoticeCard(
     }
     val status = liveReq?.status ?: entry.job.status
     val sourceLabel = entry.sourceLabel.ifBlank { botSourceShortLabel(entry.sourceKind) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CouiShape(14.dp, 2.2f)
 
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -633,9 +636,9 @@ fun BotNoticeCard(
                     onOpenTask(entry.botId, entry.job.requestId)
                 }
             },
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(0.5.dp, colors.line),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -834,14 +837,14 @@ fun BotTargetAccessCard(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1083,14 +1086,14 @@ fun BotSshAccessCard(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, if (entry.production) colors.dangerBorder else colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = if (entry.production) colors.dangerBorder else colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1269,14 +1272,14 @@ fun BotChannelReplyCard(
         entry.chatTitle?.takeIf { it.isNotBlank() },
     ).joinToString(" · ").ifBlank { KettuStrings.t("Channel reply") }
 
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1551,14 +1554,14 @@ fun BotWorkRequestCard(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
+    KettuCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.attRing),
+        cornerRadius = 14.dp,
+        backgroundColor = colors.card,
+        borderColor = colors.attRing,
+        padding = PaddingValues(0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1803,7 +1806,6 @@ fun BotWorkReadOnlyBar(
             ?: "main"
     }
 
-    val trayShape = RoundedCornerShape(26.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1815,10 +1817,7 @@ fun BotWorkReadOnlyBar(
                 },
             )
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .kettuGlass(
-                shape = trayShape,
-                style = KettuGlassStyle.Tray,
-            ),
+            .kettuCouiGlassCapsule(cornerRadius = 26.dp, continuousCorners = true),
     ) {
         Column(
             modifier = Modifier
@@ -1995,7 +1994,7 @@ fun BotWorkEscalatedApprovalBar(
     val botDisplayName = bot?.name ?: botRef.botName ?: KettuStrings.t("Bot")
     val mainChatId = remember(bot) { resolveBotMainChatId(bot) }
 
-    val trayShape = RoundedCornerShape(26.dp)
+    val trayShape = CouiShape(26.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -2007,12 +2006,8 @@ fun BotWorkEscalatedApprovalBar(
                 },
             )
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .kettuGlass(
-                shape = trayShape,
-                style = KettuGlassStyle.Tray,
-                borderColor = colors.attRing,
-                borderWidth = 1.dp,
-            ),
+            .kettuCouiGlassCapsule(cornerRadius = 26.dp, continuousCorners = true)
+            .border(1.dp, colors.attRing, trayShape),
     ) {
         Column(
             modifier = Modifier

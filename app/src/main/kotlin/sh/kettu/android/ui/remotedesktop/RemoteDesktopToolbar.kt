@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -259,7 +260,7 @@ internal fun RemoteDesktopFloatingToolbar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(com.itos.coui.shape.CouiShape(12.dp, 2.2f))
                             .background(GlassSurfaceInner)
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -270,12 +271,14 @@ internal fun RemoteDesktopFloatingToolbar(
                             RemoteDesktopQuality.CRISP to KettuStrings.t("Crisp"),
                             RemoteDesktopQuality.NATIVE to KettuStrings.t("Native"),
                         )
+                        val tierShape = com.itos.coui.shape.CouiShape(9.dp, 2.2f)
                         tiers.forEach { (tier, label) ->
                             val selected = quality == tier
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(9.dp))
+                                    .kettuCouiPressMotion()
+                                    .clip(tierShape)
                                     .background(if (selected) kettuBlue else Color.Transparent)
                                     .clickable {
                                         onSelectQuality(tier)

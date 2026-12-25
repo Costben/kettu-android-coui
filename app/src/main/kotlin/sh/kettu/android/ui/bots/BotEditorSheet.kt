@@ -28,7 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1347,31 +1347,12 @@ private fun TemplateChip(
     leading: (@Composable () -> Unit)?,
     onClick: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(shape)
-            .background(if (selected) colors.primaryBg else colors.card)
-            .border(
-                width = if (selected) 1.5.dp else 0.5.dp,
-                color = if (selected) colors.control else colors.line,
-                shape = shape,
-            )
-            .clickable(onClick = onClick)
-            .padding(start = if (leading != null) 6.dp else 13.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        leading?.invoke()
-        Text(
-            text = label,
-            style = KettuType.buttonSmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-            color = if (selected) colors.primaryInk else colors.ink,
-            maxLines = 1,
-        )
-    }
+    sh.kettu.android.ui.common.KettuChipTab(
+        label = label,
+        selected = selected,
+        leading = leading,
+        onClick = onClick,
+    )
 }
 
 @Composable

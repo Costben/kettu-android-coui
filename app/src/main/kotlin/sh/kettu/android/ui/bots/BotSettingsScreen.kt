@@ -35,8 +35,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -525,7 +527,8 @@ fun BotSettingsScreen(
                     if (otherOnlineHosts.isNotEmpty() && isOnline) {
                         HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
                         val moveEnabled = !movingHome && bot.activeCount == 0
-                        Box {
+                        val moveAnchor = rememberCouiMenuAnchor()
+                        Box(modifier = Modifier.couiMenuAnchor(moveAnchor)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -554,6 +557,7 @@ fun BotSettingsScreen(
                             KettuCouiMoreMenu(
                                 expanded = moveMenuOpen,
                                 onDismissRequest = { moveMenuOpen = false },
+                                anchor = moveAnchor,
                                 items = otherOnlineHosts.map { (target, targetState) ->
                                     KettuCouiMenuItem(
                                         id = target.id,
@@ -1187,13 +1191,13 @@ private fun BotRoleEditorSheet(
                 }
             }
 
-            Surface(
+            KettuCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+                cornerRadius = 14.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -1262,7 +1266,8 @@ private fun BotModelSettingsCard(
         footer = KettuStrings.t("Direct chats start at this default permission level; dispatched project work stays within Access."),
     ) {
         // Agent
-        Box {
+        val agentAnchor = rememberCouiMenuAnchor()
+        Box(modifier = Modifier.couiMenuAnchor(agentAnchor)) {
             val agentName = availableAgents.firstOrNull { it.id == bot.agentId }?.name ?: bot.agentId
             Row(
                 modifier = Modifier
@@ -1281,6 +1286,7 @@ private fun BotModelSettingsCard(
             KettuCouiMoreMenu(
                 expanded = agentMenuOpen,
                 onDismissRequest = { agentMenuOpen = false },
+                anchor = agentAnchor,
                 showSelectionCheckmark = true,
                 items = availableAgents.map { a ->
                     KettuCouiMenuItem(
@@ -1297,7 +1303,8 @@ private fun BotModelSettingsCard(
         HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
 
         // Model
-        Box {
+        val modelAnchor = rememberCouiMenuAnchor()
+        Box(modifier = Modifier.couiMenuAnchor(modelAnchor)) {
             val modelLabel = hostState.formatModelChoiceLabel(bot.agentId, bot.model)
                 ?: KettuStrings.t("Agent default")
             Row(
@@ -1324,6 +1331,7 @@ private fun BotModelSettingsCard(
             KettuCouiMoreMenu(
                 expanded = modelMenuOpen,
                 onDismissRequest = { modelMenuOpen = false },
+                anchor = modelAnchor,
                 showSelectionCheckmark = true,
                 items = buildList {
                     add(
@@ -1355,7 +1363,8 @@ private fun BotModelSettingsCard(
         // Reasoning effort (when supported by selected model)
         if (effortChoices.isNotEmpty()) {
             HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-            Box {
+            val effortAnchor = rememberCouiMenuAnchor()
+            Box(modifier = Modifier.couiMenuAnchor(effortAnchor)) {
                 val effortLabel = effortChoices.firstOrNull { it.value == bot.effort }?.name
                     ?: bot.effort?.takeIf { it.isNotBlank() }
                     ?: KettuStrings.t("Model default")
@@ -1375,6 +1384,7 @@ private fun BotModelSettingsCard(
                 KettuCouiMoreMenu(
                     expanded = effortMenuOpen,
                     onDismissRequest = { effortMenuOpen = false },
+                    anchor = effortAnchor,
                     showSelectionCheckmark = true,
                     items = buildList {
                         add(
@@ -1406,7 +1416,8 @@ private fun BotModelSettingsCard(
 
         // Persistent Default chat level (Desktop #4807)
         HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        Box {
+        val levelAnchor = rememberCouiMenuAnchor()
+        Box(modifier = Modifier.couiMenuAnchor(levelAnchor)) {
             val curLevel = bot.chatLevel ?: BotView.DEFAULT_CHAT_LEVEL
             Row(
                 modifier = Modifier
@@ -1424,6 +1435,7 @@ private fun BotModelSettingsCard(
             KettuCouiMoreMenu(
                 expanded = levelMenuOpen,
                 onDismissRequest = { levelMenuOpen = false },
+                anchor = levelAnchor,
                 showSelectionCheckmark = true,
                 items = BotGrantLevel.entries.map { lvl ->
                     KettuCouiMenuItem(
@@ -1614,7 +1626,8 @@ private fun BotAccessSettingsBlock(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Box {
+                        val grantLevelAnchor = rememberCouiMenuAnchor()
+                        Box(modifier = Modifier.couiMenuAnchor(grantLevelAnchor)) {
                             Box(modifier = Modifier.clickable(enabled = isOnline) { levelMenuOpen = true }) {
                                 when (grant) {
                                     is BotGrant.Project -> BotGrantLevelPill(grant.level)
@@ -1626,6 +1639,7 @@ private fun BotAccessSettingsBlock(
                             KettuCouiMoreMenu(
                                 expanded = levelMenuOpen,
                                 onDismissRequest = { levelMenuOpen = false },
+                                anchor = grantLevelAnchor,
                                 items = buildList {
                                     BotGrantLevel.entries.forEach { lvl ->
                                         add(
@@ -1682,13 +1696,15 @@ private fun BotAccessSettingsBlock(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Box {
+                        val sshLevelAnchor = rememberCouiMenuAnchor()
+                        Box(modifier = Modifier.couiMenuAnchor(sshLevelAnchor)) {
                             Box(modifier = Modifier.clickable(enabled = isOnline) { levelMenuOpen = true }) {
                                 BotSshLevelPill(grant.level)
                             }
                             KettuCouiMoreMenu(
                                 expanded = levelMenuOpen,
                                 onDismissRequest = { levelMenuOpen = false },
+                                anchor = sshLevelAnchor,
                                 showSelectionCheckmark = true,
                                 items = buildList {
                                     BotSshGrantLevel.entries.forEach { lvl ->
@@ -2290,7 +2306,8 @@ private fun BotOptionalLimitRow(
     val colors = Palette.colors
     var menuOpen by remember { mutableStateOf(false) }
 
-    Box {
+    val limitAnchor = rememberCouiMenuAnchor()
+    Box(modifier = Modifier.couiMenuAnchor(limitAnchor)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2332,6 +2349,7 @@ private fun BotOptionalLimitRow(
         KettuCouiMoreMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
+            anchor = limitAnchor,
             showSelectionCheckmark = true,
             items = choices.map { choice ->
                 KettuCouiMenuItem(

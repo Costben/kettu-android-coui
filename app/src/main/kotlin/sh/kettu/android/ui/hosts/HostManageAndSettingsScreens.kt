@@ -34,7 +34,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -5494,16 +5495,16 @@ private fun MemoryProviderPickerButton(
 ) {
     val colors = Palette.colors
     var expanded by remember { mutableStateOf(false) }
+    val menuAnchor = rememberCouiMenuAnchor()
+    val fieldShape = com.itos.coui.shape.CouiShape(10.dp, 2.2f)
 
-    Box(modifier = modifier) {
-        Surface(
+    Box(modifier = modifier.couiMenuAnchor(menuAnchor)) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(fieldShape)
+                .background(colors.subtle, fieldShape)
                 .clickable(enabled = enabled) { expanded = true },
-            shape = RoundedCornerShape(10.dp),
-            color = colors.subtle,
-            border = BorderStroke(0.5.dp, colors.line),
         ) {
             Row(
                 modifier = Modifier
@@ -5535,6 +5536,7 @@ private fun MemoryProviderPickerButton(
         KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            anchor = menuAnchor,
             showSelectionCheckmark = true,
             items = options.map { option ->
                 KettuCouiMenuItem(
@@ -5702,16 +5704,14 @@ internal fun MemoryEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (providerName != null) {
-                        Surface(
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(com.itos.coui.shape.CouiCapsuleShape)
+                                .background(colors.subtle, com.itos.coui.shape.CouiCapsuleShape)
                                 .then(
                                     if (onOpenProvider != null) Modifier.clickable(onClick = onOpenProvider)
                                     else Modifier,
                                 ),
-                            shape = RoundedCornerShape(999.dp),
-                            color = colors.subtle,
-                            border = BorderStroke(0.5.dp, colors.line),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),

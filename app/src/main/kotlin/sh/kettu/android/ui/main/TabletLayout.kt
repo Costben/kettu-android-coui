@@ -38,7 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -1708,38 +1708,20 @@ private fun TabletBotTabStrip(
     surfaceColor: Color,
     onSelect: (BotPanelSection) -> Unit,
 ) {
-    val colors = Palette.colors
-    Row(
+    val options = BotPanelSection.entries.map { it to it.localizedTitle() }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(surfaceColor)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.subtle)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        BotPanelSection.entries.forEach { tab ->
-            val active = tab == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (active) colors.card else Color.Transparent)
-                    .clickable { onSelect(tab) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = tab.localizedTitle(),
-                    style = KettuType.pill.copy(
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (active) colors.ink else colors.ink3,
-                    maxLines = 1,
-                )
-            }
-        }
+        sh.kettu.android.ui.common.KettuSegmentedControl(
+            options = options,
+            selected = selected,
+            onSelect = onSelect,
+            modifier = Modifier.fillMaxWidth(),
+            small = true,
+        )
     }
 }
 

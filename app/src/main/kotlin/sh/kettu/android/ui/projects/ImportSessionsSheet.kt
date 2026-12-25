@@ -18,10 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCheckbox
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -250,18 +253,17 @@ fun ImportSessionsSheet(
                                             pickedCount > 0 -> KettuStrings.tf("%d / %d selected", pickedCount, openSessions.size)
                                             else -> KettuStrings.tf("%d to import", openSessions.size)
                                         }
-                                        val shape = RoundedCornerShape(14.dp)
-                                        Surface(
+                                        val shape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
+                                        KettuCard(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .kettuCouiPressMotion()
                                                 .clip(shape)
                                                 .clickable { chosenAgentId = agent.id },
-                                            shape = shape,
-                                            color = colors.card,
-                                            border = BorderStroke(
-                                                width = if (isSelected) 1.5.dp else 0.5.dp,
-                                                color = if (isSelected) colors.control else colors.line,
-                                            ),
+                                            cornerRadius = 14.dp,
+                                            backgroundColor = if (isSelected) colors.primaryBg else colors.card,
+                                            borderColor = if (isSelected) colors.control else Color.Transparent,
+                                            padding = PaddingValues(0.dp),
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp),
@@ -382,17 +384,18 @@ fun ImportSessionsSheet(
                                 val key = itemKey(shownAgentId, session.acpSessionId)
                                 val checked = key in selectedKeys
                                 val errText = failedByKey[key]
-                                Surface(
+                                val rowShape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
+                                KettuCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(rowShape)
                                         .clickable(enabled = !session.imported && !running) {
                                             selectedKeys = if (checked) selectedKeys - key else selectedKeys + key
                                         },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = colors.card,
-                                    border = BorderStroke(0.5.dp, colors.line),
+                                    cornerRadius = 14.dp,
+                                    backgroundColor = colors.card,
+                                    padding = PaddingValues(0.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -402,22 +405,11 @@ fun ImportSessionsSheet(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .clip(CircleShape)
-                                                .background(if (checked || session.imported) colors.control else colors.subtle)
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (checked || session.imported) colors.control else colors.line,
-                                                    shape = CircleShape,
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (checked || session.imported) {
-                                                KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-                                            }
-                                        }
+                                        KettuCheckbox(
+                                            checked = checked || session.imported,
+                                            onCheckedChange = null,
+                                            enabled = !session.imported && !running,
+                                        )
                                         Column(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(3.dp),

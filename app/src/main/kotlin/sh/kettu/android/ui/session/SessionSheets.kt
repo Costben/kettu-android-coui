@@ -28,10 +28,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -864,10 +867,10 @@ internal fun ForkChoiceSheet(
                 onClose = onDismiss,
             )
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 16.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ForkChoiceRow(
@@ -1189,10 +1192,10 @@ internal fun SessionDelegateSheet(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 16.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     sortedHosts.forEachIndexed { idx, h ->
@@ -1250,14 +1253,15 @@ internal fun SessionDelegateSheet(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 16.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Project picker row
-                    Box {
+                    val projectMenuAnchor = rememberCouiMenuAnchor()
+                    Box(modifier = Modifier.couiMenuAnchor(projectMenuAnchor)) {
                         val projLabel = selectedProjectPath?.let { path ->
                             targetProjects.firstOrNull { it.path == path }?.name
                                 ?: path.trimEnd('/', '\\').substringAfterLast('/')
@@ -1293,6 +1297,7 @@ internal fun SessionDelegateSheet(
                         KettuCouiMoreMenu(
                             expanded = showProjectMenu,
                             onDismissRequest = { showProjectMenu = false },
+                            anchor = projectMenuAnchor,
                             items = buildList {
                                 add(
                                     KettuCouiMenuItem(
@@ -1317,7 +1322,8 @@ internal fun SessionDelegateSheet(
                     HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp, modifier = Modifier.padding(start = 14.dp))
 
                     // Agent picker row
-                    Box {
+                    val agentMenuAnchor = rememberCouiMenuAnchor()
+                    Box(modifier = Modifier.couiMenuAnchor(agentMenuAnchor)) {
                         val agentLabel = targetAgents.firstOrNull { it.first == selectedAgentId }?.second
                             ?: selectedAgentId.ifBlank { KettuStrings.t("Choose agent") }
                         Row(
@@ -1353,6 +1359,7 @@ internal fun SessionDelegateSheet(
                         KettuCouiMoreMenu(
                             expanded = showAgentMenu,
                             onDismissRequest = { showAgentMenu = false },
+                            anchor = agentMenuAnchor,
                             items = targetAgents.map { (id, name) ->
                                 KettuCouiMenuItem(
                                     id = id,
@@ -1393,10 +1400,10 @@ internal fun SessionDelegateSheet(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 16.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -1514,10 +1521,10 @@ internal fun SessionViewersSheet(
                 subtitle = KettuStrings.t("Active devices viewing this session"),
                 onClose = onDismiss,
             )
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+            KettuCard(
+                cornerRadius = 16.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (viewers.isNotEmpty()) {

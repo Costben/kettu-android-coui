@@ -46,8 +46,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.kettuShadow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import sh.kettu.android.ui.common.collectKeyedHostStates
@@ -733,18 +735,14 @@ private fun BoxScope.WelcomeStageArt() {
             .size(196.dp),
     )
 
-    Surface(
-        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 4.dp),
-        color = colors.card,
-        shadowElevation = 6.dp,
+    val bubbleShape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 4.dp)
+    Box(
         modifier = Modifier
             .align(Alignment.Center)
             .offset(x = 76.dp, y = (-30).dp)
-            .border(
-                0.5.dp,
-                colors.line,
-                RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 4.dp),
-            ),
+            .kettuShadow(elevation = 6.dp, shape = bubbleShape)
+            .clip(bubbleShape)
+            .background(colors.card, bubbleShape),
     ) {
         Text(
             text = KettuStrings.t("Hi, I'm Kettu"),
@@ -775,16 +773,16 @@ private fun BoxScope.ChooseStageArt() {
 @Composable
 private fun BoxScope.SignInStageArt(deviceLimitHit: Boolean) {
     val colors = Palette.colors
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = colors.card,
-        shadowElevation = 10.dp,
+    val sheetShape = com.itos.coui.shape.CouiShape(16.dp, 2.2f)
+    Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(bottom = 6.dp)
             .topSafeInsetPadding()
             .width(216.dp)
-            .border(0.5.dp, colors.line, RoundedCornerShape(16.dp)),
+            .kettuShadow(elevation = 10.dp, shape = sheetShape)
+            .clip(sheetShape)
+            .background(colors.card, sheetShape),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -986,16 +984,16 @@ private fun BoxScope.ComputersStageArt(hasComputers: Boolean) {
             }
         }
     } else {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = colors.card,
-            shadowElevation = 10.dp,
+        val cardShape = com.itos.coui.shape.CouiShape(16.dp, 2.2f)
+        Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .topSafeInsetPadding()
                 .rotate(-3f)
                 .width(220.dp)
-                .border(0.5.dp, colors.line, RoundedCornerShape(16.dp)),
+                .kettuShadow(elevation = 10.dp, shape = cardShape)
+                .clip(cardShape)
+                .background(colors.card, cardShape),
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -1108,11 +1106,13 @@ private fun BoxScope.NotificationsStageArt() {
                     .background(Color.White.copy(alpha = 0.85f)),
             )
             Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.White.copy(alpha = 0.94f),
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth(),
+            val notifShape = com.itos.coui.shape.CouiShape(14.dp, 2.2f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .kettuShadow(elevation = 6.dp, shape = notifShape)
+                    .clip(notifShape)
+                    .background(Color.White.copy(alpha = 0.94f), notifShape),
             ) {
                 Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(
@@ -1216,16 +1216,16 @@ private fun BoxScope.PairStageArt(paired: Boolean) {
             }
         }
     } else {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = colors.card,
-            shadowElevation = 10.dp,
+        val pairShape = com.itos.coui.shape.CouiShape(16.dp, 2.2f)
+        Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .topSafeInsetPadding()
                 .rotate(-2.5f)
                 .width(248.dp)
-                .border(0.5.dp, colors.line, RoundedCornerShape(16.dp)),
+                .kettuShadow(elevation = 10.dp, shape = pairShape)
+                .clip(pairShape)
+                .background(colors.card, pairShape),
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -1310,12 +1310,12 @@ private fun WelcomeLanguagePill(
         else -> KettuStrings.t("System")
     }
 
-    Box(modifier = modifier) {
+    val menuAnchor = rememberCouiMenuAnchor()
+    Box(modifier = modifier.couiMenuAnchor(menuAnchor)) {
         Row(
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(com.itos.coui.shape.CouiCapsuleShape)
                 .background(colors.card.copy(alpha = 0.88f))
-                .border(0.5.dp, colors.line, CircleShape)
                 .clickable { expanded = true }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1328,6 +1328,7 @@ private fun WelcomeLanguagePill(
         KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            anchor = menuAnchor,
             showSelectionCheckmark = true,
             items = listOf(
                 "system" to KettuStrings.t("System"),
@@ -1552,17 +1553,12 @@ private fun OnboardingModeCard(
     footer: (@Composable () -> Unit)?,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = com.itos.coui.shape.CouiShape(16.dp, 2.2f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(colors.card)
-            .border(
-                width = if (selected) 1.5.dp else 0.5.dp,
-                color = if (selected) colors.control else colors.line,
-                shape = shape,
-            )
+            .background(if (selected) colors.controlTint else colors.card)
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1599,22 +1595,10 @@ private fun OnboardingModeCard(
                     color = colors.ink3,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) colors.control else Color.Transparent)
-                    .border(
-                        width = if (selected) 0.dp else 1.5.dp,
-                        color = if (selected) Color.Transparent else colors.lineStrong,
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    KettuIconView(icon = KettuIcon.Check, size = 12.dp, tint = Color.White)
-                }
-            }
+            sh.kettu.android.ui.common.KettuRadioButton(
+                selected = selected,
+                onClick = null,
+            )
         }
 
         // 2x2 capability highlights

@@ -25,8 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
+import sh.kettu.android.ui.common.HorizontalDivider
+import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -190,11 +190,11 @@ fun BotSpaceView(
     ) {
         // Summary card
         item(key = "space_summary") {
-            Surface(
+            KettuCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.card,
-                border = BorderStroke(0.5.dp, colors.line),
+                cornerRadius = 16.dp,
+                backgroundColor = colors.card,
+                padding = PaddingValues(0.dp),
             ) {
                 Column(
                     modifier = Modifier
@@ -263,10 +263,12 @@ fun BotSpaceView(
 
         if (!error.isNullOrBlank()) {
             item(key = "space_error") {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.dangerTint,
-                    border = BorderStroke(0.5.dp, colors.dangerBorder),
+                KettuCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 12.dp,
+                    backgroundColor = colors.dangerTint,
+                    borderColor = colors.dangerBorder,
+                    padding = PaddingValues(0.dp),
                 ) {
                     Text(
                         text = error!!,
