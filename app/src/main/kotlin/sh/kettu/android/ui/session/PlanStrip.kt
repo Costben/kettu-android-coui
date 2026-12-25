@@ -74,6 +74,7 @@ import sh.kettu.android.ui.common.quantizedPingPongPhase
 import sh.kettu.android.ui.common.remember30FpsTimeMsState
 import sh.kettu.kit.model.PlanEntry
 import sh.kettu.kit.model.PlanItem
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Pure presentation summary for the floating [PlanStrip] pill (matching iOS `PlanStrip.swift`).
@@ -330,6 +331,7 @@ private fun PlanListPopover(
             state = listState,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
+            overscrollEffect = rememberCouiOverscrollEffect(),
         ) {
             itemsIndexed(
                 items = items,

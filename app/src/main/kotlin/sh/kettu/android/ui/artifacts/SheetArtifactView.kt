@@ -54,6 +54,7 @@ import sh.kettu.kit.model.SheetCellStyle
 import sh.kettu.kit.model.Workbook
 import sh.kettu.kit.model.WorkbookSheet
 import kotlin.math.max
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Parses `#RGB`, `#RRGGBB`, or `#AARRGGBB` hex colors safely; returns null for unknown values. */
 internal fun parseArtifactHexColor(raw: String?): Color? {
@@ -195,6 +196,7 @@ internal fun SheetArtifactView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
+            overscrollEffect = rememberCouiOverscrollEffect(),
         ) {
             items(count = rowCount, key = { it }) { rowIdx ->
                 val rowHeight = remember(activeSheet, rowIdx) {

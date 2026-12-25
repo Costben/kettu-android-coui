@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,6 +86,7 @@ import sh.kettu.kit.model.BotGrantLevel
 import sh.kettu.kit.model.BotView
 import sh.kettu.kit.model.PermissionScope
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** Aggregated Bot item paired with its owning Home Host state, channels, pin state, and activity time. */
 internal data class ScopedBotItem(
@@ -752,7 +752,7 @@ private fun BotsEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

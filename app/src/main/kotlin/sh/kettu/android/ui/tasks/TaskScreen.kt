@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -182,6 +181,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // Workflow 任务编排主屏幕与文档审阅屏幕（1:1 复刻 iOS TaskScreen / TaskDocumentScreen）
@@ -958,7 +958,7 @@ fun TaskDocumentScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -3190,7 +3190,7 @@ private fun FlowNodeDetailSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -3326,7 +3326,7 @@ private fun StepPickSheet(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 520.dp)
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(8.dp),

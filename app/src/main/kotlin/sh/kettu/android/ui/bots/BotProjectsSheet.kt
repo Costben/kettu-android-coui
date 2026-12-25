@@ -66,6 +66,7 @@ import sh.kettu.android.ui.common.collectKeyedHostStates
 import sh.kettu.kit.model.BotChanges
 import sh.kettu.kit.model.BotTargetRef
 import sh.kettu.kit.model.BotView
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Persistence mode for [BotProjectsSheet]: live RPC update for an existing Bot, or draft callback for [BotEditorSheet]. */
 internal sealed interface BotProjectsSheetMode {
@@ -329,6 +330,7 @@ internal fun BotProjectsSheet(
                     .weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 // Any project on demand toggle card
                 item(key = "any-project-card") {

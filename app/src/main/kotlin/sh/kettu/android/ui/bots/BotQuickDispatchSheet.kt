@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -59,6 +58,7 @@ import sh.kettu.kit.model.BotPermissionCapInfo
 import sh.kettu.kit.model.BotRequest
 import sh.kettu.kit.model.BotTargetAuthorization
 import sh.kettu.kit.model.BotView
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Cross-host Quick Dispatch sheet matching iOS `BotQuickDispatchSheet.swift`:
@@ -122,7 +122,7 @@ fun BotQuickDispatchSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -28,6 +28,7 @@ import sh.kettu.android.ui.common.BarSpec
 import sh.kettu.android.ui.common.HomeSize
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalKettuHazeState
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.rememberKettuHazeState
 import androidx.compose.foundation.layout.Box
@@ -355,16 +356,15 @@ fun HomeScreen(
                         }
                     }
                     // Sibling 2: floating sticky header overlay outside the sampling scope.
-                    CompositionLocalProvider(
-                        LocalKettuHazeState provides listHazeState,
-                        LocalCouiContentBackdrop provides listBackdrop,
-                    ) {
-                        HeldHead(
-                            listState = listState,
-                            entries = entries,
-                            heldKey = heldKey,
-                            modifier = Modifier.padding(top = topPad),
-                        )
+                    ProvideKettuCouiBackdrop(listBackdrop) {
+                        CompositionLocalProvider(LocalKettuHazeState provides listHazeState) {
+                            HeldHead(
+                                listState = listState,
+                                entries = entries,
+                                heldKey = heldKey,
+                                modifier = Modifier.padding(top = topPad),
+                            )
+                        }
                     }
                 }
             }

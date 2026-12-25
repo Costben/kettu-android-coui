@@ -30,7 +30,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -114,6 +113,7 @@ import sh.kettu.kit.model.TaskSummary
 import sh.kettu.kit.model.TaskView
 import sh.kettu.kit.model.ThreadRequest
 import kotlin.math.max
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Observes all paired hosts while the app is active, keeping global [RequestStore] routine lists,
@@ -545,7 +545,7 @@ private fun RequestSheetPage(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = maxPageHeight)
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

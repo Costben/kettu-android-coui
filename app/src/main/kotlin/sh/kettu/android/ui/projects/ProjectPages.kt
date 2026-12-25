@@ -47,7 +47,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -219,6 +218,7 @@ import sh.kettu.kit.model.menuAgents
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** A line of a project's list: a session or a task, or with no [node] the Bot's row that holds several. */
 private class ProjectLine(val row: HomeRow, val node: HomeNode?, val underBot: Boolean) {
@@ -2418,7 +2418,7 @@ fun ProjectWorktreeSettingsScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

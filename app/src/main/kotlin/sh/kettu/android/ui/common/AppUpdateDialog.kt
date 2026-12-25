@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -235,7 +234,7 @@ fun AppUpdateDialogHost(updater: AppUpdateController) {
                         .heightIn(max = 220.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.subtle)
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

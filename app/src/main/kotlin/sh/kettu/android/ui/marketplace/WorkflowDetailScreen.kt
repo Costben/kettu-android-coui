@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,6 +102,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // WorkflowDetailScreen：Workflow 详情页（流程图、步骤指派、依赖、审批、启停与启动）
@@ -1104,7 +1104,7 @@ private fun WorkflowFileSheet(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
+                                        .kettuCouiVerticalScroll(rememberScrollState())
                                         .horizontalScroll(rememberScrollState())
                                         .padding(vertical = 8.dp),
                                 ) {
@@ -1161,7 +1161,7 @@ private fun WorkflowFileSheet(
                                 color = colors.ink2,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
+                                    .kettuCouiVerticalScroll(rememberScrollState())
                                     .horizontalScroll(rememberScrollState())
                                     .padding(12.dp),
                             )

@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -85,6 +84,7 @@ import sh.kettu.kit.model.cleanBotWebhookAuthHeader
 import sh.kettu.kit.model.isValidBotWebhookAuthHeaderInput
 import java.util.Locale
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 1. BotChannelEntryScreen (1:1 & shared channel credentials, /pair, owners, groups, safety)
@@ -664,7 +664,7 @@ private fun BotChannelConnectSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1225,7 +1225,7 @@ fun BotNewWebhookSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -71,6 +70,7 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.kit.remote.MAX_DEVICE_NAME
 import java.util.Locale
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 private enum class PairingSubmitAction { Allow, Decline }
 
@@ -292,7 +292,7 @@ internal fun PairingRequestSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(top = 4.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

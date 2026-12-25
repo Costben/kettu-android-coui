@@ -67,6 +67,7 @@ import sh.kettu.kit.model.AgentStatus
 import sh.kettu.kit.model.ImportableSession
 import sh.kettu.kit.model.Project
 import sh.kettu.kit.model.menuAgents
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 private data class ImportAgentListState(
     val sessions: List<ImportableSession> = emptyList(),
@@ -203,6 +204,7 @@ fun ImportSessionsSheet(
                     .weight(1f)
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 item(key = "intro") {
                     Text(

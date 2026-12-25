@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +49,7 @@ import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.kit.model.McpChangeEntry
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // In-thread mcp_change confirmation cards, dock body, and settled history lines
@@ -538,7 +538,7 @@ private fun McpChangeFactsContent(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 260.dp)
-            .verticalScroll(rememberScrollState()),
+            .kettuCouiVerticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         if (server != null) {

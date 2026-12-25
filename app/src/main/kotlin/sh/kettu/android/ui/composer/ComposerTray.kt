@@ -48,7 +48,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -212,6 +211,7 @@ import sh.kettu.kit.model.stripLeadingBotMention
 import sh.kettu.kit.model.switches
 import java.util.Locale
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 会话底部灰色托盘与白色圆角卡片输入区（1:1 复刻 iOS Composer.swift）
@@ -2118,7 +2118,7 @@ internal fun InlineSlashCommandPopup(
             .background(colors.raised)
             .border(0.5.dp, colors.lineStrong, RoundedCornerShape(14.dp))
             .heightIn(max = 200.dp)
-            .verticalScroll(rememberScrollState()),
+            .kettuCouiVerticalScroll(rememberScrollState()),
     ) {
         commands.forEachIndexed { idx, cmd ->
             if (idx > 0) HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
@@ -2190,7 +2190,7 @@ private fun InlineMentionFilesPopup(
             .background(colors.raised)
             .border(0.5.dp, colors.lineStrong, RoundedCornerShape(14.dp))
             .heightIn(max = 260.dp)
-            .verticalScroll(rememberScrollState()),
+            .kettuCouiVerticalScroll(rememberScrollState()),
     ) {
         if (loading && bots.isEmpty() && browserTabs.isEmpty() && paths.isEmpty() && pluginGroups.isEmpty()) {
             Text(
@@ -4236,7 +4236,7 @@ private fun ComposerPlusSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -4383,7 +4383,7 @@ private fun MentionFilePickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 120.dp, max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 when {
                     loading && paths.isEmpty() -> {
@@ -4461,7 +4461,7 @@ internal fun SlashCommandsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 filtered.forEachIndexed { idx, cmd ->
                     if (idx > 0) HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
@@ -4522,7 +4522,7 @@ private fun SentHistorySheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 items.forEachIndexed { idx, text ->
                     if (idx > 0) HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
@@ -4585,7 +4585,7 @@ private fun PastedBlockPreviewDialog(
                 .heightIn(max = 320.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(colors.codeBlock)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(10.dp),
         ) {
             Text(

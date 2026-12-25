@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -103,6 +102,7 @@ import sh.kettu.kit.model.SessionAttention
 import sh.kettu.kit.model.SessionOrigin
 import sh.kettu.kit.model.TaskStatus
 import sh.kettu.kit.model.deriveSwarmSidebarMembers
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** Every paired computer as it is now, for the rows that name a Bot living on another one. */
 internal val LocalHomeStates = compositionLocalOf<Map<String, HostUiState>> { emptyMap() }
@@ -1201,7 +1201,7 @@ internal fun HomeNoComputer(onScan: () -> Unit, onOther: () -> Unit) {
     val colors = Palette.colors
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(horizontal = 44.dp),
+            Modifier.widthIn(max = 480.dp).kettuCouiVerticalScroll(rememberScrollState()).padding(horizontal = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HomeFox()

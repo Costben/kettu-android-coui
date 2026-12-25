@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -85,6 +84,7 @@ import sh.kettu.kit.model.MediaKind
 import sh.kettu.kit.model.MediaRead
 import java.io.File
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Dedicated Bot Space browser matching iOS `BotSpaceView` (`BotSpaceAndRecordViews.swift`):
@@ -805,7 +805,7 @@ private fun BotSpaceFilePreviewSheet(
                             .height(360.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(colors.codeBlock)
-                            .verticalScroll(rememberScrollState())
+                            .kettuCouiVerticalScroll(rememberScrollState())
                             .padding(12.dp),
                     ) {
                         SelectionContainer {

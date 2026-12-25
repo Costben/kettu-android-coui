@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.ui.common.KettuCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +87,7 @@ import sh.kettu.kit.model.PluginSource
 import sh.kettu.kit.model.SkillSource
 import sh.kettu.kit.model.WorkflowApproval
 import sh.kettu.kit.model.WorkflowEntry
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // Installed space: Needs attention, Updates & external discovery, category chips,
@@ -1159,7 +1159,7 @@ internal fun ImportFromAgentsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .kettuCouiVerticalScroll(rememberScrollState()),
                 ) {
                     MarketGroupedCard {
                         candidates.forEachIndexed { idx, candidate ->
@@ -1369,7 +1369,7 @@ internal fun AddFromFolderSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 18.dp)
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MarketSheetHeader(

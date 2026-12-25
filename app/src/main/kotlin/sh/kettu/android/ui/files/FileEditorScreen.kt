@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,6 +84,7 @@ import sh.kettu.kit.model.EditorFindOptions
 import sh.kettu.kit.model.FileContent
 import sh.kettu.kit.model.FilePath
 import sh.kettu.kit.model.FileWriteLimits
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** Result of settling a completed file write against the editor's live text. */
 internal data class FileEditorSaveOutcome(
@@ -631,7 +631,7 @@ fun FileEditorScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .background(colors.codeBlock)
-                .verticalScroll(vScroll),
+                .kettuCouiVerticalScroll(vScroll),
         ) {
             Row(
                 modifier = Modifier

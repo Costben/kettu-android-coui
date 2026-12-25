@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,6 +105,7 @@ import sh.kettu.kit.model.resolveAgentInboxSentFeedback
 import sh.kettu.kit.model.resolvePermissionRisk
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Single-layer Decision Desk detail stage covering all review item types:
@@ -361,7 +361,7 @@ internal fun OverviewDecisionStage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

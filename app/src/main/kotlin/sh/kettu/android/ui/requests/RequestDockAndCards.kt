@@ -140,6 +140,7 @@ import sh.kettu.kit.model.describeFileAccessPath
 import sh.kettu.kit.model.inferFileAccessHomeDir
 import sh.kettu.kit.model.resolvePermissionRisk
 import kotlin.math.ceil
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 全部 15 种 ThreadRequest 底部回答停靠区（RequestDock）与 Home 卡片（InlinePendingRequestCard）
@@ -351,7 +352,7 @@ fun RequestDock(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(bodyScrollState),
+                        .kettuCouiVerticalScroll(bodyScrollState),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     AnimatedContent(
@@ -741,7 +742,7 @@ private fun PermissionRequestBody(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = if (compact) 220.dp else 280.dp)
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                 } else {
                     Modifier.fillMaxWidth()
                 }
@@ -964,7 +965,7 @@ internal fun QuestionsRequestBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = if (compact) 260.dp else 340.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 q.options.forEachIndexed { optIdx, choice ->
@@ -1110,7 +1111,7 @@ private fun PlanApprovalRequestBody(
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.planPaper)
                 .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(12.dp),
         ) {
             if (tab == "changes" && hasDiff) {
@@ -1192,7 +1193,7 @@ private fun PlanApprovalRequestBody(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = if (compact) 180.dp else 240.dp)
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                 } else {
                     Modifier.fillMaxWidth()
                 }
@@ -1326,7 +1327,7 @@ private fun ElicitationRequestBody(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = if (compact) 200.dp else 280.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .kettuCouiVerticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     elicitation.fields.forEach { field ->
@@ -1819,7 +1820,7 @@ private fun MemoryProposalRequestBody(
                     .heightIn(max = if (compact) 110.dp else 180.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.subtle)
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
                 KettuMarkdown(markdown = body)
@@ -3217,7 +3218,7 @@ internal fun CompactDiffPreview(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 240.dp)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
         } else {
             Modifier.fillMaxWidth()
         }
@@ -3760,7 +3761,7 @@ private fun BotChannelReplyRequestBody(
                     .heightIn(max = if (compact) 100.dp else 160.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.subtle)
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
                 Text(text = entry.body, style = KettuType.facts, color = colors.ink)

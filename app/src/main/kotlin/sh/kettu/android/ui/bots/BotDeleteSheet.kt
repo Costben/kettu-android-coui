@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -55,6 +54,7 @@ import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.kit.model.BotExportResult
 import sh.kettu.kit.model.BotView
 import java.io.File
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Dual-section Bot deletion sheet matching iOS `BotDeleteSheet.swift`:
@@ -145,7 +145,7 @@ fun BotDeleteSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

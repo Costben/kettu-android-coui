@@ -45,7 +45,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -124,6 +123,7 @@ import sh.kettu.kit.remote.AccountHost
 import sh.kettu.kit.remote.OwnRelay
 import sh.kettu.kit.remote.PairingCode
 import sh.kettu.kit.remote.ShortPairingCode
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 private const val GITHUB_REPO_URL = "https://github.com/KettuAI/Kettu"
 
@@ -1364,7 +1364,7 @@ private fun WelcomeStepLandingContent(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             Text(
                 text = KettuStrings.t("Welcome to Kettu"),
@@ -1441,7 +1441,7 @@ private fun WelcomeStepChooseMode(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OnboardingProgressRow(current = 1, total = totalSteps)
@@ -1692,7 +1692,7 @@ private fun WelcomeStepSignIn(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             OnboardingProgressRow(current = 2, total = 4)
             Spacer(Modifier.height(12.dp))
@@ -1827,7 +1827,7 @@ private fun WelcomeStepComputers(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             OnboardingProgressRow(current = 3, total = 4)
             Spacer(Modifier.height(12.dp))
@@ -2097,7 +2097,7 @@ private fun WelcomeStepInstall(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             OnboardingProgressRow(current = 3, total = if (localMode) 3 else 4)
             Spacer(Modifier.height(12.dp))
@@ -2317,7 +2317,7 @@ private fun WelcomeStepNotifications(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             OnboardingProgressRow(current = 4, total = 4)
             Spacer(Modifier.height(10.dp))
@@ -2458,7 +2458,7 @@ private fun WelcomeStepLocalNetwork(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             OnboardingProgressRow(current = 2, total = 3)
             Spacer(Modifier.height(12.dp))
@@ -2610,7 +2610,7 @@ private fun WelcomeStepPairOrDone(
                 .weight(1f)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
         ) {
             if (pairedCount == 0) {
                 OnboardingProgressRow(current = stepIndex, total = stepTotal)

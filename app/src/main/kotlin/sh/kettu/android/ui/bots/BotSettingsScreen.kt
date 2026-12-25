@@ -34,7 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -112,6 +111,7 @@ import sh.kettu.kit.model.Routine
 import sh.kettu.kit.model.menuAgents
 import java.util.Locale
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 private val DELIVERY_SECTION_REGEX = Regex("(?im)^#{1,3}\\s*(delivery|交付|交付规则)")
 
@@ -1205,7 +1205,7 @@ private fun BotRoleEditorSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                         .padding(14.dp),
                 ) {
                     if (roleText.isEmpty()) {
@@ -2399,7 +2399,7 @@ fun BotAddResourceSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

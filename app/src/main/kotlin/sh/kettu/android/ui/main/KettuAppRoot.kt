@@ -149,6 +149,7 @@ import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.RowDustHostOverlay
 import sh.kettu.android.ui.common.bottomSafeInsetPadding
 import sh.kettu.android.ui.common.closesOpenSwipe
@@ -1046,86 +1047,84 @@ private fun PhoneTabRootContent(
             }
 
             // Provide live backdrop locals only to sibling floating chrome outside the sampling source subtree.
-            CompositionLocalProvider(
-                LocalKettuHazeState provides hazeState,
-                LocalCouiContentBackdrop provides couiBackdrop,
-            ) {
-                InlineSearchHost(
-                    app = app,
-                    visible = searchOpen,
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    scope = searchScope,
-                    onScopeChange = { searchScope = it },
-                    topPadding = topBarOverlayPadding,
-                    onNavigate = onNavigate,
-                    couiBackdrop = searchBackdrop,
-                )
+            ProvideKettuCouiBackdrop(couiBackdrop) {
+                CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
+                    InlineSearchHost(
+                        app = app,
+                        visible = searchOpen,
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        scope = searchScope,
+                        onScopeChange = { searchScope = it },
+                        topPadding = topBarOverlayPadding,
+                        onNavigate = onNavigate,
+                        couiBackdrop = searchBackdrop,
+                    )
 
-                // The top bar itself is COUI-Kit's TopAppBarSurface with pure transparent progressive blur
-                // (no solid or tinted bar strip). While inline search is open it samples the search overlay's
-                // own backdrop so hidden tab content never bleeds through.
-                CompositionLocalProvider(
-                    LocalKettuHazeState provides if (searchOpen) null else hazeState,
-                    LocalCouiContentBackdrop provides if (searchOpen) searchBackdrop else couiBackdrop,
-                ) {
-                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-                        KeptPage(BAR_PAGE) {
-                            TabTopBar(
-                                app = app,
-                                home = section == AppSection.Home,
-                                onNavigate = onNavigate,
-                                searchOpen = searchOpen,
-                                searchQuery = searchQuery,
-                                onSearchQueryChange = { searchQuery = it },
-                                onSearchOpenChange = { open ->
-                                    searchOpen = open
-                                    if (!open) {
-                                        searchQuery = ""
-                                        searchScope = SearchScope.All
-                                    }
-                                },
-                                onSearchSubmit = submitSearch,
-                            )
+                    // The top bar itself is COUI-Kit's TopAppBarSurface with pure transparent progressive blur
+                    // (no solid or tinted bar strip). While inline search is open it samples the search overlay's
+                    // own backdrop so hidden tab content never bleeds through.
+                    ProvideKettuCouiBackdrop(if (searchOpen) searchBackdrop else couiBackdrop) {
+                        CompositionLocalProvider(LocalKettuHazeState provides if (searchOpen) null else hazeState) {
+                            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                                KeptPage(BAR_PAGE) {
+                                    TabTopBar(
+                                        app = app,
+                                        home = section == AppSection.Home,
+                                        onNavigate = onNavigate,
+                                        searchOpen = searchOpen,
+                                        searchQuery = searchQuery,
+                                        onSearchQueryChange = { searchQuery = it },
+                                        onSearchOpenChange = { open ->
+                                            searchOpen = open
+                                            if (!open) {
+                                                searchQuery = ""
+                                                searchScope = SearchScope.All
+                                            }
+                                        },
+                                        onSearchSubmit = submitSearch,
+                                    )
+                                }
+                            }
                         }
                     }
-                }
 
-                // Keep RootTabs mounted across search open/close so its COUI AGSL renderers are never recreated.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .unclippedAlphaLayer(
-                            alpha = (1f - tabsHideProgress).coerceIn(0f, 1f),
-                            translationY = with(density) { 24.dp.toPx() } * tabsHideProgress,
-                            outsetDp = 36.dp,
-                        )
-                        .then(
-                            if (searchOpen) {
-                                Modifier
-                                    .clearAndSetSemantics {}
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                awaitPointerEvent(PointerEventPass.Initial)
-                                                    .changes.forEach { it.consume() }
+                    // Keep RootTabs mounted across search open/close so its COUI AGSL renderers are never recreated.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .unclippedAlphaLayer(
+                                alpha = (1f - tabsHideProgress).coerceIn(0f, 1f),
+                                translationY = with(density) { 24.dp.toPx() } * tabsHideProgress,
+                                outsetDp = 36.dp,
+                            )
+                            .then(
+                                if (searchOpen) {
+                                    Modifier
+                                        .clearAndSetSemantics {}
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent(PointerEventPass.Initial)
+                                                        .changes.forEach { it.consume() }
+                                                }
                                             }
                                         }
-                                    }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    RootTabs(
-                        app = app,
-                        section = section,
-                        scroll = barScroll,
-                        ground = ground,
-                        onSelect = onSelectSection,
-                        onNewSession = onNewSession,
-                        onOpenOverview = { onNavigate(AppRoute.Overview) },
-                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        RootTabs(
+                            app = app,
+                            section = section,
+                            scroll = barScroll,
+                            ground = ground,
+                            onSelect = onSelectSection,
+                            onNewSession = onNewSession,
+                            onOpenOverview = { onNavigate(AppRoute.Overview) },
+                        )
+                    }
                 }
             }
         }

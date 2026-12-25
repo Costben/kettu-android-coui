@@ -47,6 +47,7 @@ import sh.kettu.kit.model.canSendNow
 import sh.kettu.kit.model.computeExpandedQueueMaxHeightDp
 import sh.kettu.kit.model.preview
 import sh.kettu.kit.model.summarizeCollapsedQueue
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Formats the primary preview text for a queued message, falling back cleanly to
@@ -380,6 +381,7 @@ private fun ExpandedQueuePanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxListHeight),
+            overscrollEffect = rememberCouiOverscrollEffect(),
         ) {
             itemsIndexed(
                 items = prompts,

@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -268,6 +267,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 1. HostManageScreen：统一分发 HostManagePage 全部 7 个管理子页面
@@ -605,7 +605,7 @@ private fun AddCustomAgentSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1023,7 +1023,7 @@ private fun HostHarnessesManagePage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .kettuCouiVerticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     target.installMethods.orEmpty().forEach { method ->
@@ -3189,7 +3189,7 @@ private fun PairedDeviceSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -5672,7 +5672,7 @@ internal fun MemoryEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -5953,7 +5953,7 @@ private fun MemoryImportSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -6582,7 +6582,7 @@ private fun HostSharingPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .kettuCouiVerticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     cfChoices.forEach { acc ->
@@ -8126,7 +8126,7 @@ fun AgentDetailScreen(
             Column(
                 modifier = Modifier
                     .heightIn(max = 340.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val entries: List<Pair<String?, String>> = listOf(
@@ -9191,7 +9191,7 @@ fun HostSettingsScreen(
             Column(
                 modifier = Modifier
                     .heightIn(max = 340.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val entries: List<Pair<String?, String>> = listOf(null to KettuStrings.t("Ask each time")) +

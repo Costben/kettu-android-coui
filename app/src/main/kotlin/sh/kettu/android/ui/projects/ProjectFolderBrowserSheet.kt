@@ -75,6 +75,7 @@ import sh.kettu.kit.model.HostFolderPath
 import sh.kettu.kit.model.HostFolderPlatform
 import sh.kettu.kit.model.HostFolderShortcut
 import sh.kettu.kit.model.PathCompletion
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Remote host folder browser with **New folder** creation (`fs.mkdir`), quick shortcuts
@@ -583,7 +584,7 @@ private fun ProjectFolderBrowserContent(
                     }
                 }
                 atDrives -> {
-                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth(), overscrollEffect = rememberCouiOverscrollEffect()) {
                         items(LazyListKeyUtils.deduplicateByKey(listedDrives.orEmpty()) { it }, key = { "drive:$it" }) { drive ->
                             Row(
                                 modifier = Modifier
@@ -615,7 +616,7 @@ private fun ProjectFolderBrowserContent(
                 }
                 else -> {
                     val entries = completion?.entries.orEmpty()
-                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth(), overscrollEffect = rememberCouiOverscrollEffect()) {
                         if (!editingPath && parentPath != null) {
                             item(key = "__parent") {
                                 Row(

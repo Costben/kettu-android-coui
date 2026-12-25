@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import sh.kettu.android.ui.common.ActionKind
 import sh.kettu.android.ui.common.ActionSize
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.kit.remote.KnownHostStore
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** What is said of paired computers whose records can't be read, beside [others] that can. */
 internal fun unreadComputersNote(unread: KnownHostStore.Unread, others: Boolean): String? {
@@ -56,7 +56,7 @@ internal fun HomeUnreadComputers(onRetry: () -> Unit, onPair: () -> Unit, onSett
     val colors = Palette.colors
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(horizontal = 44.dp),
+            Modifier.widthIn(max = 480.dp).kettuCouiVerticalScroll(rememberScrollState()).padding(horizontal = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             KettuIconView(KettuIcon.Alert, size = 28.dp, tint = colors.ink3)

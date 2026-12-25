@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import sh.kettu.android.ui.common.KettuProgressBar
 import androidx.compose.material3.Text
@@ -71,6 +70,7 @@ import sh.kettu.kit.model.FleetUpdateSummary
 import sh.kettu.kit.model.HostUpdateStatus
 import sh.kettu.kit.model.UpdateConfirmationAction
 import sh.kettu.kit.remote.KnownHost
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Top banner shown on [HostsListScreen] whenever paired computers (or this Android device) have
@@ -290,7 +290,7 @@ fun FleetUpdateSheetContent(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .heightIn(max = 520.dp)
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Strategy selector while updates are ready to start.

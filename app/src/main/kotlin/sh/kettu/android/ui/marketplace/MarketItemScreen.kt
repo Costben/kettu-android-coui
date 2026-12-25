@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -125,6 +124,7 @@ import sh.kettu.kit.model.StepBy
 import sh.kettu.kit.model.WorkflowOrigin
 import sh.kettu.kit.model.WorkflowEntry
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** MCP 服务器安装与 OAuth 登录流弹窗阶段模型（配置 -> 确认/等待浏览器或设备码 -> 就绪）。 */
 internal sealed interface McpInstallFlowStage {
@@ -2136,7 +2136,7 @@ internal fun MarketMcpInstallFlowSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

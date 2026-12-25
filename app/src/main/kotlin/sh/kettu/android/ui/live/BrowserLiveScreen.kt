@@ -97,6 +97,7 @@ import sh.kettu.kit.model.browserNewTab
 import sh.kettu.kit.model.browserReload
 import sh.kettu.kit.model.browserSelectTab
 import sh.kettu.kit.model.browserSetPageSize
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Dedicated Live Browser Page (D4 / `g6-live` & iOS PR #222 BrowserLiveView)
@@ -944,6 +945,7 @@ private fun BrowserAllTabsSheet(
             modifier = Modifier.fillMaxWidth().height(340.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            overscrollEffect = rememberCouiOverscrollEffect(),
         ) {
             items(tabs, key = { it.id }) { tab ->
                 val control = resolveControl(tab)

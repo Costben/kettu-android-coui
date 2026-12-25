@@ -71,6 +71,7 @@ import sh.kettu.kit.model.StepState
 import sh.kettu.kit.model.TaskView
 import sh.kettu.kit.model.ThreadEntry
 import sh.kettu.kit.model.ThreadState
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Clickable context chips rendered in the Decision Stage body (`Changes diff`, `Artifact`, `Recent thread`).
@@ -392,6 +393,7 @@ private fun ContextDiffTabBody(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
+        overscrollEffect = rememberCouiOverscrollEffect(),
     ) {
         if (diffFiles.isEmpty() && subject.delivery != null) {
             val d = subject.delivery
@@ -534,6 +536,7 @@ private fun ContextArtifactTabBody(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
+        overscrollEffect = rememberCouiOverscrollEffect(),
     ) {
         if (artifacts.size > 1) {
             item(key = "art_pills") {
@@ -696,6 +699,7 @@ private fun ContextThreadTabBody(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        overscrollEffect = rememberCouiOverscrollEffect(),
     ) {
         if (goal != null) {
             item(key = "goal") {

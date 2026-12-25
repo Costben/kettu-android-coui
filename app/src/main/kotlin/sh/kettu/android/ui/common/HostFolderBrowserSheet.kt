@@ -65,6 +65,7 @@ import sh.kettu.kit.model.HostFolderPath
 import sh.kettu.kit.model.HostFolderPlatform
 import sh.kettu.kit.model.HostFolderShortcut
 import sh.kettu.kit.model.PathCompletion
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 电脑文件夹浏览器（1:1 复刻 iOS HostFolderBrowser.swift）
@@ -738,6 +739,7 @@ private fun HostFolderBrowserContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(4.dp),
+                            overscrollEffect = rememberCouiOverscrollEffect(),
                         ) {
                             items(roots, key = { it }) { drive ->
                                 Row(
@@ -829,6 +831,7 @@ private fun HostFolderBrowserContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(4.dp),
+                        overscrollEffect = rememberCouiOverscrollEffect(),
                     ) {
                         items(folderItems, key = { it.path }) { item ->
                             val selected = item.path == pickedPath

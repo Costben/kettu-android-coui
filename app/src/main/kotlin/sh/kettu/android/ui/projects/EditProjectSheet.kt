@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -72,6 +71,7 @@ import sh.kettu.kit.model.FieldPatch
 import sh.kettu.kit.model.Project
 import sh.kettu.kit.model.ProjectIcon
 import sh.kettu.kit.model.ProjectRepository
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** Normalized `projects.update` payload produced by [EditProjectSheet]. */
 internal data class EditProjectPatch(
@@ -391,7 +391,7 @@ fun EditProjectSheet(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),

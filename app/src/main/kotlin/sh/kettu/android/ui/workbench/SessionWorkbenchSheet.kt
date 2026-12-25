@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -67,6 +66,7 @@ import sh.kettu.kit.model.PluginPanelId
 import sh.kettu.kit.model.SwarmStatus
 import sh.kettu.kit.model.collectPluginPanels
 import java.util.Locale
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 13-Tile Session Workbench Sheet (D1 / `g6-workbench` & `g6-live/swarm-wb.html`)
@@ -474,7 +474,7 @@ fun SessionWorkbenchContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

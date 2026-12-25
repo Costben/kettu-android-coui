@@ -41,7 +41,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import sh.kettu.android.ui.common.KettuProgressBar
@@ -158,6 +157,7 @@ import sh.kettu.kit.model.TextLines
 import java.io.File
 import java.util.Locale
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // Project File Browser (with CRUD) & Syntax-Highlighted File Viewer / Editor
@@ -1968,7 +1968,7 @@ fun FileViewerScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
+                                .kettuCouiVerticalScroll(rememberScrollState())
                                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (showBottomCapsule) 84.dp else 20.dp),
                         ) {
                             KettuMarkdown(

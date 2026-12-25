@@ -82,6 +82,7 @@ import android.graphics.BlendMode
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.ProvideCouiBackdrop
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.effect.CouiFloatingMaterial
@@ -126,6 +127,31 @@ val LocalKettuHazeState = compositionLocalOf<HazeState?> { null }
  * real-time ColorOS 17 backdrop glass on API 34+ without self-sampling.
  */
 val LocalCouiContentBackdrop = compositionLocalOf<CouiBackdrop?> { null }
+
+/**
+ * Provides a live [CouiBackdrop] to both [LocalCouiContentBackdrop] and COUI-Kit's official
+ * [ProvideCouiBackdrop] (for library components that read COUI's internal `LocalCouiBackdrop`).
+ * Only wrap sibling floating chrome — never wrap the sampling source subtree.
+ */
+@Composable
+fun ProvideKettuCouiBackdrop(
+    backdrop: CouiBackdrop?,
+    content: @Composable () -> Unit,
+) {
+    if (backdrop != null) {
+        ProvideCouiBackdrop(backdrop) {
+            CompositionLocalProvider(
+                LocalCouiContentBackdrop provides backdrop,
+                content = content,
+            )
+        }
+    } else {
+        CompositionLocalProvider(
+            LocalCouiContentBackdrop provides null,
+            content = content,
+        )
+    }
+}
 
 /**
  * Root window [CouiBackdrop] recorded behind modal bottom sheets and dialogs in [MainActivity],

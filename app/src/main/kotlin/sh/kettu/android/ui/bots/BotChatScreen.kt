@@ -45,7 +45,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -323,6 +322,7 @@ import sh.kettu.kit.model.activeSpeed
 import sh.kettu.kit.model.shownEffortLabel
 import sh.kettu.kit.model.switches
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Contact-style Bot coordinator chat screen:
@@ -3286,7 +3286,7 @@ private fun BotEmptyChatView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -3553,7 +3553,7 @@ private fun BotWorkApprovalDock(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(bodyScrollState),
+                        .kettuCouiVerticalScroll(bodyScrollState),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     when (mode) {

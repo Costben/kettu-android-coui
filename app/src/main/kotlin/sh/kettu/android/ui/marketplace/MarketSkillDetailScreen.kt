@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import sh.kettu.android.ui.common.KettuCheckbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -77,6 +76,7 @@ import sh.kettu.kit.model.SkillSource
 import sh.kettu.kit.model.SkillTerminalRow
 import sh.kettu.kit.model.SkillUpdateInfo
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // MarketSkillDetailScreen: Installed Skill page (Who can use it + Also in the
@@ -755,7 +755,7 @@ private fun SkillFilesViewerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(

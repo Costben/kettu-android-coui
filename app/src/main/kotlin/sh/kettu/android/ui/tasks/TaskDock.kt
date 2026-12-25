@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,6 +92,7 @@ import sh.kettu.kit.model.WorkflowOutcome
 import sh.kettu.kit.model.WorkflowStep
 import java.text.DateFormat
 import java.util.Date
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // Task Review Dock, Wait Pill, Ended Bar, Version Compare & Comments Sheets
@@ -406,7 +406,7 @@ internal fun TaskReviewDock(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(bodyScrollState),
+                        .kettuCouiVerticalScroll(bodyScrollState),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when (need) {
@@ -1112,7 +1112,7 @@ internal fun TaskDocumentCompareSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                         .padding(vertical = 8.dp),
                 ) {
                     diff.hunks.forEachIndexed { idx, hunk ->
@@ -1270,7 +1270,7 @@ internal fun TaskCommentsModalSheet(
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

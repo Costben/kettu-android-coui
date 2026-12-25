@@ -14,9 +14,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -134,6 +136,8 @@ import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.progressbar.ProgressBar as CouiProgressBar
 import com.itos.coui.radiobutton.CouiRadioButtonDefaults
 import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
+import com.itos.coui.scroll.couiVerticalScroll
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.search.CouiSearchBarDefaults
 import com.itos.coui.search.SearchBar as CouiSearchBar
 import com.itos.coui.search.rememberCouiSearchBarState
@@ -1928,5 +1932,29 @@ fun KettuPullToRefreshBox(
             }
         },
         content = content,
+    )
+}
+
+/**
+ * Drop-in replacement for [Modifier.verticalScroll] that wires COUI-Kit's [couiVerticalScroll]
+ * (elastic overscroll + paired ColorOS 17 fling physics), falling back to [verticalScroll] with
+ * [rememberCouiOverscrollEffect] when [reverseScrolling] is enabled.
+ */
+@Composable
+fun Modifier.kettuCouiVerticalScroll(
+    state: ScrollState,
+    enabled: Boolean = true,
+    reverseScrolling: Boolean = false,
+): Modifier = if (!reverseScrolling) {
+    couiVerticalScroll(
+        state = state,
+        enabled = enabled,
+    )
+} else {
+    verticalScroll(
+        state = state,
+        overscrollEffect = rememberCouiOverscrollEffect(),
+        enabled = enabled,
+        reverseScrolling = true,
     )
 }

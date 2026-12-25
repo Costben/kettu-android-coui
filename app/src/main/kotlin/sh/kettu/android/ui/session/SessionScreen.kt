@@ -56,7 +56,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -272,6 +271,7 @@ import sh.kettu.kit.model.sessionTitle
 import sh.kettu.kit.model.visibleUserText
 import java.io.File
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // Kettu 原生会话主屏幕（1:1 复刻 iOS SessionScreen / SessionBar / PlanStrip / SideChatSheet）
@@ -2961,7 +2961,7 @@ fun SessionScreen(
                     .heightIn(max = 340.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.codeBlock)
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
                 SelectionContainer {
@@ -3490,7 +3490,7 @@ private fun SessionTitleMenuSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -4073,7 +4073,7 @@ private fun SideChatSheet(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (entries.isEmpty()) {

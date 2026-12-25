@@ -1022,6 +1022,7 @@ private fun BotNotDoneSheet(
                     .fillMaxWidth()
                     .height(340.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 items(LazyListKeyUtils.deduplicateByKey(items) { it.id }, key = { "waiting_host_${it.id}" }) { req ->
                     BotTaskRequestRow(

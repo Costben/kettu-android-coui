@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
@@ -120,6 +119,7 @@ import sh.kettu.kit.model.running
 import sh.kettu.kit.model.withUrl
 import kotlin.math.roundToInt
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // McpServerDetailScreen: Single-page installed MCP server layout with D5
@@ -1511,7 +1511,7 @@ private fun McpToolDiffSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 MarketGroupedCard {
                     diffs.forEachIndexed { idx, diff ->
@@ -1732,7 +1732,7 @@ private fun McpActivitySheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 when {
                     loading -> MarketLoadingCard(KettuStrings.t("Loading activity…"))
@@ -1840,7 +1840,7 @@ private fun McpLogsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when {
@@ -1976,7 +1976,7 @@ private fun McpAdvancedSettingsSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 18.dp)
-                .verticalScroll(rememberScrollState()),
+                .kettuCouiVerticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             MarketSheetHeader(title = KettuStrings.t("Server settings"), onClose = onDismiss)
@@ -2231,7 +2231,7 @@ private fun McpTerminalAppsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 MarketGroupedCard {
                     rows.forEachIndexed { idx, row ->

@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +71,7 @@ import sh.kettu.kit.model.SwarmPendingApproval
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 private val LANE_ROW_HEIGHT: Dp = 48.dp
 private val BLOCK_VERTICAL_INSET: Dp = 10.dp
@@ -268,7 +268,7 @@ internal fun SwarmLanesCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxLanesGridHeight)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
             ) {
                 Box(
                     modifier = Modifier

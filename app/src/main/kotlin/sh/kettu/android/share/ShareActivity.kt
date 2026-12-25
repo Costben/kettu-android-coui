@@ -30,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,6 +89,7 @@ import sh.kettu.android.ui.newsession.reconcileNewSessionAgent
 import sh.kettu.android.ui.settings.createSecureScreenObserver
 import sh.kettu.kit.model.AgentStatus
 import java.net.URI
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * System share target (Android counterpart of the iOS KettuShare extension).
@@ -454,7 +454,7 @@ private fun ShareSheetScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -46,7 +46,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -181,6 +180,7 @@ import sh.kettu.kit.model.usesModelGroupPresentation
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 桌面同款 Model Picker 卡片、权限模式卡片与 SessionInfoSheet
@@ -906,7 +906,7 @@ fun ModelPickerSheet(
                                 .onSizeChanged { sz ->
                                     if (sz.height > 0) mainHeightPx = sz.height
                                 }
-                                .verticalScroll(rememberScrollState())
+                                .kettuCouiVerticalScroll(rememberScrollState())
                                 .padding(6.dp),
                         ) {
                             if (useGroupedMenu && headerSubtitle.isNotBlank()) {
@@ -1559,7 +1559,7 @@ fun ModelPickerSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .weight(1f)
-                                        .verticalScroll(rememberScrollState()),
+                                        .kettuCouiVerticalScroll(rememberScrollState()),
                                 ) {
                                     if (filteredSections.isEmpty()) {
                                         Text(
@@ -1743,7 +1743,7 @@ fun ModelPickerSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .weight(1f)
-                                        .verticalScroll(rememberScrollState()),
+                                        .kettuCouiVerticalScroll(rememberScrollState()),
                                 ) {
                                     if (filtered.isEmpty()) {
                                         Text(
@@ -1884,7 +1884,7 @@ fun ModelPickerSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f, fill = false)
-                                    .verticalScroll(rememberScrollState()),
+                                    .kettuCouiVerticalScroll(rememberScrollState()),
                             ) {
                                 val nowMs = System.currentTimeMillis().toDouble()
                                 filteredAgents.forEach { item ->
@@ -2396,7 +2396,7 @@ fun PermissionModeSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (locked) 0.5f else 1f)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(6.dp),
         ) {
             Text(
@@ -2700,7 +2700,7 @@ fun SessionInfoSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .kettuCouiVerticalScroll(rememberScrollState()),
                 ) {
                     listDetail.items.forEachIndexed { idx, item ->
                         if (idx > 0) HorizontalDivider(color = colors.lineSubtle, thickness = 0.5.dp)
@@ -2725,7 +2725,7 @@ fun SessionInfoSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.HorizontalDivider
@@ -76,6 +75,7 @@ import sh.kettu.kit.model.SshExecOutcome
 import sh.kettu.kit.model.SshExecPhase
 import sh.kettu.kit.model.SshServerTier
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 普通会话托管 SSH（Managed SSH）三类卡片与底部 RequestDock 交互体
@@ -1321,7 +1321,7 @@ private fun SshRolloutOutputPreview(
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.codeBlock)
                     .border(0.5.dp, colors.lineSubtle, RoundedCornerShape(10.dp))
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 SelectionContainer {
@@ -1543,7 +1543,7 @@ private fun SshNodeResultRow(item: SshExecNodeOutcome) {
                         .heightIn(max = 110.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(colors.codeBlock)
-                        .verticalScroll(rememberScrollState())
+                        .kettuCouiVerticalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     SelectionContainer {
@@ -1960,7 +1960,7 @@ private fun SshCommandCodeBlock(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxHeightDp.dp)
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(start = 10.dp, top = 9.dp, end = 36.dp, bottom = 9.dp),
             ) {
                 SelectionContainer {

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import sh.kettu.kit.model.PluginPanelEntry
 import sh.kettu.kit.model.PluginPanelId
 import sh.kettu.kit.model.collectPluginPanels
 import java.util.Locale
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // "Add a panel" Bottom Sheet (hi-fi `g6-live/plugin-add.html` & iOS AddPanelSheet)
@@ -58,7 +58,7 @@ fun AddPanelSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

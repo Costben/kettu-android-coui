@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -91,6 +90,8 @@ import sh.kettu.kit.model.menuAgents
 import sh.kettu.kit.remote.Relay
 import sh.kettu.kit.remote.RelayRegionService
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Worktree local draft configuration for New Session. */
 @Serializable
@@ -180,7 +181,7 @@ internal fun NewSessionComputerSheet(
                     cornerRadius = 16.dp,
                     padding = PaddingValues(0.dp),
                 ) {
-                    LazyColumn(modifier = Modifier.heightIn(max = 380.dp)) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 380.dp), overscrollEffect = rememberCouiOverscrollEffect()) {
                         items(filtered, key = { it.id }) { host ->
                             val idx = filtered.indexOf(host)
                             if (idx > 0) {
@@ -320,7 +321,7 @@ internal fun NewSessionProjectSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -609,7 +610,7 @@ internal fun NewSessionAgentSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -960,7 +961,7 @@ internal fun NewSessionMentionPopup(
             .background(colors.raised)
             .border(0.5.dp, colors.line, RoundedCornerShape(14.dp))
             .heightIn(max = 220.dp)
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(vertical = 6.dp),
     ) {
         if (loading && files.isEmpty() && visiblePlugins.isEmpty()) {
@@ -1270,7 +1271,7 @@ internal fun NewSessionWorktreeSheetContent(
                     DotMatrix(size = 16.dp, color = colors.fox, animated = true)
                 }
             } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 220.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 220.dp), overscrollEffect = rememberCouiOverscrollEffect()) {
                     if (localBranches.isNotEmpty()) {
                         item(key = "hdr_local") {
                             Text(

@@ -59,7 +59,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -225,6 +224,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Artifact 查看器内部模型
@@ -1837,7 +1838,7 @@ private fun DocumentArtifactView(
     Column(
         modifier = modifier
             .background(colors.desk)
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp, vertical = 14.dp),
     ) {
         KettuCard(
@@ -3712,6 +3713,7 @@ private fun VersionsBottomSheet(
                     .fillMaxWidth()
                     .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 items(LazyListKeyUtils.deduplicateByKey(versions) { it.version }, key = { it.version }) { ver ->
                     val selected = ver.version == shownVersion
@@ -3907,6 +3909,7 @@ private fun CommentsBottomSheet(
                     .fillMaxWidth()
                     .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 if (threads.isEmpty()) {
                     item {
@@ -4377,7 +4380,7 @@ private fun ShareBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

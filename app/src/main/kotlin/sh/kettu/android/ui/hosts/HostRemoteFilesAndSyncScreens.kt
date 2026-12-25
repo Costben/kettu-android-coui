@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,6 +98,7 @@ import sh.kettu.kit.model.HostFsRoot
 import java.io.File
 import java.util.UUID
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 通用文件导出/分享辅助 + 主机全盘文件浏览页 + E2EE 云同步管理页
@@ -463,7 +463,7 @@ internal fun HostFileBrowserScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 340.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .kettuCouiVerticalScroll(rememberScrollState()),
                 )
             }
         }

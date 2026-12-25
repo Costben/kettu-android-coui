@@ -77,6 +77,7 @@ import sh.kettu.kit.model.BotChannelTestResult
 import sh.kettu.kit.model.BotChannelView
 import sh.kettu.kit.model.BotView
 import java.util.Locale
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Dynamic plugin-based Bot channels management sheet.
@@ -185,6 +186,7 @@ fun BotChannelsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                 ) {
                     items(LazyListKeyUtils.deduplicateByKey(channels) { it.channelKey }, key = { "channel:${it.channelKey}" }) { channel ->
                         val binding = liveBot.channels?.get(channel.channelKey) ?: BotChannelBinding()

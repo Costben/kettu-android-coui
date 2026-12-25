@@ -95,6 +95,7 @@ import sh.kettu.kit.model.BotView
 import sh.kettu.kit.model.ConfigOption
 import sh.kettu.kit.model.PermissionScope
 import sh.kettu.kit.model.menuAgents
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Full Bot create / edit sheet aligned with iOS BotEditorSheet:
@@ -445,6 +446,7 @@ internal fun BotEditorSheet(
                     .weight(1f, fill = false),
                 contentPadding = PaddingValues(bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 // 1. Starter templates strip (create mode only)
                 if (!isEditing) {
@@ -1146,6 +1148,7 @@ private fun BotHarnessModelPickerSheet(
                     .weight(1f, fill = false),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
+                overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 // Agent selection card
                 item(key = "agents-list") {

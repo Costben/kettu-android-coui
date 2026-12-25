@@ -38,7 +38,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
-import com.itos.coui.theme.LocalCouiDarkTheme
+import com.itos.coui.theme.CouiColorScheme
+import com.itos.coui.theme.CouiPresets
+import com.itos.coui.theme.CouiTheme
+import com.itos.coui.theme.CouiTypography
 import sh.kettu.android.R
 import sh.kettu.android.system.KettuAppIcon
 import sh.kettu.android.ui.common.KettuPressIndication
@@ -417,6 +420,45 @@ private fun buildMaterialColorScheme(colors: KettuColors) = if (colors.isDark) {
     )
 }
 
+private fun buildCouiColorScheme(colors: KettuColors): CouiColorScheme {
+    val base = if (colors.isDark) CouiPresets.Dark else CouiPresets.Light
+    return base.copy(
+        accent = colors.control,
+        onAccent = colors.onFill,
+        surface = colors.card,
+        container = colors.subtle,
+        onSurface = colors.ink,
+        onSurfaceVariant = colors.ink2,
+        outlineVariant = colors.line,
+        accentOnSurface = colors.control,
+        menuSurface = colors.raised,
+        checkboxAccent = colors.control,
+        menuCheckboxAccent = colors.control,
+        background = colors.app,
+        card = colors.card,
+    )
+}
+
+private fun buildCouiTypography(
+    kettuTypography: KettuTypography,
+    activeFonts: ActiveThemeFonts,
+): CouiTypography {
+    val uiFont = activeFonts.ui ?: FontFamily.SansSerif
+    val headingFont = activeFonts.heading ?: uiFont
+    val proseFont = activeFonts.prose ?: uiFont
+    return CouiTypography(
+        body = kettuTypography.body,
+        label = kettuTypography.facts,
+        menuItem = kettuTypography.rowTitle,
+        chipLabelFontFamily = uiFont,
+        dialogTitleFontFamily = headingFont,
+        dialogMessageFontFamily = proseFont,
+        dialogButtonFontFamily = uiFont,
+        dialogInputFontFamily = uiFont,
+        dialogCounterFontFamily = uiFont,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KettuTheme(
@@ -471,6 +513,10 @@ fun KettuTheme(
         kettuMaterialTypography(activeFonts)
     }
     val m3Scheme = remember(colors) { buildMaterialColorScheme(colors) }
+    val couiScheme = remember(colors) { buildCouiColorScheme(colors) }
+    val couiTypography = remember(kettuTypography, activeFonts) {
+        buildCouiTypography(kettuTypography, activeFonts)
+    }
 
     // Text size and in-app DPI scale stay controlled by the user's Appearance settings; themes never override them.
     val currentDensity = LocalDensity.current
@@ -503,15 +549,22 @@ fun KettuTheme(
             colorScheme = m3Scheme,
             typography = typography,
         ) {
-            // Provided inside MaterialTheme so M3's default ripple does not override KettuPressIndication,
-            // and COUI-Kit tracks Kettu's in-app light/dark mode independently from the system setting.
-            CompositionLocalProvider(
-                LocalCouiDarkTheme provides isDark,
-                LocalCouiContourGlowEnabled provides true,
-                LocalIndication provides pressIndication,
-                LocalRippleConfiguration provides rippleConfig,
-                content = content,
-            )
+            // Wrap in official COUI-Kit CouiTheme so LocalCouiTheme, LocalCouiDarkTheme,
+            // LocalCouiContentColor, and LocalCouiTextStyle stay synchronized with Kettu's theme.
+            CouiTheme(
+                darkTheme = isDark,
+                colorScheme = couiScheme,
+                typography = couiTypography,
+            ) {
+                // Provided inside MaterialTheme + CouiTheme so M3's default ripple does not override
+                // KettuPressIndication and contour glow stays enabled globally.
+                CompositionLocalProvider(
+                    LocalCouiContourGlowEnabled provides true,
+                    LocalIndication provides pressIndication,
+                    LocalRippleConfiguration provides rippleConfig,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -529,6 +582,10 @@ fun KettuProtectedSurface(
     val isDark = Palette.colors.isDark
     val builtInColors = if (isDark) DarkKettuColors else LightKettuColors
     val m3Scheme = remember(isDark) { buildMaterialColorScheme(builtInColors) }
+    val couiScheme = remember(isDark) { buildCouiColorScheme(builtInColors) }
+    val couiTypography = remember {
+        buildCouiTypography(KettuTypography.BUILT_IN, ActiveThemeFonts.BUILT_IN)
+    }
     val pressIndication = remember(builtInColors.hover) { KettuPressIndication(builtInColors.hover) }
     val rippleConfig = remember(builtInColors.ink) {
         RippleConfiguration(color = builtInColors.ink, rippleAlpha = KettuSubtleRippleAlpha)
@@ -545,13 +602,18 @@ fun KettuProtectedSurface(
             colorScheme = m3Scheme,
             typography = KettuMaterialTypography,
         ) {
-            CompositionLocalProvider(
-                LocalCouiDarkTheme provides isDark,
-                LocalCouiContourGlowEnabled provides true,
-                LocalIndication provides pressIndication,
-                LocalRippleConfiguration provides rippleConfig,
-                content = content,
-            )
+            CouiTheme(
+                darkTheme = isDark,
+                colorScheme = couiScheme,
+                typography = couiTypography,
+            ) {
+                CompositionLocalProvider(
+                    LocalCouiContourGlowEnabled provides true,
+                    LocalIndication provides pressIndication,
+                    LocalRippleConfiguration provides rippleConfig,
+                    content = content,
+                )
+            }
         }
     }
 }

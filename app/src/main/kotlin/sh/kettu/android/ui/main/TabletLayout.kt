@@ -37,7 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -104,6 +103,8 @@ import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.kit.model.PluginPanelId
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // Adaptive Tablet Width Thresholds & Layout Geometry
@@ -1842,7 +1843,7 @@ fun DefaultTabletWorkbenchGrid(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .kettuCouiVerticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -2502,6 +2503,7 @@ private fun ShortcutsGroupList(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(bottom = 12.dp),
+        overscrollEffect = rememberCouiOverscrollEffect(),
     ) {
         grouped.forEach { (category, entries) ->
             item(key = "group_${category.name}") {

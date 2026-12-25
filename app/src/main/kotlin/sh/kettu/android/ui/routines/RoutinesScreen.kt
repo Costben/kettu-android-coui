@@ -162,6 +162,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToLong
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // 跨页面草稿暂存（用于空态模板套用与任务复制跳转新建页）
@@ -1494,7 +1495,7 @@ private fun RoutinesEmptyState(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (embeddedInScroll) Modifier else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+            .then(if (embeddedInScroll) Modifier else Modifier.fillMaxSize().kettuCouiVerticalScroll(rememberScrollState()))
             .padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -2848,7 +2849,7 @@ fun NewRoutineScreen(
                 .fillMaxSize()
                 .couiBackdrop(newRoutineBackdrop)
                 .background(colors.desk)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(top = newRoutineTopBarHeightDp + 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -3853,7 +3854,7 @@ private fun ProjectPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -3945,7 +3946,7 @@ private fun AgentPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

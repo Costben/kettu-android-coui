@@ -84,6 +84,7 @@ import sh.kettu.kit.model.ProjectIconColor
 import sh.kettu.kit.model.ProjectIconName
 import java.util.Locale
 import kotlin.math.min
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Metadata for one curated built-in project icon in the picker catalog. */
 data class ProjectIconOption(
@@ -963,6 +964,7 @@ fun ProjectIconPickerSheet(
                             contentPadding = PaddingValues(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
+                            overscrollEffect = rememberCouiOverscrollEffect(),
                         ) {
                             items(filteredIcons, key = { it.name.wireName }) { option ->
                                 val isSelected = (draft as? ProjectIcon.Icon)?.value == option.name
@@ -1085,6 +1087,7 @@ fun ProjectIconPickerSheet(
                         contentPadding = PaddingValues(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
+                        overscrollEffect = rememberCouiOverscrollEffect(),
                     ) {
                         items(ProjectIconCatalog.curatedEmojis, key = { it }) { emoji ->
                             val isSelected = (draft as? ProjectIcon.Emoji)?.value == emoji

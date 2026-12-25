@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import sh.kettu.kit.model.PluginSource
 import sh.kettu.kit.model.PublishPlan
 import sh.kettu.kit.model.PublishResult
 import sh.kettu.kit.model.PublishVisibility
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 // ============================================================================
 // MarketPublishWizardSheet: 3-step Publish bottom sheet (1 Choose > 2 Check > 3 Done)
@@ -239,7 +239,7 @@ internal fun MarketPublishWizardSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .kettuCouiVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (step) {

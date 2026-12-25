@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -94,6 +93,7 @@ import sh.kettu.kit.model.ThreadRequest
 import java.io.File
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** A drafted problem report opened in the editor before sending or saving locally. */
 data class ProblemReportDraft(
@@ -653,7 +653,7 @@ fun EditProblemReportSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -765,7 +765,7 @@ fun EditProblemReportSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 260.dp)
-                                .verticalScroll(rememberScrollState()),
+                                .kettuCouiVerticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             preview.files.forEachIndexed { idx, file ->

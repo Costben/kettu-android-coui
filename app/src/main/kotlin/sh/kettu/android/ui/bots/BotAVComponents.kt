@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -87,6 +86,7 @@ import sh.kettu.kit.model.SessionSummary
 import sh.kettu.kit.model.parsePluginMemoryBackendId
 import java.time.LocalDate
 import java.time.ZoneId
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /**
  * Centered Bot A·V profile header shared by [BotPageScreen] and [BotColumnSheet]
@@ -1085,7 +1085,7 @@ fun BotChatSwitcherSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .heightIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1450,7 +1450,7 @@ fun BotColumnSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .heightIn(max = 680.dp)
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

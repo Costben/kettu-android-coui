@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +52,7 @@ import sh.kettu.kit.model.PermissionScope
 import sh.kettu.kit.model.Routine
 import sh.kettu.kit.model.RoutineChangeEntry
 import java.util.Locale
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** Ordered settings rows shown on a routine confirmation card. */
 internal enum class RoutineChangeField {
@@ -766,7 +766,7 @@ private fun RoutineChangeDetailedBody(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 260.dp)
-            .verticalScroll(rememberScrollState()),
+            .kettuCouiVerticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Column(

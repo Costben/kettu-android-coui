@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -114,6 +113,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 // ============================================================================
 // 1. Session Outline Sheet (`g3-session/outline.html`)
@@ -192,6 +193,7 @@ internal fun SessionOutlineSheet(
                         .fillMaxWidth()
                         .heightIn(max = 440.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
+                    overscrollEffect = rememberCouiOverscrollEffect(),
                 ) {
                     itemsIndexed(filtered, key = { _, pair -> pair.second.entryId }) { _, (number, entry) ->
                         val headline = entry.title?.takeIf { it.isNotBlank() } ?: entry.text
@@ -387,7 +389,7 @@ internal fun SessionBranchesSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .kettuCouiVerticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         nodes.forEach { node ->
@@ -714,7 +716,7 @@ internal fun SessionExportSheet(
                     .clip(RoundedCornerShape(12.dp))
                     .background(colors.codeBlock)
                     .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(12.dp),
             ) {
                 SelectionContainer {
@@ -1154,7 +1156,7 @@ internal fun SessionDelegateSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .kettuCouiVerticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
