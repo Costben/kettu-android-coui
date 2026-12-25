@@ -1953,24 +1953,29 @@ fun ModelPickerSheet(
                                                 },
                                             )
                                         }
-                                        Text(
-                                            text = item.name,
-                                            style = KettuType.rowTitle.copy(
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Medium,
-                                            ),
-                                            color = colors.ink,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        Column(
                                             modifier = Modifier.weight(1f),
-                                        )
-                                        if (warnTag != null) {
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
                                             Text(
-                                                text = warnTag.first,
-                                                style = KettuType.facts.copy(fontSize = 12.5.sp).tabular,
-                                                color = if (warnTag.second) colors.dangerStrong else colors.warning,
+                                                text = item.name,
+                                                style = KettuType.rowTitle.copy(
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                ),
+                                                color = colors.ink,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
+                                            if (warnTag != null) {
+                                                Text(
+                                                    text = warnTag.first,
+                                                    style = KettuType.facts.copy(fontSize = 12.sp).tabular,
+                                                    color = if (warnTag.second) colors.dangerStrong else colors.warning,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
                                         }
                                         if (isCurrent) {
                                             KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.control)

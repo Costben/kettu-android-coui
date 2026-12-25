@@ -35,14 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import sh.kettu.android.app.HostModel
@@ -62,12 +60,13 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
-import sh.kettu.android.ui.common.PlainTextField
 import sh.kettu.android.ui.common.ProjectIconMark
-import sh.kettu.android.ui.common.clearsField
+import sh.kettu.android.ui.common.bleedHorizontal
+import sh.kettu.android.ui.common.keepsFocus
 import sh.kettu.android.ui.common.rememberKept
 import sh.kettu.android.ui.common.rememberKeptOpen
 import sh.kettu.android.ui.common.rememberKeptScope
@@ -91,7 +90,6 @@ import sh.kettu.kit.remote.Relay
 import sh.kettu.kit.remote.RelayRegionService
 import kotlin.math.roundToInt
 import sh.kettu.android.ui.common.kettuCouiVerticalScroll
-import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /** Worktree local draft configuration for New Session. */
 @Serializable
@@ -704,7 +702,7 @@ internal fun NewSessionAgentSheet(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
                                 text = title,
@@ -724,6 +722,14 @@ internal fun NewSessionAgentSheet(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (usageTag != null) {
+                                KettuTag(
+                                    text = usageTag.first,
+                                    color = if (usageTag.second) colors.dangerStrong else colors.warning,
+                                    background = if (usageTag.second) colors.dangerTint else colors.warningTint,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                         }
 
                         if (isUsable && status.id == configuredDefaultAgentId && !needsSignIn) {
@@ -731,13 +737,6 @@ internal fun NewSessionAgentSheet(
                                 text = KettuStrings.t("Default"),
                                 color = colors.ink3,
                                 background = colors.subtle,
-                            )
-                        }
-                        if (usageTag != null) {
-                            KettuTag(
-                                text = usageTag.first,
-                                color = if (usageTag.second) colors.dangerStrong else colors.warning,
-                                background = if (usageTag.second) colors.dangerTint else colors.warningTint,
                             )
                         }
 
@@ -1119,18 +1118,25 @@ internal fun NewSessionWorktreeSheetContent(
             .filter { q.isEmpty() || it.name.lowercase().contains(q) }
     }
 
+    val overscroll = rememberCouiOverscrollEffect()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .imePadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
                 text = KettuStrings.t("Where it works"),
-                style = KettuType.navTitle,
+                style = KettuType.navTitle.copy(fontSize = 18.sp),
                 color = colors.ink,
                 modifier = Modifier.weight(1f),
             )
@@ -1153,44 +1159,57 @@ internal fun NewSessionWorktreeSheetContent(
         )
 
         if (!choice.enabled) {
-            Text(
-                text = KettuStrings.t("Work directly in the project's current folder and branch."),
-                style = KettuType.facts,
-                color = colors.ink2,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
+            KettuCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 16.dp,
+                padding = PaddingValues(14.dp),
+            ) {
+                Text(
+                    text = KettuStrings.t("Work directly in the project's current folder and branch."),
+                    style = KettuType.facts,
+                    color = colors.ink2,
+                )
+            }
         } else {
             if (uncommitted > 0) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.warningTint)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                KettuCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    backgroundColor = colors.warningTint,
+                    cornerRadius = 16.dp,
+                    padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    KettuIconView(icon = KettuIcon.Alert, size = 15.dp, tint = colors.warning)
-                    SelectionContainer(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = KettuStrings.tf(
-                                "%lld uncommitted changes in the local folder won't be copied to the worktree.",
-                                uncommitted,
-                            ),
-                            style = KettuType.facts,
-                            color = colors.warning,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        KettuIconView(icon = KettuIcon.Alert, size = 15.dp, tint = colors.warning)
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = KettuStrings.tf(
+                                    "%lld uncommitted changes in the local folder won't be copied to the worktree.",
+                                    uncommitted,
+                                ),
+                                style = KettuType.facts,
+                                color = colors.warning,
+                            )
+                        }
                     }
                 }
             }
 
             // Branch name with template prefix/suffix and purple Auto badge
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
+                    modifier = Modifier.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(text = KettuStrings.t("Branch"), style = KettuType.section, color = colors.ink3)
+                    Text(
+                        text = KettuStrings.t("Branch"),
+                        style = KettuType.section.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = colors.ink3,
+                    )
                     if (choice.customSlug.isBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1205,146 +1224,179 @@ internal fun NewSessionWorktreeSheetContent(
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.subtle)
-                        .border(
-                            0.8.dp,
-                            if (validationError != null) colors.dangerStrong else colors.line,
-                            RoundedCornerShape(10.dp),
-                        )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (prefix.isNotEmpty() && choice.customSlug.isNotBlank()) {
-                        Text(text = prefix, style = KettuType.code, color = colors.ink3)
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (choice.customSlug.isEmpty()) {
-                            Text(
-                                text = KettuStrings.t("Auto-named from first message"),
-                                style = KettuType.facts,
-                                color = colors.faint,
-                            )
-                        }
-                        PlainTextField(
-                            name = "branch",
-                            value = choice.customSlug,
-                            onValueChange = { onChange(choice.copy(customSlug = it)) },
-                            singleLine = true,
-                            textStyle = KettuType.code.copy(color = colors.ink),
-                            cursorBrush = SolidColor(colors.control),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (suffix.isNotEmpty() && choice.customSlug.isNotBlank()) {
-                        Text(text = suffix, style = KettuType.code, color = colors.ink3)
-                    }
-                }
-                if (validationError != null) {
-                    SelectionContainer {
-                        Text(
-                            text = KettuStrings.tf("Invalid branch name: %@", validationError),
-                            style = KettuType.tag,
-                            color = colors.dangerStrong,
-                        )
-                    }
-                }
+                KettuFormTextField(
+                    value = choice.customSlug,
+                    onValueChange = { onChange(choice.copy(customSlug = it)) },
+                    placeholder = KettuStrings.t("Auto-named from first message"),
+                    mono = true,
+                    singleLine = true,
+                    isError = validationError != null,
+                    supportingText = validationError?.let { KettuStrings.tf("Invalid branch name: %@", it) },
+                    containerColor = colors.card,
+                    prefix = if (prefix.isNotEmpty() && choice.customSlug.isNotBlank()) {
+                        { Text(text = prefix, style = KettuType.code, color = colors.ink3) }
+                    } else null,
+                    trailing = if (suffix.isNotEmpty() && choice.customSlug.isNotBlank()) {
+                        { Text(text = suffix, style = KettuType.code, color = colors.ink3) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().keepsFocus("branch"),
+                )
             }
 
-            Text(text = KettuStrings.t("Based on"), style = KettuType.section, color = colors.ink3)
-            PickerSearchField(
-                query = branchFilter,
-                onQueryChange = { branchFilter = it },
-                placeholder = KettuStrings.t("Filter branches…"),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = KettuStrings.t("Based on"),
+                    style = KettuType.section.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                    color = colors.ink3,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                PickerSearchField(
+                    query = branchFilter,
+                    onQueryChange = { branchFilter = it },
+                    placeholder = KettuStrings.t("Filter branches…"),
+                )
+            }
 
             if (loading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(84.dp),
-                    contentAlignment = Alignment.Center,
+                KettuCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    padding = PaddingValues(0.dp),
                 ) {
-                    DotMatrix(size = 16.dp, color = colors.fox, animated = true)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(84.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DotMatrix(size = 16.dp, color = colors.fox, animated = true)
+                    }
                 }
             } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 220.dp), overscrollEffect = rememberCouiOverscrollEffect()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 260.dp),
+                    overscrollEffect = overscroll,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     if (localBranches.isNotEmpty()) {
-                        item(key = "hdr_local") {
-                            Text(
-                                text = KettuStrings.t("Local branches"),
-                                style = KettuType.tag,
-                                color = colors.ink3,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
-                        items(localBranches, key = { "loc/${it.name}" }) { b ->
-                            val picked = choice.base == b.name
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onChange(choice.copy(base = b.name)) }
-                                    .padding(horizontal = 8.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuIconView(icon = KettuIcon.Branch, size = 14.dp, tint = colors.ink2)
+                        item(key = "sec_local") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = b.name,
-                                    style = KettuType.code,
-                                    color = colors.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
+                                    text = KettuStrings.t("Local branches"),
+                                    style = KettuType.section.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                    color = colors.ink3,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
                                 )
-                                if (b.current) {
-                                    KettuTag(
-                                        text = KettuStrings.t("Current (branch)"),
-                                        color = colors.control,
-                                        background = colors.controlTint,
-                                    )
-                                }
-                                if (picked) {
-                                    KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
+                                KettuCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 16.dp,
+                                    padding = PaddingValues(0.dp),
+                                ) {
+                                    localBranches.forEachIndexed { idx, b ->
+                                        if (idx > 0) {
+                                            HorizontalDivider(
+                                                thickness = 0.5.dp,
+                                                color = colors.lineSubtle,
+                                                modifier = Modifier.padding(start = 42.dp),
+                                            )
+                                        }
+                                        val picked = choice.base == b.name
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clickable { onChange(choice.copy(base = b.name)) }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.width(18.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                KettuIconView(icon = KettuIcon.Branch, size = 15.dp, tint = colors.ink2)
+                                            }
+                                            Text(
+                                                text = b.name,
+                                                style = KettuType.code.copy(
+                                                    fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                                                ),
+                                                color = colors.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (b.current) {
+                                                KettuTag(
+                                                    text = KettuStrings.t("Current (branch)"),
+                                                    color = colors.control,
+                                                    background = colors.controlTint,
+                                                )
+                                            }
+                                            if (picked) {
+                                                KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                     if (remoteBranches.isNotEmpty()) {
-                        item(key = "hdr_remote") {
-                            Text(
-                                text = KettuStrings.t("Remote branches"),
-                                style = KettuType.tag,
-                                color = colors.ink3,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-                            )
-                        }
-                        items(remoteBranches, key = { "rem/${it.name}" }) { b ->
-                            val picked = choice.base == b.name
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onChange(choice.copy(base = b.name)) }
-                                    .padding(horizontal = 8.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                KettuIconView(icon = KettuIcon.Cloud, size = 14.dp, tint = colors.ink3)
+                        item(key = "sec_remote") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = b.name,
-                                    style = KettuType.code,
-                                    color = colors.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
+                                    text = KettuStrings.t("Remote branches"),
+                                    style = KettuType.section.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                    color = colors.ink3,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
                                 )
-                                if (picked) {
-                                    KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
+                                KettuCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 16.dp,
+                                    padding = PaddingValues(0.dp),
+                                ) {
+                                    remoteBranches.forEachIndexed { idx, b ->
+                                        if (idx > 0) {
+                                            HorizontalDivider(
+                                                thickness = 0.5.dp,
+                                                color = colors.lineSubtle,
+                                                modifier = Modifier.padding(start = 42.dp),
+                                            )
+                                        }
+                                        val picked = choice.base == b.name
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clickable { onChange(choice.copy(base = b.name)) }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.width(18.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                KettuIconView(icon = KettuIcon.Cloud, size = 15.dp, tint = colors.ink3)
+                                            }
+                                            Text(
+                                                text = b.name,
+                                                style = KettuType.code.copy(
+                                                    fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                                                ),
+                                                color = colors.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (picked) {
+                                                KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1353,27 +1405,31 @@ internal fun NewSessionWorktreeSheetContent(
             }
         }
 
-        // Worktree settings… entry (matches hi-fi g2-new/where.html)
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        Row(
+        // Worktree settings… entry (matches COUI grouped action card style)
+        KettuCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(onClick = onOpenWorktreeSettings)
-                .padding(horizontal = 4.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .clickable(onClick = onOpenWorktreeSettings),
+            cornerRadius = 16.dp,
+            padding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
         ) {
-            KettuIconView(icon = KettuIcon.Sliders, size = 17.dp, tint = colors.iconInk)
-            Text(
-                text = KettuStrings.t("Worktree settings…"),
-                style = KettuType.rowTitle,
-                color = colors.ink,
-                modifier = Modifier.weight(1f),
-            )
-            KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                    KettuIconView(icon = KettuIcon.Sliders, size = 18.dp, tint = colors.iconInk)
+                }
+                Text(
+                    text = KettuStrings.t("Worktree settings…"),
+                    style = KettuType.rowTitle,
+                    color = colors.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
+            }
         }
-        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -1428,6 +1484,7 @@ private fun PickerSearchField(
         query = query,
         onQueryChange = onQueryChange,
         placeholder = placeholder,
-        surfaceColor = Palette.colors.card,
+        modifier = Modifier.bleedHorizontal(16.dp),
+        surfaceColor = Palette.colors.desk,
     )
 }

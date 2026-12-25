@@ -85,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -96,6 +97,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -1718,6 +1720,7 @@ fun KettuSearchField(
     var expanded by rememberKeptState("search_expanded") { initialExpanded }
     val searchBarState = rememberCouiSearchBarState(expanded || query.isNotEmpty())
     val searchBackdrop = rememberCouiBackdrop()
+    val scratchLayer = rememberGraphicsLayer()
     val searchColors = CouiSearchBarDefaults.colors(dark = colors.isDark)
 
     // Keep the search bar in a fixed composition slot so toggling loading or trailing never recreates focus/IME state.
@@ -1726,9 +1729,16 @@ fun KettuSearchField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.weight(1f)) {
+            // Record the backdrop color into an offscreen scratch layer without drawing it onto the
+            // parent surface, preventing an opaque rectangular patch around the capsule over frosted sheets.
             Box(
                 modifier = Modifier
                     .matchParentSize()
+                    .drawWithContent {
+                        if (size.width >= 1f && size.height >= 1f) {
+                            scratchLayer.record { this@drawWithContent.drawContent() }
+                        }
+                    }
                     .couiBackdrop(searchBackdrop)
                     .background(surfaceColor),
             )
