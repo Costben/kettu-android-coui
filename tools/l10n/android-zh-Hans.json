@@ -3142,5 +3142,9 @@
   "Verification failed. Try again.": "身份验证未通过，请重试。",
   "Storage permission denied. Screenshot not saved.": "未授予存储权限，截图未保存。",
   "Media cache": "媒体缓存",
-  "Cached audio and video in threads": "会话中缓存的音频与视频"
+  "Cached audio and video in threads": "会话中缓存的音频与视频",
+  "In %@ time zone.": "按 %@ 时区。",
+  "In %@’s time zone (%@).": "按 %1$@ 的时区（%2$@）。",
+  "Preview uses this phone's time zone (%@); %@ didn't report its time zone.": "预览与校验按此手机时区（%1$@）计算；%2$@ 未上报时区。",
+  "Preview uses this phone's time zone (%@).": "预览与校验按此手机时区（%@）计算。"
 }

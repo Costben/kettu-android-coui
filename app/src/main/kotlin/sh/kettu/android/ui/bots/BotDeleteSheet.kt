@@ -50,6 +50,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.common.sanitizeExportFileName
@@ -243,7 +244,10 @@ fun BotDeleteSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { keepSessions = !keepSessions }
+                        .kettuSwitchRow(
+                            checked = keepSessions,
+                            onCheckedChange = { keepSessions = it },
+                        )
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -260,7 +264,7 @@ fun BotDeleteSheet(
                             color = colors.ink3,
                         )
                     }
-                    KettuSwitch(checked = keepSessions, onCheckedChange = { keepSessions = it })
+                    KettuSwitch(checked = keepSessions, onCheckedChange = { keepSessions = it }, decorative = true)
                 }
             }
 

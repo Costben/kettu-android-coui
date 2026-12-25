@@ -68,6 +68,7 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.settings.formatByteSize
 import sh.kettu.android.ui.settings.formatPlanStorage
@@ -704,8 +705,16 @@ fun HostCloudSyncScreen(
                 item(key = "sync_status") {
                     KettuCard(modifier = Modifier.fillMaxWidth()) {
                         if (st.keyInitialized) {
+                            val onToggleSync: (Boolean) -> Unit = { on ->
+                                mutateToggle(
+                                    key = "syncEnabled",
+                                    optimistic = { cur -> cur.copy(enabled = on) },
+                                ) { host.client.setSyncEnabled(on) }
+                            }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .kettuSwitchRow(checked = st.enabled, onCheckedChange = onToggleSync),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -723,12 +732,8 @@ fun HostCloudSyncScreen(
                                 }
                                 KettuSwitch(
                                     checked = st.enabled,
-                                    onCheckedChange = { on ->
-                                        mutateToggle(
-                                            key = "syncEnabled",
-                                            optimistic = { cur -> cur.copy(enabled = on) },
-                                        ) { host.client.setSyncEnabled(on) }
-                                    },
+                                    onCheckedChange = onToggleSync,
+                                    decorative = true,
                                 )
                             }
                             if (!st.error.isNullOrBlank()) {
@@ -996,9 +1001,20 @@ fun HostCloudSyncScreen(
                             allCore.forEachIndexed { idx, (key, label) ->
                                 if (idx > 0) HostCardDivider()
                                 val checked = st.coreDomains[key] ?: false
+                                val onToggleDomain: (Boolean) -> Unit = { on ->
+                                    mutateToggle(
+                                        key = "coreDomain:$key",
+                                        optimistic = { cur -> cur.copy(coreDomains = cur.coreDomains + (key to on)) },
+                                    ) { host.client.setSyncDomain(key, on) }
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .kettuSwitchRow(
+                                            checked = checked,
+                                            enabled = st.enabled,
+                                            onCheckedChange = onToggleDomain,
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1007,12 +1023,8 @@ fun HostCloudSyncScreen(
                                     KettuSwitch(
                                         checked = checked,
                                         enabled = st.enabled,
-                                        onCheckedChange = { on ->
-                                            mutateToggle(
-                                                key = "coreDomain:$key",
-                                                optimistic = { cur -> cur.copy(coreDomains = cur.coreDomains + (key to on)) },
-                                            ) { host.client.setSyncDomain(key, on) }
-                                        },
+                                        onCheckedChange = onToggleDomain,
+                                        decorative = true,
                                     )
                                 }
                             }
@@ -1032,9 +1044,20 @@ fun HostCloudSyncScreen(
                             allOpt.forEachIndexed { idx, (key, label) ->
                                 if (idx > 0) HostCardDivider()
                                 val checked = st.optionalDomains[key] ?: false
+                                val onToggleOptDomain: (Boolean) -> Unit = { on ->
+                                    mutateToggle(
+                                        key = "optDomain:$key",
+                                        optimistic = { cur -> cur.copy(optionalDomains = cur.optionalDomains + (key to on)) },
+                                    ) { host.client.setSyncDomain(key, on) }
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .kettuSwitchRow(
+                                            checked = checked,
+                                            enabled = st.enabled,
+                                            onCheckedChange = onToggleOptDomain,
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1043,12 +1066,8 @@ fun HostCloudSyncScreen(
                                     KettuSwitch(
                                         checked = checked,
                                         enabled = st.enabled,
-                                        onCheckedChange = { on ->
-                                            mutateToggle(
-                                                key = "optDomain:$key",
-                                                optimistic = { cur -> cur.copy(optionalDomains = cur.optionalDomains + (key to on)) },
-                                            ) { host.client.setSyncDomain(key, on) }
-                                        },
+                                        onCheckedChange = onToggleOptDomain,
+                                        decorative = true,
                                     )
                                 }
                             }
