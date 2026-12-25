@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import sh.kettu.android.ui.common.HorizontalDivider
+import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.shape.CouiShape
 import sh.kettu.android.ui.common.KettuCard
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +82,7 @@ import sh.kettu.kit.model.BotWebhookAnswerStatus
 import sh.kettu.kit.model.BotWebhookAuthMode
 import sh.kettu.kit.model.BotWebhookInput
 import sh.kettu.kit.model.BotWebhookSecretResult
+import sh.kettu.kit.model.PluginSetting
 import sh.kettu.kit.model.PluginText
 import sh.kettu.kit.model.cleanBotWebhookAuthHeader
 import sh.kettu.kit.model.isValidBotWebhookAuthHeaderInput
@@ -511,7 +514,7 @@ fun BotChannelEntryScreen(
             item(key = "ch_behavior") {
                 BotFormSectionCard(
                     title = KettuStrings.t("Behavior & safety"),
-                    footer = KettuStrings.t("External channels are capped at Commands and never grant Full access."),
+                    footer = KettuStrings.t("Full access lets the owner’s messages act right away, without asking first."),
                 ) {
                     Row(
                         modifier = Modifier
@@ -644,10 +647,9 @@ private fun BotChannelConnectSheet(
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
     val fields = channel.connection?.fields.orEmpty()
-    val existingValues = channel.connection(bot.id)?.fields.orEmpty()
     val values = remember(channel.channelKey, bot.id) {
         mutableStateMapOf<String, String>().apply {
-            fields.forEach { f -> put(f.key, existingValues[f.key].orEmpty()) }
+            channel.connection?.let { putAll(it.startingValues(channel.connection(bot.id))) }
         }
     }
     var saving by remember { mutableStateOf(false) }
@@ -693,16 +695,25 @@ private fun BotChannelConnectSheet(
                         style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
                         color = colors.ink,
                     )
-                    KettuFormTextField(
-                        value = values[field.key].orEmpty(),
-                        onValueChange = { values[field.key] = it },
-                        mono = true,
-                        secret = field.isSecret,
-                        singleLine = true,
-                        containerColor = colors.card,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        textStyle = KettuType.code.copy(fontSize = 13.sp, color = colors.ink),
-                    )
+                    if (field.isSelect) {
+                        ConnectionChoiceField(
+                            field = field,
+                            value = values[field.key].orEmpty(),
+                            locale = locale,
+                            onPick = { values[field.key] = it },
+                        )
+                    } else {
+                        KettuFormTextField(
+                            value = values[field.key].orEmpty(),
+                            onValueChange = { values[field.key] = it },
+                            mono = true,
+                            secret = field.isSecret,
+                            singleLine = true,
+                            containerColor = colors.card,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            textStyle = KettuType.code.copy(fontSize = 13.sp, color = colors.ink),
+                        )
+                    }
                     if (!desc.isNullOrBlank()) {
                         Text(text = desc, style = KettuType.tag, color = colors.ink3)
                     }
@@ -736,6 +747,55 @@ private fun BotChannelConnectSheet(
                 },
             )
         }
+    }
+}
+
+/** A field whose plugin lists its values, such as the region a service runs in. */
+@Composable
+private fun ConnectionChoiceField(
+    field: PluginSetting,
+    value: String,
+    locale: String,
+    onPick: (String) -> Unit,
+) {
+    val colors = Palette.colors
+    val options = field.options.orEmpty()
+    val chosen = options.firstOrNull { it.value == value }
+    var open by remember { mutableStateOf(false) }
+    val choiceAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
+    val fieldShape = CouiShape(10.dp, 2.2f)
+    Box(modifier = Modifier.couiMenuAnchor(choiceAnchor)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(fieldShape)
+                .background(colors.card)
+                .clickable(role = Role.DropdownList) { open = true }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = chosen?.shownTitle(locale) ?: KettuStrings.t("Choose"),
+                style = KettuType.body.copy(fontSize = 13.sp),
+                color = if (chosen == null) colors.ink3 else colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            KettuIconView(icon = KettuIcon.ChevronDown, size = 14.dp, tint = colors.ink3)
+        }
+        KettuCouiMoreMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            anchor = choiceAnchor,
+            showSelectionCheckmark = true,
+            items = options.map { option ->
+                KettuCouiMenuItem(
+                    id = option.value,
+                    label = option.shownTitle(locale),
+                    selected = option.value == value,
+                    onClick = { onPick(option.value) },
+                )
+            },
+        )
     }
 }
 

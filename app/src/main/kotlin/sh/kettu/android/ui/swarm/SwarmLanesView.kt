@@ -62,7 +62,15 @@ import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
-import sh.kettu.android.ui.common.Dialog
+import sh.kettu.android.ui.common.AnnounceItemByItself
+import sh.kettu.android.ui.common.AnswerPause
+import sh.kettu.android.ui.common.AnswerableItem
+import sh.kettu.android.ui.common.ModelWithOrigin
+import sh.kettu.android.ui.common.dropsPausedTaps
+import sh.kettu.android.ui.common.view
+import sh.kettu.android.ui.requests.PermissionRequestDetails
+import sh.kettu.android.ui.requests.buildPermissionRequestPresentation
+import sh.kettu.kit.model.SubagentNames
 import sh.kettu.kit.model.SwarmLaneAgent
 import sh.kettu.kit.model.SwarmLaneTask
 import sh.kettu.kit.model.SwarmLaneTaskStatus
@@ -87,7 +95,7 @@ private const val MINUTE_MS: Long = 60_000L
 private enum class LanesWidthTier {
     /** `< 520 dp`: 48 dp mark-only left column. */
     Compact,
-    /** `520 ..< 700 dp`: 180 dp name + model column, no state tag. */
+    /** `520 ..< 700 dp`: 200 dp name + model column, no state tag. */
     Medium,
     /** `>= 700 dp`: 200 dp name + model + state tag column. */
     Wide,
@@ -108,6 +116,7 @@ private enum class AgentLaneStatus {
 internal fun SwarmLanesCard(
     title: String,
     lanes: SwarmLanesResult,
+    modelByMember: Map<String, SubagentNames>,
     spanMs: Long,
     focusedAgentId: String?,
     activeTaskId: String?,
@@ -187,8 +196,7 @@ internal fun SwarmLanesCard(
         }
         val nameColWidth = when (tier) {
             LanesWidthTier.Compact -> 48.dp
-            LanesWidthTier.Medium -> 180.dp
-            LanesWidthTier.Wide -> 200.dp
+            LanesWidthTier.Medium, LanesWidthTier.Wide -> 200.dp
         }
         val compactHeader = tier == LanesWidthTier.Compact
 
@@ -398,6 +406,7 @@ internal fun SwarmLanesCard(
                                 // Left member identity column
                                 SwarmLaneAgentCell(
                                     agent = agent,
+                                    model = modelByMember[swarmMemberKey(agent.name)],
                                     tier = tier,
                                     status = laneStatus,
                                     width = nameColWidth,
@@ -644,6 +653,7 @@ private fun SwarmLanesHeader(
 @Composable
 private fun SwarmLaneAgentCell(
     agent: SwarmLaneAgent,
+    model: SubagentNames?,
     tier: LanesWidthTier,
     status: AgentLaneStatus,
     width: Dp,
@@ -651,8 +661,6 @@ private fun SwarmLaneAgentCell(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    val shortModel = agent.model?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-
     if (tier == LanesWidthTier.Compact) {
         Box(
             modifier = Modifier
@@ -720,14 +728,21 @@ private fun SwarmLaneAgentCell(
                         }
                     }
                 }
-                if (shortModel != null) {
-                    Text(
-                        text = shortModel,
-                        style = KettuType.tag.copy(fontSize = 10.5.sp),
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                val modelName = model?.model
+                val modelStyle = KettuType.tag.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal)
+                if (modelName != null) {
+                    ModelWithOrigin(
+                        origin = model.origin,
+                        name = modelName,
+                        nameStyle = modelStyle.copy(fontWeight = FontWeight.Medium),
+                        quietStyle = modelStyle,
+                        quietColor = colors.ink3,
+                        nameColor = colors.ink2,
+                        effort = model.effort,
                     )
+                } else if (!agent.model.isNullOrBlank()) {
+                    // Keeps the line's place until the Coordinator's menus are read.
+                    Text(text = "", style = modelStyle)
                 }
             }
         }
@@ -939,6 +954,13 @@ private fun SwarmTaskTooltipDialog(
     }
 }
 
+/**
+ * What the dialog of [task] shows, by the request it waits on: a block keeps its id while the entry
+ * behind it moves on to another request, and the dialog then stays open.
+ */
+internal fun swarmAnswerable(task: SwarmLaneTask, approval: SwarmPendingApproval): AnswerableItem =
+    AnswerableItem(id = approval.requestId ?: approval.entryId, group = task.id)
+
 @Composable
 private fun SwarmApprovalPopoverDialog(
     agent: SwarmLaneAgent,
@@ -950,15 +972,35 @@ private fun SwarmApprovalPopoverDialog(
     onReject: () -> Unit,
 ) {
     val colors = Palette.colors
+    val presentation = remember(approval.permission) {
+        approval.permission?.let(::buildPermissionRequestPresentation)
+    }
+    val title = presentation?.let { KettuStrings.t(it.actionTagKey) } ?: approval.title.ifBlank { task.title }
+
+    val pause = remember(task.id) { AnswerPause() }
+    val shown = swarmAnswerable(task, approval)
+    pause.show(item = shown, waiting = listOf(shown.id))
+    val pauseView = pause.view()
 
     KettuCouiDialog(
         onDismissRequest = onDismiss,
-        confirmLabel = KettuStrings.t("Approve"),
-        onConfirm = onApprove,
-        dismissLabel = KettuStrings.t("Reject"),
-        onDismissAction = onReject,
+        // Without the request itself there is nothing to approve here: the session has it.
+        confirmLabel = KettuStrings.t(if (approval.approveOptionId != null) "Approve" else "Open session"),
+        confirmEnabled = !pauseView.paused,
+        onConfirm = { if (!pauseView.paused) onApprove() },
+        dismissLabel = if (approval.rejectOptionId != null) KettuStrings.t("Reject") else null,
+        onDismissAction = if (approval.rejectOptionId != null) {
+            { if (!pauseView.paused) onReject() }
+        } else {
+            null
+        },
+        modifier = Modifier.dropsPausedTaps(pause),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AnnounceItemByItself(pauseView, title)
+        Column(
+            modifier = Modifier.kettuCouiVerticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -992,13 +1034,15 @@ private fun SwarmApprovalPopoverDialog(
             }
 
             Text(
-                text = approval.title.ifBlank { task.title },
+                text = title,
                 style = KettuType.rowTitle.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.ink,
             )
 
             val detail = approval.ask?.takeIf { it.isNotBlank() } ?: task.ask?.takeIf { it.isNotBlank() }
-            if (detail != null) {
+            if (presentation != null) {
+                PermissionRequestDetails(presentation = presentation)
+            } else if (detail != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -15,12 +15,14 @@ class PlainStateTest {
         // Read from the computer again, and how that went.
         "ProjectFolderBrowserSheet.kt" to "homePath drives supportsDrives completion listedDrives loading loadError requestSeq",
         "ProjectRemovalDialog.kt" to "stopping ready",
-        "ProjectPages.kt" to "gitStatus openedSwipeKey nowMs switcherEverOpened moreMenuEverOpened menuEverOpened loadError attempt",
+        "ProjectPages.kt" to "gitStatus openedSwipeKey nowMs switcherEverOpened moreMenuEverOpened menuEverOpened loadError attempt pinSheetRequest pinPlacesOpen pinPlacesMenuOpen",
         "SearchScreen.kt" to "searches opened artifacts routines said asking noSearch",
         "HomeSessionActions.kt" to "work",
         "HomeScreen.kt" to "nowMs height",
         "HomeRows.kt" to "chatsMiddle row",
         "ComputerDrawer.kt" to "now",
+        "AnswerPause.kt" to "ended",
+        "NewSessionScreen.kt" to "savedDraftId",
         // Closed by a touch anywhere, as a scroll would.
         "ArchivedSessionsScreen.kt" to "openedSwipeKey",
         "BotAvatarPickerSheet.kt" to "lastZoomHapticTick",

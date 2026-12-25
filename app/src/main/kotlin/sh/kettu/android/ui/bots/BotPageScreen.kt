@@ -1,7 +1,8 @@
 package sh.kettu.android.ui.bots
 import com.itos.coui.backdrop.couiBackdrop
 import sh.kettu.android.app.words
-import sh.kettu.android.ui.common.keepsClosingTap
+import sh.kettu.android.system.BackgroundWords
+import sh.kettu.android.ui.common.ModelWithOrigin
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import androidx.compose.foundation.BorderStroke
@@ -68,7 +69,9 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.ModelLabel
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.modelLabel
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -352,10 +355,9 @@ fun BotPageScreen(
         }
     }
 
-    val defaultModelLabel = remember(bot.agentId, bot.model, hostState.agents) {
-        bot.model?.takeIf { it.isNotBlank() }
-            ?: hostState.agents.firstOrNull { it.id == bot.agentId }?.name
-            ?: bot.agentId
+    val defaultModel = remember(bot.agentId, bot.model, hostState) {
+        hostState.modelLabel(bot.agentId, bot.model)
+            ?: ModelLabel(null, hostState.agents.firstOrNull { it.id == bot.agentId }?.name ?: bot.agentId)
     }
 
     val useCouiBlur = android.os.Build.VERSION.SDK_INT >= 34
@@ -378,12 +380,18 @@ fun BotPageScreen(
                 region = KettuThemeBackgroundRegion.WINDOW,
                 modifier = if (hazeState != null) Modifier.kettuHazeSource(hazeState, zIndex = -1f) else Modifier,
             )
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            val minScrollExtraBottom = sh.kettu.android.ui.common.rememberMinScrollBottomPadding(
+                listState = listState,
+                baseBottomPadding = 104.dp,
+            )
             LazyColumn(
+                state = listState,
                 overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (hazeState != null) Modifier.kettuHazeSource(hazeState) else Modifier),
-                contentPadding = PaddingValues(top = botTopPad + 12.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(top = botTopPad + 12.dp, bottom = 104.dp + minScrollExtraBottom),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                     // Centered Desktop A·V Profile Header
@@ -776,13 +784,13 @@ fun BotPageScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 AgentMark(agentId = bot.agentId, size = 15.dp)
-                                Text(
-                                    text = defaultModelLabel,
-                                    style = KettuType.buttonSmall,
-                                    color = colors.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(max = 120.dp),
+                                ModelWithOrigin(
+                                    origin = defaultModel.origin,
+                                    name = defaultModel.name,
+                                    nameStyle = KettuType.buttonSmall,
+                                    quietStyle = KettuType.buttonSmall.copy(fontWeight = FontWeight.Normal),
+                                    quietColor = colors.ink3,
+                                    modifier = Modifier.widthIn(max = 200.dp),
                                 )
                             }
                         }
@@ -1473,6 +1481,7 @@ internal fun chatPreviewText(
         if (session.attention == SessionAttention.PERMISSION || session.permissionCount > 0) {
             return KettuStrings.t("Waiting for your approval")
         }
+        BackgroundWords.of(session)?.let { return it }
         if (session.status.isRunning) return KettuStrings.t("Working…")
         val sessionTitle = session.title?.trim().orEmpty()
         if (sessionTitle.isNotEmpty() && sessionTitle != chat.title) return sessionTitle

@@ -490,12 +490,6 @@ val PlanLimit.model: String?
 
 private val TRAILING_MODEL_VERSION_REGEX = Regex("""\s+\d+(?:\.\d+)*$""")
 private val WHOLE_PLAN_LENGTH_REGEX = Regex("""^\d+_(?:minute|hour|day)$""")
-private val SHORTHAND_WHOLE_PLAN_REGEX = Regex("""^\d+(?:m|h|d|w|y)$""")
-private val BARE_PERIOD_LABEL_REGEX = Regex(
-    """(?i)^(?:5[- ]?hour|five[- ]?hour|7[- ]?day|seven[- ]?day|weekly|daily|monthly|annual|rolling|\d+[- ]?(?:min(?:ute)?s?|hours?|days?|weeks?|months?|years?)|\d+[mhdwy])$""",
-)
-private val TRAILING_MODELS_SUFFIX_REGEX = Regex("""(?i)\s+models?$""")
-private val REPEATED_WHITESPACE_REGEX = Regex("""\s+""")
 private val LEADING_PERIOD_PREFIX_REGEX = Regex("""^(?:five_hour|seven_day)_""")
 private val LEADING_PERIOD_LABEL_REGEX = Regex("""^(?:Weekly|5-hour) (.+)$""")
 private val TRAILING_PERIOD_SUFFIX_REGEX = Regex("""_(five_hour|seven_day|monthly|annual|\d+_(?:minute|hour|day))$""")
@@ -816,97 +810,13 @@ fun List<CardGroup>.usesModelGroupPresentation(): Boolean =
 
 /** 返回最紧张的窗口（已耗尽者优先，否则百分比最高者）。 */
 fun List<PlanLimit>.tightest(now: Double): CardWindow? =
-    cardWindows(now).maxWithOrNull(windowPressure)
-
-private val windowPressure = compareBy<CardWindow>({ it.reached }, { it.percent })
-
-/** Different periods constrain the same pool. Independent pools keep separate readings. */
-data class PoolReading(val name: String?, val window: CardWindow)
-
-private data class PoolDescriptor(val key: String?, val name: String?)
-
-fun List<PlanLimit>.poolReadings(now: Double): List<PoolReading> =
-    cardWindows(now)
-        .groupBy { it.limit.poolDescriptor().key }
-        .values
-        .map { windows ->
-            PoolReading(windows.first().limit.poolDescriptor().name, windows.maxWith(windowPressure))
-        }
-
-private fun isWholePlanWindowId(id: String): Boolean =
-    isWholePlanLength(id) || SHORTHAND_WHOLE_PLAN_REGEX.matches(id)
-
-private fun normalizePoolDisplayName(raw: String): String {
-    val collapsed = raw.trim().replace(REPEATED_WHITESPACE_REGEX, " ")
-    val stripped = TRAILING_MODELS_SUFFIX_REGEX.replace(collapsed, "").trim()
-    return if (stripped.isEmpty()) stripped else stripped.substring(0, 1).uppercase(Locale.ROOT) + stripped.substring(1)
-}
-
-private fun PlanLimit.poolDescriptor(): PoolDescriptor {
-    val separator = " · "
-    val colonIndex = window.indexOf(':')
-    val id = if (colonIndex >= 0) window.substring(colonIndex + 1) else window
-    val currentLabel = if (colonIndex >= 0) {
-        val splitIndex = label.indexOf(separator)
-        if (splitIndex >= 0) label.substring(splitIndex + separator.length) else label
-    } else {
-        label
-    }
-    val labelParts = currentLabel.split(separator).map { it.trim() }.filter { it.isNotEmpty() }
-
-    val matched = matchingScope?.takeIf { it.isNotBlank() }
-    if (matched != null) {
-        val candidate = when {
-            // Labels like "Claude and GPT · Weekly" place the pool name before the period.
-            TRAILING_PERIOD_SUFFIX_REGEX.containsMatchIn(id) &&
-                labelParts.size >= 2 &&
-                BARE_PERIOD_LABEL_REGEX.matches(matched.trim()) -> {
-                labelParts.dropLast(1).joinToString(separator)
-            }
-            // Prefer explicit pool labels like "Claude and GPT" over slugified id suffixes.
-            LEADING_PERIOD_PREFIX_REGEX.containsMatchIn(id) &&
-                labelParts.size == 1 &&
-                !LEADING_PERIOD_LABEL_REGEX.matches(currentLabel.trim()) &&
-                !BARE_PERIOD_LABEL_REGEX.matches(currentLabel.trim()) -> {
-                currentLabel
-            }
-            else -> matched
-        }
-        val name = normalizePoolDisplayName(candidate)
-        if (name.isNotEmpty()) {
-            return PoolDescriptor(key = name.lowercase(Locale.ROOT), name = name)
+    cardWindows(now).maxWithOrNull { a, b ->
+        if (a.reached != b.reached) {
+            if (a.reached) 1 else -1
+        } else {
+            a.percent.compareTo(b.percent)
         }
     }
-
-    val scoped = scope?.takeIf { it.isNotBlank() }
-    if (scoped != null) {
-        val name = normalizePoolDisplayName(scoped)
-        if (name.isNotEmpty()) {
-            return PoolDescriptor(key = name.lowercase(Locale.ROOT), name = name)
-        }
-    }
-
-    if (isWholePlanWindowId(id)) {
-        return PoolDescriptor(key = null, name = null)
-    }
-
-    val nonPeriodLabel = labelParts
-        .filterNot { BARE_PERIOD_LABEL_REGEX.matches(it) }
-        .joinToString(separator)
-        .let(::normalizePoolDisplayName)
-    if (nonPeriodLabel.isNotEmpty()) {
-        return PoolDescriptor(key = nonPeriodLabel.lowercase(Locale.ROOT), name = nonPeriodLabel)
-    }
-
-    val cleanModels = models.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
-    if (cleanModels.isNotEmpty()) {
-        val key = "models:" + cleanModels.map { it.lowercase(Locale.ROOT) }.sorted().distinct().joinToString("|")
-        return PoolDescriptor(key = key, name = cleanModels.distinct().joinToString(" / "))
-    }
-
-    val fallback = currentLabel.ifBlank { window }.trim()
-    return PoolDescriptor(key = fallback.lowercase(Locale.ROOT), name = fallback)
-}
 
 /** 返回指定窗口时长下最紧张的窗口。 */
 fun List<PlanLimit>.tightest(now: Double, lengthMs: Double): CardWindow? =
@@ -1221,6 +1131,7 @@ internal fun joinPlanAndTier(plan: String, tier: String?): String {
 fun List<AgentStatus>.planAgents(used: List<String>): List<AgentStatus> =
     filter { it.limits.isNotEmpty() || it.id in used }
 
+/** 跨多台主机按账号归并最新的完整限额读数（整组替换，避免新旧窗口混用）。 */
 /** 计算用于跨主机归并的 `(harness, email)` 基础键；无邮箱账号返回 null。 */
 private fun AgentStatus.accountBaseKey(): String? {
     val acc = account ?: return null
@@ -1333,29 +1244,86 @@ data class PlanLimitSource(
     val hostAgentRefs: List<Pair<String, String>>,
 )
 
-/** 从全部可用套餐限额来源中挑出的最紧张（最满）限额窗口。 */
+/** One limit pool of a plan, by the window of it that is used the most. */
+data class PlanPool(
+    /** The models or the provider the pool is for, such as `"Claude/GPT"`; null for the plan's own limit. */
+    val name: String?,
+    val window: CardWindow,
+)
+
+/** What a plan's limits come to in one line: a ring for each pool, and whether nothing is left. */
+data class PlanLimitSummary(
+    /** The pools to show, the fullest first: one, or [MAX_POOLS] when the plan has independent ones. */
+    val pools: List<PlanPool>,
+    /** Whether the whole plan is known to be used up, and not only one of its pools. */
+    val usedUp: Boolean,
+) {
+    val lead: PlanPool get() = pools.first()
+
+    companion object {
+        const val MAX_POOLS: Int = 2
+    }
+}
+
+private val TRAILING_MODELS_REGEX = Regex("""\s+models?$""", RegexOption.IGNORE_CASE)
+private val AND_REGEX = Regex("""\s+and\s+""", RegexOption.IGNORE_CASE)
+private val FULLEST_WINDOW = compareBy<CardWindow>({ it.reached }, { it.percent })
+
+/** The pool a window counts for: null for the plan's own windows. */
+private data class PoolId(val key: String, val name: String)
+
+private val PlanLimit.isPlansOwn: Boolean
+    get() = scope == null && (isWholePlanLength(window) || lengthMs != null)
+
+private fun PlanLimit.poolId(): PoolId? {
+    if (isPlansOwn) return null
+    val named = scope ?: matchingScope?.replace(TRAILING_MODELS_REGEX, "")
+    // An agent with several providers sends each one's windows as `<provider>:<window>`.
+    val provider = window.substringBefore(':', "").takeIf { it.isNotEmpty() }
+    // Without a scope or a provider a window, such as extra usage, is counted on its own.
+    val name = named ?: if (provider != null) label.substringBefore(" · ") else label
+    val key = "${provider.orEmpty()}:${named ?: if (provider != null) "" else window}"
+    return PoolId(key.lowercase(Locale.ROOT), name.replace(AND_REGEX, "/"))
+}
+
+/**
+ * Sums a plan up by its pools. When the plan has a limit of its own, that one decides whether it is
+ * used up, and a model's narrower limit is only named. When it has none, its pools are independent:
+ * it is used up once every one of them is known to be, so a pool without a reading keeps it open.
+ * Null without any reading.
+ */
+fun List<PlanLimit>.planSummary(now: Double): PlanLimitSummary? {
+    val all = map { it.poolId() }.distinctBy { it?.key }
+    val windows = cardWindows(now).groupBy { it.limit.poolId()?.key }
+    // Kept in upstream order, which decides between pools that are as full.
+    val pools = all
+        .mapNotNull { id -> windows[id?.key]?.let { PlanPool(name = id?.name, window = it.maxWith(FULLEST_WINDOW)) } }
+        .sortedWith(compareByDescending(FULLEST_WINDOW) { it.window })
+    if (pools.isEmpty()) return null
+    if (null in all) {
+        val usedUp = pools.firstOrNull { it.name == null && it.window.reached }
+        return PlanLimitSummary(pools = listOf(usedUp ?: pools.first()), usedUp = usedUp != null)
+    }
+    if (all.size == 1) {
+        // A model's pool may be one of several, the others not reported; a lone window is the plan.
+        val sole = pools.single()
+        val isPlan = none { it.scope != null || it.matchingScope != null }
+        return PlanLimitSummary(
+            pools = listOf(if (isPlan) sole.copy(name = null) else sole),
+            usedUp = isPlan && sole.window.reached,
+        )
+    }
+    return PlanLimitSummary(
+        pools = pools.take(PlanLimitSummary.MAX_POOLS),
+        usedUp = pools.size == all.size && pools.all { it.window.reached },
+    )
+}
+
+/** The plan among all sources that is the most used up, by [planSummary]. */
 data class FullestPlanLimit(
     val label: String,
-    val pools: List<PoolReading>,
-    private val hasUnknownReadings: Boolean,
-) {
-    private val primary = pools.maxWith { a, b -> windowPressure.compare(a.window, b.window) }
-    private val reachedPools = pools.filter { it.window.reached }
-    val window: CardWindow get() = primary.window
-    val allReached: Boolean get() = !hasUnknownReadings && pools.all { it.window.reached }
-    val alertScope: String?
-        get() = when {
-            pools.size > 1 && allReached -> null
-            !allReached && reachedPools.size > 1 ->
-                reachedPools.joinToString(", ") {
-                    it.name ?: it.window.limit.label.ifBlank { it.window.limit.window }
-                }
-            primary.name != null -> primary.name
-            pools.size > 1 || hasUnknownReadings -> window.limit.label.ifBlank { window.limit.window }
-            else -> null
-        }
-    val alertLabel: String get() = alertScope?.let { "$label · $it" } ?: label
-}
+    val summary: PlanLimitSummary,
+)
 
 /**
  * 按与用量页一致的口径汇总筛选主机内的全部套餐限额来源：
@@ -1383,10 +1351,9 @@ fun summarizePlanLimitSources(
             val resolvedLimits = readings.limitsOf(hostId, agent)
             val resolvedResets = AccountResets.from(agent, hostId)
             val resolvedBalances = agent.balances.orEmpty().ifEmpty { agent.balance?.balances.orEmpty() }
-            val candidatePlanTier = agent.account?.planTier ?: agent.account?.tier?.takeIf { it.isNotBlank() }
-            val candidateSubtitle = agent.account?.email?.takeIf { it.isNotBlank() }
-                ?: agent.account?.label?.takeIf { it.isNotBlank() && it != agent.name }
             val candidatePreviewLabel = agent.account?.tier?.takeIf { it.isNotBlank() } ?: agent.name
+            val candidateSubtitle = agent.account?.email ?: agent.account?.label?.takeIf { it.isNotBlank() && it != agent.name }
+            val candidatePlanTier = agent.account?.planTier ?: agent.account?.tier?.takeIf { it.isNotBlank() }
 
             // 1. 常规 Agent（带限额、余额或 Reset Credits）
             if (resolvedLimits.isNotEmpty() || resolvedBalances.isNotEmpty() || resolvedResets != null) {
@@ -1465,33 +1432,17 @@ fun summarizePlanLimitSources(
     return byKey.values.toList()
 }
 
-/**
- * 复用 [summarizePlanLimitSources] 与 [List.tightest]（基于 [List.cardWindows] 过滤 `usedPercent != null`
- * 并将 `isStale(nowMs)` 的过期窗口归零为 0% / `reached = false`），选出最紧张的单个限额窗口。
- */
+/** Picks the plan closest to its limit from [summarizePlanLimitSources]: one that is used up, then the fullest pool. */
 fun pickFullestPlanLimit(
     hosts: List<HostPlanSnapshot>,
     nowMs: Double,
     hostFilter: String? = null,
-): FullestPlanLimit? {
-    val sources = summarizePlanLimitSources(hosts = hosts, hostFilter = hostFilter)
-    var best: FullestPlanLimit? = null
-    for (source in sources) {
-        val pools = source.limits.poolReadings(nowMs)
-        if (pools.isEmpty()) continue
-        val candidate = FullestPlanLimit(
-            label = source.previewLabel,
-            pools = pools,
-            hasUnknownReadings = source.limits.any { it.usedPercent == null },
+): FullestPlanLimit? =
+    summarizePlanLimitSources(hosts = hosts, hostFilter = hostFilter)
+        .mapNotNull { source -> source.limits.planSummary(nowMs)?.let { FullestPlanLimit(source.previewLabel, it) } }
+        .maxWithOrNull(
+            compareBy<FullestPlanLimit> { it.summary.usedUp }.thenBy(FULLEST_WINDOW) { it.summary.lead.window },
         )
-        val current = best
-        val isTighter = current == null ||
-            windowPressure.compare(candidate.window, current.window) > 0 ||
-            (windowPressure.compare(candidate.window, current.window) == 0 && candidate.allReached && !current.allReached)
-        if (isTighter) best = candidate
-    }
-    return best
-}
 
 // ============================================================================
 // 日期范围、指标、趋势柱状图、热力图与连续活跃天数（UsageCalendar）

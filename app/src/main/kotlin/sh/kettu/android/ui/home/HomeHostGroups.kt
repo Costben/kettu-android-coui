@@ -1,5 +1,6 @@
 package sh.kettu.android.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -25,6 +26,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,6 +35,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
@@ -42,15 +45,25 @@ import kotlinx.coroutines.withTimeoutOrNull
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.isBotPinned
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuHaptics
 import sh.kettu.android.ui.common.kettuShadow
+import sh.kettu.android.ui.common.quantizedCyclePhase
+import sh.kettu.android.ui.common.remember30FpsTimeMsState
 import sh.kettu.android.ui.common.rememberKettuHaptics
+import sh.kettu.kit.model.BotStatus
+import sh.kettu.kit.model.HomePinBotInput
+import sh.kettu.kit.model.HomePinNodeInput
+import sh.kettu.kit.model.HomePinProjectInput
+import sh.kettu.kit.model.HomePinnedSection
 import sh.kettu.kit.model.HomeProjectLayout
 import sh.kettu.kit.model.HomeProjectSort
 import sh.kettu.kit.model.HomeProjectSorter
 import sh.kettu.kit.model.HomeSequenceOrder
+import sh.kettu.kit.model.HostComputerPinnedSection
+import sh.kettu.kit.model.computeHomePinPlacement
 import sh.kettu.kit.remote.HostReach
 import sh.kettu.kit.remote.Relay
 
@@ -64,11 +77,13 @@ import sh.kettu.kit.remote.Relay
 internal data class HomeHostProjectGroup(
     val host: HostModel,
     val hostState: HostUiState,
-    /** 当前展示的项目行（已按排序偏好与空项目开关整理）。 */
+    /** 该电脑下「电脑内置顶」的 Bot、项目与会话/需求（多机按电脑分组时位于该电脑最前）。 */
+    val computerPinned: HostComputerPinnedSection<HomeBotItem, HomeProject, HomeNode> = HostComputerPinnedSection(),
+    /** 当前展示的未置顶项目行（已按排序偏好与空项目开关整理）。 */
     val items: List<HomeProject>,
     /** 因关闭「显示空项目」而被隐藏的空项目数。 */
     val hiddenEmptyCount: Int,
-    /** 该电脑下可见非 `No project` 的项目数量（供组头展示计数）。 */
+    /** 该电脑下可见非 `No project` 的项目数量（不含已进入顶部置顶区的项目，供组头展示计数）。 */
     val visibleProjectCount: Int,
     /** 该电脑下所有项目累计待审批数量（供折叠态摘要使用）。 */
     val waitingCount: Int,
@@ -80,24 +95,30 @@ internal data class HomeHostProjectGroup(
     val id: String get() = host.id
 }
 
-/** 首页项目区的完整计算快照，统一支撑按电脑分组、平铺列表与编辑排序。 */
+/** 首页项目区与置顶区的完整计算快照，统一支撑顶部置顶区、按电脑分组、平铺列表与编辑排序。 */
 @Immutable
 internal data class HomeProjectsSnapshot(
+    /** 顶部跨电脑「置顶」分区（空时不显示）。 */
+    val pinned: HomePinnedSection<HomeBotItem, HomeProject, HomeNode>,
+    /** 未进入置顶区与电脑内置顶区的 Bot（供顶部 Bots 条渲染，计数自动剔除已置顶 Bot）。 */
+    val unpinnedBots: List<HomeBotItem>,
     /** 按电脑分组后的列表（多机 + 按电脑分组时渲染）。 */
     val groups: List<HomeHostProjectGroup>,
-    /** 平铺或单机视图展示的项目列表（已应用排序与空项目过滤）。 */
+    /** 平铺或单机视图展示的未置顶项目列表（已应用排序与空项目过滤）。 */
     val flatItems: List<HomeProject>,
-    /** 平铺编辑排序时使用的全量跨机项目列表（包含空项目与 No project，均支持跨机自由拖拽）。 */
+    /** 平铺编辑排序时使用的全量跨机未置顶项目列表。 */
     val allFlatEditableItems: List<HomeProject>,
-    /** 标题行展示的可见项目数（不含 No project）。 */
+    /** 标题行展示的可见项目数（不含 No project，且剔除已进入置顶区的项目）。 */
     val visibleProjectCount: Int,
     /** 因关闭「显示空项目」而被隐藏的空项目总数。 */
     val hiddenEmptyCount: Int,
-    /** 当前视图内用于计算活跃状态的所有已展示项目。 */
+    /** 当前视图内所有已展示的项目（含置顶区、电脑内置顶与常规项目，用于展开树状态与活跃计时）。 */
     val allDisplayedItems: List<HomeProject>,
+    /** 已提升到置顶区或电脑内置顶区的会话/任务键集合。 */
+    val liftedNodeKeys: Set<String> = emptySet(),
 ) {
     companion object {
-        /** 根据当前可见主机与用户展示偏好构建首页项目快照。 */
+        /** 根据当前可见主机与用户展示偏好构建首页完整置顶与项目快照。 */
         fun build(
             hostPairs: List<Pair<HostModel, HostUiState>>,
             several: Boolean,
@@ -106,33 +127,138 @@ internal data class HomeProjectsSnapshot(
             showEmpty: Boolean,
             flatOrder: List<String>,
             shownBotIds: Set<String> = emptySet(),
+            botOrder: List<String> = emptyList(),
+            localPinnedBots: Set<String> = emptySet(),
         ): HomeProjectsSnapshot {
             val grouped = several && layout == HomeProjectLayout.COMPUTER
 
-            // 1. 组装每台主机的分组模型（各主机内先按桌面 project.order，再按当前排序策略整理）
-            val rawGroups = ArrayList<HomeHostProjectGroup>(hostPairs.size)
-            val allRawItems = ArrayList<HomeProject>()
+            val rawBotInputs = ArrayList<HomePinBotInput<HomeBotItem>>()
+            val rawProjectInputs = ArrayList<HomePinProjectInput<HomeProject>>()
+            val rawNodeInputs = ArrayList<HomePinNodeInput<HomeNode>>()
+            val pinnedProjectOrderByHost = HashMap<String, List<String>>(hostPairs.size * 2)
+
             for ((host, state) in hostPairs) {
-                val hostRows = HomeProject.rowsForHost(host, state, shownBotIds)
-                allRawItems.addAll(hostRows)
-                val sortedHostRows = HomeProjectSorter.sortProjects(
-                    items = hostRows,
+                pinnedProjectOrderByHost[host.id] = state.noProject?.pinnedProjectOrder.orEmpty()
+                for (bot in state.bots) {
+                    rawBotInputs.add(
+                        HomePinBotInput(
+                            hostId = host.id,
+                            botId = bot.id,
+                            hostPin = state.botPins[bot.id],
+                            localPhonePinned = isBotPinned(localPinnedBots, host.id, bot.id),
+                            payload = HomeBotItem(host = host, hostState = state, bot = bot),
+                        ),
+                    )
+                }
+                for (row in HomeProject.rowsForHost(host, state, shownBotIds)) {
+                    rawProjectInputs.add(
+                        HomePinProjectInput(
+                            hostId = host.id,
+                            projectKey = row.project?.path ?: ":none",
+                            isNoProject = row.project == null,
+                            pinnedAt = row.pinnedAt,
+                            pinScope = row.pinScope,
+                            payload = row,
+                        ),
+                    )
+                }
+                for (node in buildHostHomeTree(host, state)) {
+                    val session = node.session
+                    val task = node.task
+                    val pinnedAt = session?.pinnedAt ?: task?.pinnedAt
+                    val pinScope = session?.pinScope ?: task?.pinScope
+                    rawNodeInputs.add(
+                        HomePinNodeInput(
+                            hostId = host.id,
+                            itemId = node.parentId,
+                            isTask = node.isTask,
+                            pinnedAt = pinnedAt,
+                            pinScope = pinScope,
+                            payload = node,
+                        ),
+                    )
+                }
+            }
+
+            val placement = computeHomePinPlacement(
+                byComputerMulti = grouped,
+                bots = rawBotInputs,
+                projects = rawProjectInputs,
+                nodes = rawNodeInputs,
+                pinnedProjectOrderByHost = pinnedProjectOrderByHost,
+            )
+            val lifted = placement.liftedNodeKeys
+
+            val pinnedClean = HomePinnedSection(
+                bots = placement.pinned.bots,
+                projects = placement.pinned.projects.map { it.withoutNodes(lifted) },
+                nodes = placement.pinned.nodes,
+            )
+
+            val orderedUnpinnedBots = HomeBotOrder.ordered(
+                items = placement.remainingBots,
+                savedOrder = botOrder,
+                keyOf = { it.key },
+                createdAtOf = { it.bot.createdAt },
+            )
+
+            // 1. 组装每台主机的分组模型（电脑内置顶在前，随后未置顶项目按排序偏好整理）
+            val rawGroups = ArrayList<HomeHostProjectGroup>(hostPairs.size)
+            val allRemainingUnpinnedProjects = ArrayList<HomeProject>()
+            for ((host, state) in hostPairs) {
+                val rawHostPinned = placement.computerPinnedByHost[host.id] ?: HostComputerPinnedSection()
+                val hostPinned = HostComputerPinnedSection(
+                    bots = rawHostPinned.bots,
+                    projects = rawHostPinned.projects.map { it.withoutNodes(lifted) },
+                    nodes = rawHostPinned.nodes,
+                )
+                val hostUnpinnedRaw = placement.remainingProjectsByHost[host.id].orEmpty()
+                    .map { it.withoutNodes(lifted) }
+                    // Drop unpinned No project if all of its sessions were lifted into Pinned/computer-pinned.
+                    .filterNot { it.project == null && it.nodes.isEmpty() }
+
+                allRemainingUnpinnedProjects.addAll(hostUnpinnedRaw)
+                val sortedUnpinned = HomeProjectSorter.sortProjects(
+                    items = hostUnpinnedRaw,
                     sort = sort,
                     keepNoProjectFirstInCustom = true,
                     descriptor = { it.sortable },
                 )
-                val filtered = if (showEmpty) sortedHostRows else sortedHostRows.filterNot { it.isEmptyProject }
-                val hiddenCount = sortedHostRows.size - filtered.size
-                val waiting = hostRows.sumOf { it.waitingCount }
-                val running = hostRows.sumOf { it.runningCount }
-                val latest = hostRows.maxOfOrNull { it.updatedAt } ?: 0.0
+                val filteredUnpinned = if (showEmpty) sortedUnpinned else sortedUnpinned.filterNot { it.isEmptyProject }
+                val hiddenCount = sortedUnpinned.size - filteredUnpinned.size
+
+                val waiting = hostPinned.bots.sumOf { botItem ->
+                    val b = botItem.bot
+                    if (b.totalWaitingCount > 0 || b.effectiveStatus == BotStatus.NEEDS_YOU) {
+                        maxOf(1, b.totalWaitingCount)
+                    } else 0
+                } +
+                    hostPinned.projects.sumOf { it.waitingCount } +
+                    hostPinned.nodes.sumOf { if (it.needsYou) maxOf(1, it.requestsCount) else 0 } +
+                    hostUnpinnedRaw.sumOf { it.waitingCount }
+
+                val running = hostPinned.bots.count { it.bot.activeCount > 0 || it.bot.effectiveStatus == BotStatus.RUNNING } +
+                    hostPinned.projects.sumOf { it.runningCount } +
+                    hostPinned.nodes.count { it.group == HomeGroup.Running } +
+                    hostUnpinnedRaw.sumOf { it.runningCount }
+
+                val latest = maxOf(
+                    hostPinned.projects.maxOfOrNull { it.updatedAt } ?: 0.0,
+                    hostPinned.nodes.maxOfOrNull { it.updatedAt } ?: 0.0,
+                    hostUnpinnedRaw.maxOfOrNull { it.updatedAt } ?: 0.0,
+                )
+
+                val hostVisibleProjects = hostPinned.projects.count { it.project != null } +
+                    filteredUnpinned.count { it.project != null }
+
                 rawGroups.add(
                     HomeHostProjectGroup(
                         host = host,
                         hostState = state,
-                        items = filtered,
+                        computerPinned = hostPinned,
+                        items = filteredUnpinned,
                         hiddenEmptyCount = hiddenCount,
-                        visibleProjectCount = filtered.count { it.project != null },
+                        visibleProjectCount = hostVisibleProjects,
                         waitingCount = waiting,
                         runningCount = running,
                         latestActivity = latest,
@@ -147,13 +273,11 @@ internal data class HomeProjectsSnapshot(
                 latestActivity = { it.latestActivity },
             )
 
-            // 2. 组装平铺 / 单机列表
-            // 多机平铺：先应用本机跨机自定义序列 `flatOrder`（无记录时自然沿用主机顺序 + 各机桌面序），再按 `sort` 排序；
-            // 单机视角：保留该机桌面顺序，`No project` 在自定义序下保持首位。
+            // 2. 组装平铺 / 单机未置顶项目列表（已置顶项目在平铺/单机视角下全部进入顶部置顶区）
             val baseFlatAll = if (several) {
-                HomeSequenceOrder.ordered(allRawItems, savedOrder = flatOrder) { it.id }
+                HomeSequenceOrder.ordered(allRemainingUnpinnedProjects, savedOrder = flatOrder) { it.id }
             } else {
-                allRawItems
+                allRemainingUnpinnedProjects
             }
             val sortedFlatAll = if (sort == HomeProjectSort.CUSTOM) {
                 // Only here do the pinned projects come before the others.
@@ -169,7 +293,17 @@ internal data class HomeProjectsSnapshot(
             val flatVisible = if (showEmpty) sortedFlatAll else sortedFlatAll.filterNot { it.isEmptyProject }
             val hiddenEmpty = sortedFlatAll.size - flatVisible.size
 
-            val displayed = if (grouped) orderedGroups.flatMap { it.items } else flatVisible
+            val displayed = buildList {
+                addAll(pinnedClean.projects)
+                if (grouped) {
+                    orderedGroups.forEach { g ->
+                        addAll(g.computerPinned.projects)
+                        addAll(g.items)
+                    }
+                } else {
+                    addAll(flatVisible)
+                }
+            }
             val visibleCount = if (grouped) {
                 orderedGroups.sumOf { it.visibleProjectCount }
             } else {
@@ -177,12 +311,15 @@ internal data class HomeProjectsSnapshot(
             }
 
             return HomeProjectsSnapshot(
+                pinned = pinnedClean,
+                unpinnedBots = orderedUnpinnedBots,
                 groups = orderedGroups,
                 flatItems = flatVisible,
                 allFlatEditableItems = sortedFlatAll,
                 visibleProjectCount = visibleCount,
                 hiddenEmptyCount = hiddenEmpty,
                 allDisplayedItems = displayed,
+                liftedNodeKeys = lifted,
             )
         }
     }
@@ -213,6 +350,43 @@ internal fun HostUiState.compactHeaderConnection(nowMs: Long = System.currentTim
             } else {
                 KettuStrings.t("Offline")
             }
+        }
+    }
+}
+
+/** 折叠态主机分组头内联三点运行指示器（30 fps 纯 Canvas 重绘，对齐 iOS `RunDots`）。 */
+@Composable
+internal fun InlineRunDots(
+    live: Boolean,
+    dotSize: Dp = 2.8.dp,
+) {
+    val colors = Palette.colors
+    val timeMsState = remember30FpsTimeMsState(active = live)
+    val gap = 2.dp
+    val totalWidth = dotSize * 3 + gap * 2
+
+    Canvas(modifier = Modifier.size(width = totalWidth, height = dotSize)) {
+        val phase = if (live) {
+            quantizedCyclePhase(elapsedMs = timeMsState.value, periodMs = 900L, range = 3f)
+        } else {
+            0f
+        }
+        val dPx = dotSize.toPx()
+        val gapPx = gap.toPx()
+        val radius = dPx / 2f
+        val cy = size.height / 2f
+        for (i in 0 until 3) {
+            val alpha = if (!live) {
+                0.5f
+            } else {
+                val dist = abs(phase - i).let { minOf(it, 3f - it) }
+                (1f - (dist / 1.1f).coerceIn(0f, 1f)) * 0.75f + 0.25f
+            }
+            drawCircle(
+                color = if (live) colors.fox.copy(alpha = alpha) else colors.faint.copy(alpha = alpha),
+                radius = radius,
+                center = Offset(radius + i * (dPx + gapPx), cy),
+            )
         }
     }
 }

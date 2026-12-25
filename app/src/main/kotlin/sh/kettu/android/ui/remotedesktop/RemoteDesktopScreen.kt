@@ -175,6 +175,7 @@ fun RemoteDesktopScreen(
                 }
             },
             onToast = { message -> app.showToast(message) },
+            phoneClipboard = AndroidPhoneClipboard(context.applicationContext),
         )
     }
     val session by controller.uiState.collectAsState()
@@ -683,7 +684,8 @@ fun RemoteDesktopScreen(
                         text = session.noticeMessage.orEmpty(),
                         style = KettuType.facts,
                         color = HudInk,
-                        maxLines = 3,
+                        // Enough for the longest notice in English at the largest text size.
+                        maxLines = 6,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -804,6 +806,7 @@ fun RemoteDesktopScreen(
                 stickyModifiers = stickyModifiers,
                 onStickyModifiersChange = { stickyModifiers = it },
                 onSendKey = ::handleSendKey,
+                onPasteFromPhone = controller::pasteFromPhone,
                 onSendText = { text -> controller.sendInput(RemoteDesktopInputEvent.Text(text)) },
                 onDisconnect = ::closeSessionAndExit,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -863,7 +866,7 @@ private fun OfficialRelayRestrictedCard(
             tint = AmberBannerAccent,
         )
         Text(
-            text = KettuStrings.t("Direct, Official Pro, or Self-Hosted Path Required"),
+            text = KettuStrings.t("Direct, Official, or Self-Hosted Path Required"),
             style = KettuType.navTitle,
             color = HudInk,
             textAlign = TextAlign.Center,
@@ -898,7 +901,7 @@ private fun OfficialRelayRestrictedCard(
                 color = HudInk,
             )
             GuidanceBullet(KettuStrings.t("Connect on the same LAN or over a VPN for direct access."))
-            GuidanceBullet(KettuStrings.t("Enable Official Relay (Pro) on this computer for cross-network Remote Desktop fallback."))
+            GuidanceBullet(KettuStrings.t("Enable Official Relay on this computer for cross-network Remote Desktop fallback."))
             GuidanceBullet(KettuStrings.t("Deploy a self-hosted kettu-relay for cross-network Remote Desktop streaming."))
         }
         Spacer(Modifier.height(4.dp))
@@ -1270,7 +1273,7 @@ private fun p2pDiagnosisText(reason: P2pFailureReason?): String? = when (reason)
     P2pFailureReason.CLOSED, null -> null
 }
 
-internal fun localizedNoticeMessage(code: String, rawMessage: String, hostName: String): String = when (code) {
+internal fun localizedNoticeMessage(code: String, hostName: String): String = when (code) {
     "screen_saver_view_only" -> KettuStrings.tf(
         "The screen saver on %@ is on. This phone only watches, so Kettu leaves it on. The picture appears by itself when it ends.",
         hostName,
@@ -1293,7 +1296,10 @@ internal fun localizedNoticeMessage(code: String, rawMessage: String, hostName: 
     "encoder_fallback" -> KettuStrings.t(
         "Hardware video encoder is unavailable; switched to compatibility encoding.",
     )
-    else -> rawMessage.ifBlank { code }
+    "display_waiting" -> KettuStrings.t("Waiting for this display's picture…")
+    else -> KettuStrings.t(
+        "The computer sent a notice this version of the app doesn't know yet. Update the app to see it.",
+    )
 }
 
 private fun localizedClosedReason(reason: String, hostName: String): String = when (reason) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.formatModelChoiceLabel
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -118,6 +119,7 @@ internal fun buildRoutineChangeRows(
     entry: RoutineChangeEntry,
     resolveProjectName: (String) -> String,
     resolveAgentName: (String) -> String,
+    resolveModelName: (agentId: String, model: String?) -> String?,
     isChinese: Boolean = KettuStrings.isChinese(),
 ): List<RoutineChangeRow> {
     val rows = ArrayList<RoutineChangeRow>()
@@ -126,9 +128,9 @@ internal fun buildRoutineChangeRows(
             if (field == RoutineChangeField.PERMISSION_MODE && entry.routine.permissionMode == null) continue
             if (field == RoutineChangeField.ALLOW_SUBSESSIONS && entry.routine.allowSubsessions != true) continue
         }
-        val to = formatRoutineFieldValue(field, entry.routine, resolveProjectName, resolveAgentName, isChinese)
+        val to = formatRoutineFieldValue(field, entry.routine, resolveProjectName, resolveAgentName, resolveModelName, isChinese)
         val from = entry.before?.let {
-            formatRoutineFieldValue(field, it, resolveProjectName, resolveAgentName, isChinese)
+            formatRoutineFieldValue(field, it, resolveProjectName, resolveAgentName, resolveModelName, isChinese)
         }
         if (entry.before != null && field != RoutineChangeField.NAME && from == to) continue
         rows.add(
@@ -161,6 +163,7 @@ internal fun formatRoutineFieldValue(
     routine: RoutineChangeEntry.CardFields,
     resolveProjectName: (String) -> String,
     resolveAgentName: (String) -> String,
+    resolveModelName: (agentId: String, model: String?) -> String?,
     isChinese: Boolean = KettuStrings.isChinese(),
 ): String = when (field) {
     RoutineChangeField.NAME -> routine.name
@@ -171,7 +174,7 @@ internal fun formatRoutineFieldValue(
     RoutineChangeField.PROJECT -> routine.projectPath?.let(resolveProjectName) ?: KettuStrings.t("No project")
     RoutineChangeField.AGENT -> listOfNotNull(
         resolveAgentName(routine.agentId),
-        routine.model,
+        resolveModelName(routine.agentId, routine.model),
         routine.effort,
     ).filter { it.isNotBlank() }.joinToString(" · ")
     RoutineChangeField.SCOPE -> formatRoutineScope(routine.scope)
@@ -755,6 +758,7 @@ private fun RoutineChangeDetailedBody(
             entry = entry,
             resolveProjectName = { path -> resolveProjectLabel(hostState, path) },
             resolveAgentName = { agentId -> resolveAgentLabel(hostState, agentId) },
+            resolveModelName = { agentId, model -> hostState?.formatModelChoiceLabel(agentId, model) ?: model },
             isChinese = isChinese,
         )
     }

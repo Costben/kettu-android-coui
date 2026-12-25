@@ -78,15 +78,17 @@ import sh.kettu.kit.model.TaskStatus
 import sh.kettu.kit.model.TaskView
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
-/** Four-state work bucket used by Home greeting ready counts and [OverviewDetailScreen]. */
+/** Work bucket used by Home greeting ready counts and [OverviewDetailScreen]. */
 internal enum class OverviewBucket {
     NeedsYou,
     Ready,
     Running,
+    /** Replied, while background tasks go on: neither running nor ready. */
+    Background,
     Stopped,
 }
 
-/** Classifies a [HomeNode] into its four-state [OverviewBucket]. */
+/** Classifies a [HomeNode] into its [OverviewBucket]. */
 internal fun classifyOverviewBucket(
     node: HomeNode,
     outputs: SessionOutputs? = null,
@@ -94,6 +96,7 @@ internal fun classifyOverviewBucket(
 ): OverviewBucket {
     if (node.needsYou) return OverviewBucket.NeedsYou
     if (node.running || node.task?.status == TaskStatus.RUNNING) return OverviewBucket.Running
+    if (node.waitsOnBackground) return OverviewBucket.Background
 
     val task = node.task
     if (task != null) {
@@ -547,7 +550,12 @@ fun OverviewDetailScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        KettuIconView(icon = KettuIcon.Subagent, size = 16.dp, tint = colors.iconInk)
+                                        AgentMark(
+                                            agentId = sub.agentId,
+                                            size = 16.dp,
+                                            color = node.hostState.agentColor(sub.agentId),
+                                            dotRingColor = colors.subtle,
+                                        )
                                         Text(
                                             text = sub.displayTitle,
                                             style = KettuType.facts,
@@ -644,6 +652,8 @@ private fun OverviewDetailBucketBadge(bucket: OverviewBucket) {
         OverviewBucket.NeedsYou -> Triple(KettuStrings.t("Needs you"), colors.att, colors.attTint)
         OverviewBucket.Ready -> Triple(KettuStrings.t("Ready to deliver"), colors.success, colors.successTint)
         OverviewBucket.Running -> Triple(KettuStrings.t("Running"), colors.fox, colors.attTint)
+        OverviewBucket.Background ->
+            Triple(KettuStrings.t("Still running in background"), colors.ink2, colors.subtle)
         OverviewBucket.Stopped -> Triple(KettuStrings.t("Stopped"), colors.ink2, colors.subtle)
     }
     KettuTag(text = label, color = fg, background = bg)

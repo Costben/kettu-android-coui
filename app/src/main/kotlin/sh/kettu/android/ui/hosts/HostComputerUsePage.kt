@@ -147,7 +147,7 @@ internal fun HostComputerUsePage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,

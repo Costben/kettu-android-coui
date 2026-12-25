@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -234,8 +235,10 @@ internal fun HelpSettingsSubScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .clickable { expandedFaqId = if (expanded) null else faq.id }
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.Center,
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -974,10 +977,11 @@ fun LanguageScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 68.dp)
                                 .clip(shape)
                                 .background(if (selected) colors.controlTint else colors.card)
                                 .clickable { app.setLanguage(code) }
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -1532,8 +1536,9 @@ fun PhoneReportScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .heightIn(min = 56.dp)
                                                 .clickable { selectedHostId = host.id }
-                                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {

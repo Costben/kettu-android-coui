@@ -55,6 +55,7 @@ import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.HostManagePage
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.runCatchingActive
 import sh.kettu.android.app.words
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -253,9 +254,13 @@ fun BotMemoryView(
         if (searchQuery.isNotEmpty()) delay(280)
         loading = true
         loadError = null
-        runCatching { fetchEntries(overview, searchQuery) }
-            .onFailure { loadError = it.words() ?: KettuStrings.t("Failed to load memory") }
-        loading = false
+        try {
+            runCatchingActive { fetchEntries(overview, searchQuery) }
+                .onFailure { loadError = it.words() ?: KettuStrings.t("Failed to load memory") }
+        } finally {
+            // Going back to the query already shown starts no new load that would clear this.
+            loading = false
+        }
     }
 
     // Stay in sync when provider settings or plugins change on the host

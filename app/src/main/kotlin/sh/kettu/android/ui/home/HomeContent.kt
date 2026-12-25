@@ -9,6 +9,8 @@ import sh.kettu.kit.model.BotRequestStatus
 import sh.kettu.kit.model.BotStatus
 import sh.kettu.kit.model.HomeProjectLayout
 import sh.kettu.kit.model.HomeProjectSort
+import sh.kettu.kit.model.HomeProjectSorter
+import sh.kettu.kit.model.HomeSequenceOrder
 
 /** What Home's list is narrowed to. */
 enum class HomeOnly {
@@ -137,15 +139,57 @@ internal data class HomeContent(
             shownBotIds: Set<String>,
         ): HomeContent {
             val several = pairedCount > 1 && hostPairs.size > 1
-            val snapshot = HomeProjectsSnapshot.build(
-                hostPairs = hostPairs,
-                several = several,
-                layout = layout,
+            val showEmptyRows = showEmpty && only == HomeOnly.All
+            val rawGroups = ArrayList<HomeHostProjectGroup>(hostPairs.size)
+            val allRawItems = ArrayList<HomeProject>()
+            for ((host, state) in hostPairs) {
+                val hostRows = HomeProject.rowsForHost(host, state, shownBotIds)
+                allRawItems.addAll(hostRows)
+                val sortedHostRows = HomeProjectSorter.sortProjects(
+                    items = hostRows,
+                    sort = sort,
+                    keepNoProjectFirstInCustom = true,
+                    descriptor = { it.sortable },
+                )
+                val filtered = if (showEmptyRows) sortedHostRows else sortedHostRows.filterNot { it.isEmptyProject }
+                val latest = hostRows.maxOfOrNull { it.updatedAt } ?: 0.0
+                rawGroups.add(
+                    HomeHostProjectGroup(
+                        host = host,
+                        hostState = state,
+                        items = filtered,
+                        hiddenEmptyCount = sortedHostRows.size - filtered.size,
+                        visibleProjectCount = filtered.count { it.project != null },
+                        waitingCount = hostRows.sumOf { it.waitingCount },
+                        runningCount = hostRows.sumOf { it.runningCount },
+                        latestActivity = latest,
+                    ),
+                )
+            }
+            val orderedGroups = HomeProjectSorter.sortHosts(
+                hosts = rawGroups,
                 sort = sort,
-                showEmpty = showEmpty && only == HomeOnly.All,
-                flatOrder = flatOrder,
-                shownBotIds = shownBotIds,
+                name = { it.hostState.name },
+                latestActivity = { it.latestActivity },
             )
+            val baseFlatAll = if (several) {
+                HomeSequenceOrder.ordered(allRawItems, savedOrder = flatOrder) { it.id }
+            } else {
+                allRawItems
+            }
+            val sortedFlatAll = if (sort == HomeProjectSort.CUSTOM) {
+                // Only here do the pinned projects come before the others.
+                baseFlatAll.sortedBy { if (it.project == null) 0 else if (it.isPinned) 1 else 2 }
+            } else {
+                HomeProjectSorter.sortProjects(
+                    items = baseFlatAll,
+                    sort = sort,
+                    keepNoProjectFirstInCustom = true,
+                    descriptor = { it.sortable },
+                )
+            }
+            val flatVisible = if (showEmptyRows) sortedFlatAll else sortedFlatAll.filterNot { it.isEmptyProject }
+
             val all = hostPairs.flatMap { (host, state) -> state.bots.map { HomeBotItem(host, state, it) } }
             val bots = HomeBotOrder.ordered(all, botOrder, { it.key }, { it.bot.createdAt }).filter(only::holds)
 
@@ -160,20 +204,20 @@ internal data class HomeContent(
 
             val parts = !(several && layout == HomeProjectLayout.COMPUTER)
             return HomeContent(
-                pinned = snapshot.allFlatEditableItems.flatMap { it.nodes }
+                pinned = sortedFlatAll.flatMap { it.nodes }
                     .filter { it.pinnedAt != null && only.holds(it) }
                     .distinctBy { it.stableListKey }
                     .sortedWith(compareBy({ it.pinnedAt ?: 0.0 }, { it.id })),
                 groups = if (parts) {
                     hostPairs.map { (host, state) -> Group(host, state, bots.filter { it.host === host }, emptyList()) }
                 } else {
-                    snapshot.groups.mapNotNull { group ->
+                    orderedGroups.mapNotNull { group ->
                         Group(group.host, group.hostState, bots.filter { it.host === group.host }, rows(group.items))
                             .takeUnless { only != HomeOnly.All && it.bots.isEmpty() && it.projects.isEmpty() }
                     }
                 },
                 parts = parts,
-                projects = if (parts) rows(snapshot.flatItems) else emptyList(),
+                projects = if (parts) rows(flatVisible) else emptyList(),
             )
         }
     }

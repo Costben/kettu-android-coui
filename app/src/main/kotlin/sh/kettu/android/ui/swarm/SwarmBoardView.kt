@@ -17,6 +17,7 @@ import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +66,7 @@ import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.kit.model.DEFAULT_SWARM_CHANNEL
 import sh.kettu.kit.model.SwarmBoardMessage
 import sh.kettu.kit.model.SwarmBoardMessageKind
+import sh.kettu.kit.model.SubagentNames
 import sh.kettu.kit.model.SwarmLaneAgent
 import sh.kettu.kit.model.SwarmMemberColorKey
 import sh.kettu.kit.model.swarmMemberColorOf
@@ -89,7 +91,7 @@ internal fun SwarmBoardSection(
     app: AppModel,
     agents: List<SwarmLaneAgent>,
     messages: List<SwarmBoardMessage>,
-    modelByMember: Map<String, String>,
+    modelByMember: Map<String, SubagentNames>,
     focusedAgentId: String?,
     live: Boolean,
     onSelectFocus: (String?) -> Unit,
@@ -205,7 +207,7 @@ internal fun SwarmBoardSection(
                             message = msg,
                             replyTarget = replyTarget,
                             colorMap = colorMap,
-                            senderModel = modelByMember[msg.from.lowercase(Locale.ROOT)],
+                            senderModel = modelByMember[swarmMemberKey(msg.from)]?.text,
                             expanded = expanded,
                             flashed = flashed,
                             tokens = tokens,
@@ -548,12 +550,11 @@ private fun SwarmBoardMessageCard(
 
         // Expanded metadata facts (`Post #seq`, optional `Channel`, optional `Model`)
         if (expanded) {
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "${KettuStrings.t("Post (swarm)")} #${message.seq}",
@@ -567,14 +568,11 @@ private fun SwarmBoardMessageCard(
                         color = colors.faint,
                     )
                 }
-                val shortModel = senderModel?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-                if (shortModel != null) {
+                if (senderModel != null) {
                     Text(
-                        text = "${KettuStrings.t("Model")} $shortModel",
+                        text = "${KettuStrings.t("Model")} $senderModel",
                         style = KettuType.tag.copy(fontSize = 11.sp),
                         color = colors.faint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

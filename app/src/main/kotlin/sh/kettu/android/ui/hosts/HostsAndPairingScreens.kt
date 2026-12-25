@@ -69,9 +69,6 @@ import androidx.compose.ui.semantics.Role
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.LocalTopBarScrollReporter
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
-import sh.kettu.android.ui.home.RemoveUnreadComputersDialog
-import sh.kettu.android.ui.home.UnreadComputersNotice
-import sh.kettu.android.ui.home.unreadComputersNote
 import sh.kettu.android.ui.main.TabTitle
 import sh.kettu.android.ui.main.rememberBottomBarRoom
 import androidx.compose.runtime.Composable
@@ -224,13 +221,13 @@ internal fun HostPageTopBar(
     KettuBlurredTopBarContainer(
         modifier = modifier.fillMaxWidth(),
         surfaceColor = surfaceColor,
-        backgroundAlpha = 0.84f,
+        backgroundAlpha = 1f,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .topSafeInsetPadding()
-                .height(54.dp)
+                .height(sh.kettu.android.ui.common.BarSpec.TopBarHeight)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -414,7 +411,7 @@ internal fun HostBlurredPage(
     subtitlePlatform: String? = null,
     onBack: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
-    surfaceColor: Color = Palette.colors.desk,
+    surfaceColor: Color = Palette.colors.app,
     content: @Composable (topOverlayPadding: Dp) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -424,7 +421,7 @@ internal fun HostBlurredPage(
     val topBarHeightDp = if (topBarHeightPx > 0) {
         with(density) { topBarHeightPx.toDp() }
     } else {
-        statusTop + 54.dp
+        statusTop + sh.kettu.android.ui.common.BarSpec.TopBarHeight
     }
 
     Box(
@@ -439,24 +436,37 @@ internal fun HostBlurredPage(
                 .couiBackdrop(couiBackdrop)
                 .background(surfaceColor),
         ) {
-            content(topBarHeightDp)
+            CompositionLocalProvider(
+                sh.kettu.android.ui.common.LocalKettuHazeState provides null,
+                LocalCouiContentBackdrop provides null,
+            ) {
+                content(topBarHeightDp)
+            }
         }
         ProvideKettuCouiBackdrop(couiBackdrop) {
-            CompositionLocalProvider(
-                LocalInsideCouiTopAppBarSurface provides true,
+            com.itos.coui.topappbar.TopAppBarSurface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { topBarHeightPx = it.height },
+                backdrop = couiBackdrop,
+                gradientColor = surfaceColor,
+                dark = Palette.colors.isDark,
+                useCouiBlur = true,
             ) {
-                HostPageTopBar(
-                    title = title,
-                    subtitle = subtitle,
-                    titlePlatform = titlePlatform,
-                    subtitlePlatform = subtitlePlatform,
-                    onBack = onBack,
-                    trailing = trailing,
-                    surfaceColor = surfaceColor,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .onSizeChanged { topBarHeightPx = it.height },
-                )
+                CompositionLocalProvider(
+                    LocalInsideCouiTopAppBarSurface provides true,
+                ) {
+                    HostPageTopBar(
+                        title = title,
+                        subtitle = subtitle,
+                        titlePlatform = titlePlatform,
+                        subtitlePlatform = subtitlePlatform,
+                        onBack = onBack,
+                        trailing = trailing,
+                        surfaceColor = surfaceColor,
+                    )
+                }
             }
         }
     }
@@ -701,7 +711,7 @@ fun HostsListScreen(
     val ui by app.state.collectAsState()
     val accountStatus by app.account.status.collectAsState()
     val knownHosts by app.knownHostStore.hostsFlow.collectAsState()
-    val unread by app.knownHostStore.unread.collectAsState()
+    val pairingsReadout by app.knownHostStore.readout.collectAsState()
     val regionSnapshot by app.regionSnapshot.collectAsState()
     val fleetState by app.fleetUpdates.state.collectAsState()
     val localUpdateState by app.updater.state.collectAsState()
@@ -715,7 +725,6 @@ fun HostsListScreen(
         app.knownHostStore.accountGroups(currentAccountId)
     }
     var otherAccountsExpanded by remember { mutableStateOf(false) }
-    var confirmRemoveUnread by remember { mutableStateOf(false) }
     var showFleetUpdateSheet by remember { mutableStateOf(false) }
 
     // Same-account discovery state directly below paired computers (Frame 6).
@@ -787,18 +796,6 @@ fun HostsListScreen(
         app.fleetUpdates.bind(ui.hosts)
     }
 
-    if (confirmRemoveUnread && unread.any) {
-        RemoveUnreadComputersDialog(
-            unread = unread,
-            others = ui.hosts.isNotEmpty(),
-            onRemove = {
-                confirmRemoveUnread = false
-                app.removeUnreadComputers()
-            },
-            onDismiss = { confirmRemoveUnread = false },
-        )
-    }
-
     LaunchedEffect(isSignedIn, ui.relayEnabled, ui.localMode, ui.hosts.size) {
         loadAccountComputers()
     }
@@ -848,6 +845,11 @@ fun HostsListScreen(
                     TabTitle(KettuStrings.t("Computers"))
                 }
             }
+            if (!pairingsReadout.complete) {
+                item(key = "damaged_pairings") {
+                    DamagedPairingsCard(app.knownHostStore, Modifier.padding(horizontal = 16.dp))
+                }
+            }
             if (pairingState.dismissedCards.isNotEmpty()) {
                 item(key = "pending_pairing_banner") {
                     PendingPairingBanner(
@@ -870,18 +872,7 @@ fun HostsListScreen(
                     )
                 }
             }
-            unreadComputersNote(unread, others = ui.hosts.isNotEmpty())?.let { note ->
-                item(key = "unread_computers") {
-                    UnreadComputersNotice(
-                        note = note,
-                        onPair = { onNavigate(AppRoute.AddComputer) },
-                        onRemove = { confirmRemoveUnread = true },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        onRetry = if (ui.hosts.isEmpty()) { -> app.readComputersAgain() } else null,
-                    )
-                }
-            }
-            if (ui.hosts.isEmpty() && !unread.any) {
+            if (ui.hosts.isEmpty()) {
                 item {
                     KettuCard(
                         modifier = Modifier
@@ -1310,7 +1301,7 @@ fun HostsListScreen(
         HostBlurredPage(
             title = KettuStrings.t("Computers"),
             onBack = onBack,
-            surfaceColor = colors.desk,
+            surfaceColor = colors.app,
             trailing = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1346,7 +1337,7 @@ fun HostsListScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.desk),
+                .background(colors.app),
         ) {
             listBody(sh.kettu.android.ui.common.LocalTopBarOverlayPadding.current)
         }
@@ -1897,7 +1888,7 @@ fun AddComputerScreen(
     HostBlurredPage(
         title = KettuStrings.t("Add a computer"),
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = if (isSignedIn || ui.ownRelayDiscoveries.isNotEmpty()) {
             {
                 HostTopBarIconButton(
@@ -2925,6 +2916,7 @@ internal fun describeAccountPairFailure(
 ): String = when (failure) {
     AccountPairingFailure.REJECTED -> KettuStrings.tf("%@ declined this device.", name)
     AccountPairingFailure.VOID -> KettuStrings.tf("The request ended before %@ added this device.", name)
+    AccountPairingFailure.STORAGE -> pairingNotStoredWords()
     AccountPairingFailure.SIGNED_OUT -> KettuStrings.tf("Sign in to your Kettu account to pair with %@.", name)
     AccountPairingFailure.BUSY, AccountPairingFailure.COOLING_DOWN ->
         KettuStrings.tf("%@ is answering another request. Try again in a moment.", name)
@@ -3031,15 +3023,16 @@ internal fun describePairingError(error: Throwable): String = when (error) {
     is PairingException.CodeNotValid -> KettuStrings.t("This pairing code expired or was replaced. Show a new code on the computer.")
     is PairingException.Unreachable -> KettuStrings.t("Couldn't reach the computer. Check that both devices are on the same network or relay is on.")
     is PairingException.SignedOut -> KettuStrings.t("Sign in to your Kettu account to pair over the Kettu relay.")
+    is PairingException.Storage -> pairingNotStoredWords()
     is PairingException.WrongAccount -> KettuStrings.t("This computer belongs to a different Kettu account.")
     is PairingException.DeviceLimit -> if (error.devices != null && error.maxDevices != null) {
         KettuStrings.tf(
-            "Device limit reached (%@ of %@ devices used). Remove an unused device or upgrade your plan.",
+            "Device limit reached (%@ of %@ devices used). Remove an unused device first.",
             error.devices.toString(),
             error.maxDevices.toString(),
         )
     } else {
-        KettuStrings.t("Device limit reached for your Kettu account. Remove an unused device or upgrade your plan.")
+        KettuStrings.t("Device limit reached for your Kettu account. Remove an unused device first.")
     }
     is PairingException.Dropped -> KettuStrings.t("Connection dropped while waiting for confirmation.")
     is PairingException.Closing -> KettuStrings.tf("Computer declined pairing (%@).", localizedClosingReason(error.reason))
@@ -3233,7 +3226,7 @@ fun PairingScreen(
     HostBlurredPage(
         title = KettuStrings.t("Pair a computer"),
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
     ) { topOverlayPadding ->
         Column(
             modifier = Modifier

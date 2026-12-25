@@ -16,14 +16,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import sh.kettu.android.ui.bots.BotSettingsTab
-import sh.kettu.android.ui.bots.BotWorkApprovalItem
 import sh.kettu.android.ui.bots.BotWorkApprovalRoute
-import sh.kettu.android.ui.bots.BotWorkDockMode
-import sh.kettu.android.ui.bots.EscalatedBotWorkRequest
 import sh.kettu.android.ui.bots.resolveBotWorkApprovalRoute
-import sh.kettu.android.ui.bots.resolveBotWorkDockMode
 import sh.kettu.android.ui.bots.resolveBotWorkExecutionLevel
-import sh.kettu.android.ui.bots.resolveEscalatedBotWorkRequest
 import sh.kettu.android.ui.bots.shouldFallbackFromBotWorkDirectError
 import sh.kettu.kit.client.FixtureChannel
 import sh.kettu.kit.client.HostClient
@@ -32,8 +27,6 @@ import sh.kettu.kit.model.BotGrantLevel
 import sh.kettu.kit.model.BotRequest
 import sh.kettu.kit.model.BotRequestStatus
 import sh.kettu.kit.model.BotTargetAccessEntry
-import sh.kettu.kit.model.BotView
-import sh.kettu.kit.model.BotWorkRequestEntry
 import sh.kettu.kit.model.ConfigOption
 import sh.kettu.kit.model.ConfigValue
 import sh.kettu.kit.model.KETTU_ALLOW_BOT_MCP_OPTION_ID
@@ -303,183 +296,5 @@ class BotV3ProtocolParityTest {
         assertEquals("allow_permanent", sent.params["decision"]!!.jsonPrimitive.content)
         assertEquals(true, sent.params["registerProject"]!!.jsonPrimitive.booleanOrNull)
         assertTrue(answerer.of("s-bot").hides(ask))
-    }
-
-    @Test
-    fun `BotWorkApprovalDock resolves escalated session first and falls back to direct work session request`() {
-        val bot = BotView(
-            id = "b1",
-            name = "Daily Ops",
-            mainSessionId = "s-main",
-        )
-        val item = BotWorkApprovalItem(
-            key = "sess:h-mac/s-work",
-            title = "Cloud routine",
-            projectName = "Daily Ops",
-            hostName = "MacbookAir.lan",
-            targetHost = null,
-            workSessionId = "s-work",
-            requestId = "req-1",
-            escalatedEntryId = "esc-entry-1",
-            escalatedSessionId = "s-esc",
-        )
-        val escalatedOther = EscalatedBotWorkRequest(
-            sessionId = "s-main",
-            request = ThreadRequest.BotWorkRequest(
-                BotWorkRequestEntry(
-                    id = "other-entry",
-                    workSessionId = "s-work",
-                    toolTitle = "Other",
-                    permission = permission,
-                ),
-            ),
-        )
-        val escalatedTarget = EscalatedBotWorkRequest(
-            sessionId = "s-esc",
-            request = ThreadRequest.BotWorkRequest(
-                BotWorkRequestEntry(
-                    id = "esc-entry-1",
-                    workSessionId = "s-work",
-                    toolTitle = "Bash",
-                    permission = permission,
-                ),
-            ),
-        )
-
-        val matched = resolveEscalatedBotWorkRequest(
-            item = item,
-            escalatedRequests = listOf(escalatedOther, escalatedTarget),
-            totalApprovalCount = 2,
-        )
-        assertEquals(escalatedTarget, matched)
-
-        // When escalated card exists, approve directly on its escalated sessionId.
-        assertEquals(
-            BotWorkDockMode.DirectAnswer(
-                request = escalatedTarget.request,
-                trackingHostId = "h-mac",
-                trackingSessionId = "s-esc",
-                targetHostId = "h-mac",
-                targetSessionId = "s-esc",
-            ),
-            resolveBotWorkDockMode(
-                isOnline = true,
-                isViewingBotMainChat = true,
-                bot = bot,
-                botHomeHostId = "h-mac",
-                matchedEscalated = matched,
-                item = item,
-                isLoading = false,
-                fetchError = null,
-            ),
-        )
-
-        // When escalated card is missing (e.g. routine run waiting only in workSessionId),
-        // fall back to direct approval on workSessionId with legacy fallback to escalatedSessionId.
-        val workReq = BotRequest(
-            id = "req-1",
-            botId = "b1",
-            sessionId = "s-work",
-            status = BotRequestStatus.WaitingUser,
-            escalatedSessionId = "s-esc",
-        )
-        assertEquals(
-            BotWorkDockMode.DirectAnswer(
-                request = workPermissionRequest,
-                trackingHostId = "h-mac",
-                trackingSessionId = "s-work",
-                targetHostId = "h-mac",
-                targetSessionId = "s-work",
-                fallbackHostId = "h-mac",
-                fallbackSessionId = "s-esc",
-            ),
-            resolveBotWorkDockMode(
-                isOnline = true,
-                isViewingBotMainChat = true,
-                bot = bot,
-                botHomeHostId = "h-mac",
-                matchedEscalated = null,
-                item = item,
-                directWorkRequest = workPermissionRequest,
-                workHostId = "h-mac",
-                workHostOnline = true,
-                matchingBotRequest = workReq,
-                isLoading = false,
-                fetchError = null,
-            ),
-        )
-
-        // Cross-host direct request with online home host routes to home host escalatedSessionId.
-        assertEquals(
-            BotWorkDockMode.DirectAnswer(
-                request = workPermissionRequest,
-                trackingHostId = "h-linux",
-                trackingSessionId = "s-work",
-                targetHostId = "h-mac",
-                targetSessionId = "s-esc",
-            ),
-            resolveBotWorkDockMode(
-                isOnline = true,
-                isViewingBotMainChat = true,
-                bot = bot,
-                botHomeHostId = "h-mac",
-                matchedEscalated = null,
-                item = item,
-                directWorkRequest = workPermissionRequest,
-                workHostId = "h-linux",
-                workHostOnline = true,
-                matchingBotRequest = workReq,
-                isLoading = false,
-                fetchError = null,
-            ),
-        )
-
-        // Direct fallback blocked by older host (`restricted`) degrades to RetryInMainChat in main chat.
-        assertEquals(
-            BotWorkDockMode.RetryInMainChat(error = null),
-            resolveBotWorkDockMode(
-                isOnline = true,
-                isViewingBotMainChat = true,
-                bot = bot,
-                botHomeHostId = "h-mac",
-                matchedEscalated = null,
-                item = item,
-                directWorkRequest = workPermissionRequest,
-                workHostId = "h-mac",
-                workHostOnline = true,
-                matchingBotRequest = workReq,
-                directRestrictedByHost = true,
-                isLoading = false,
-                fetchError = null,
-            ),
-        )
-
-        // Neither escalated nor direct request found yet -> Loading, then RetryInMainChat.
-        assertEquals(
-            BotWorkDockMode.Loading,
-            resolveBotWorkDockMode(
-                isOnline = true,
-                isViewingBotMainChat = true,
-                bot = bot,
-                botHomeHostId = "h-mac",
-                matchedEscalated = null,
-                item = item,
-                isLoading = true,
-                fetchError = null,
-            ),
-        )
-        assertEquals(
-            BotWorkDockMode.RetryInMainChat(error = "timeout"),
-            resolveBotWorkDockMode(
-                isOnline = true,
-                isViewingBotMainChat = true,
-                bot = bot,
-                botHomeHostId = "h-mac",
-                matchedEscalated = null,
-                item = item,
-                isLoading = false,
-                fetchError = "timeout",
-            ),
-        )
     }
 }

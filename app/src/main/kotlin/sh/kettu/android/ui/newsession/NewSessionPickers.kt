@@ -46,6 +46,7 @@ import kotlinx.serialization.Serializable
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.app.formatModelChoiceLabel
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuIcon
@@ -148,11 +149,7 @@ internal fun NewSessionComputerSheet(
         ) {
             SheetHeaderRow(
                 title = KettuStrings.t("Computer"),
-                note = if (pairedHosts.size == 1) {
-                    KettuStrings.t("1 computer")
-                } else {
-                    KettuStrings.tf("%lld computers", pairedHosts.size)
-                },
+                note = KettuStrings.tf("%lld computers", pairedHosts.size),
                 onClose = onDismiss,
             )
 
@@ -295,7 +292,12 @@ internal fun NewSessionProjectSheet(
     val recentProjects = remember(hostState.projects) {
         hostState.projects
             .filterNot { it.missing || it.archivedAt != null }
-            .sortedByDescending { it.lastOpenedAt }
+            .sortedWith(
+                compareByDescending<Project> { it.isPinnedGlobally }
+                    .thenByDescending { it.isPinned }
+                    .thenBy { it.pinnedAt ?: Double.MAX_VALUE }
+                    .thenByDescending { it.lastOpenedAt },
+            )
     }
     val trimmed = query.trim()
     val matching = remember(recentProjects, trimmed) {
@@ -615,11 +617,7 @@ internal fun NewSessionAgentSheet(
         ) {
             SheetHeaderRow(
                 title = KettuStrings.t("Agent"),
-                note = if (allListed.size == 1) {
-                    KettuStrings.tf("1 agent on %@", hostState.name)
-                } else {
-                    KettuStrings.tf("%lld agents on %@", allListed.size, hostState.name)
-                },
+                note = KettuStrings.tf("%lld agents on %@", allListed.size, hostState.name),
                 onClose = onDismiss,
             )
 
@@ -841,7 +839,8 @@ internal fun NewSessionAgentSheet(
                             role.suggests.agent?.let { aid ->
                                 hostState.agents.firstOrNull { it.id == aid }?.name ?: aid
                             },
-                            role.suggests.model,
+                            role.suggests.agent?.let { hostState.formatModelChoiceLabel(it, role.suggests.model) }
+                                ?: role.suggests.model,
                             role.suggests.effort,
                         ).joinToString(" · ").takeIf { it.isNotEmpty() }
                         val originLabel = when (val orig = role.origin) {

@@ -1,4 +1,5 @@
 package sh.kettu.android.ui.artifacts
+import sh.kettu.android.app.CountForms
 import sh.kettu.android.app.words
 import sh.kettu.android.ui.common.topSafeInsetPadding
 import android.content.Intent
@@ -101,6 +102,7 @@ import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.NewSessionTarget
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.runCatchingActive
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuIcon
@@ -1547,8 +1549,11 @@ fun ArtifactsTabScreen(
             if (KettuStrings.isChinese()) {
                 "这些产物将移到「最近删除」保留 30 天。其中 $publishedCount 个已发布的链接在删除期间将无法访问。"
             } else {
-                val linkWord = if (publishedCount == 1) "1 published link" else "$publishedCount published links"
-                "They move to Recently deleted for 30 days. $linkWord will stop working while deleted."
+                CountForms.english(
+                    "They move to Recently deleted for 30 days. " +
+                        "%lld published {link|links} will stop working while deleted.",
+                    publishedCount,
+                )
             }
         } else {
             KettuStrings.t("They move to Recently deleted and stay there for 30 days before being removed for good.")
@@ -1584,7 +1589,7 @@ fun ArtifactsTabScreen(
                             if (KettuStrings.isChinese()) {
                                 "已将 ${deleted.size} 个产物移到最近删除"
                             } else {
-                                "Moved ${deleted.size} artifacts to Recently deleted"
+                                CountForms.english("Moved %lld {artifact|artifacts} to Recently deleted", deleted.size)
                             }
                         }
                         app.showAsyncToast(
@@ -1701,9 +1706,9 @@ fun SessionArtifactsPanelScreen(
     LaunchedEffect(host.id, sessionRef.sessionId, reloadTick) {
         loading = true
         error = null
-        runCatching {
+        runCatchingActive {
             val list = host.client.artifacts(deleted = false)
-            val sh = runCatching { if (host.client.publishes()) host.client.sharingStatus() else null }.getOrNull()
+            val sh = runCatchingActive { if (host.client.publishes()) host.client.sharingStatus() else null }.getOrNull()
             allArtifacts = list
             sharing = sh
             // 若当前会话尚无产物但同项目下有产物，自动切到展示同项目产物，避免空屏幕
@@ -1720,7 +1725,7 @@ fun SessionArtifactsPanelScreen(
             coroutineScope {
                 relevant.take(20).map { art ->
                     async {
-                        val threads = runCatching { host.client.artifactComments(art.id) }.getOrNull()
+                        val threads = runCatchingActive { host.client.artifactComments(art.id) }.getOrNull()
                         if (threads != null) art.id to threads.count { !it.isResolved } else null
                     }
                 }.awaitAll().filterNotNull().forEach { (id, cnt) -> counts[id] = cnt }
@@ -2095,7 +2100,7 @@ private fun ArtifactGalleryCard(
                 modifier = Modifier.weight(1f),
             )
             if (inTrash && art.deletedAt != null) {
-                val daysLeft = Artifacts.daysLeft(art.deletedAt!!, System.currentTimeMillis().toDouble())
+                val daysLeft = Artifacts.daysLeft(art.deletedAt!!, item.host.state.value.hostNow())
                 Text(
                     text = KettuStrings.tf("%lld days left", daysLeft),
                     style = KettuType.tag.copy(fontWeight = FontWeight.Medium),

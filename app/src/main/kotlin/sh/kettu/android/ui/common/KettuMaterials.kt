@@ -1086,7 +1086,7 @@ fun Modifier.kettuCouiPressMotion(enabled: Boolean = true): Modifier {
 @Composable
 fun KettuBlurredOverlayScaffold(
     surfaceColor: Color = Palette.colors.app,
-    backgroundAlpha: Float = 0.86f,
+    backgroundAlpha: Float = 1f,
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit,
@@ -1125,25 +1125,30 @@ fun KettuBlurredOverlayScaffold(
                 .couiBackdrop(couiBackdrop)
                 .background(surfaceColor),
         ) {
-            content(topBarHeightDp)
+            CompositionLocalProvider(
+                LocalKettuHazeState provides null,
+                LocalCouiContentBackdrop provides null,
+            ) {
+                content(topBarHeightDp)
+            }
         }
         ProvideKettuCouiBackdrop(couiBackdrop) {
-            CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
-                TopAppBarSurface(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .onSizeChanged { topBarHeightPx = it.height },
-                    backdrop = couiBackdrop,
-                    gradientColor = surfaceColor,
-                    backgroundAlpha = backgroundAlpha,
-                    dark = colors.isDark,
-                    useCouiBlur = true,
-                ) {
+            TopAppBarSurface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { topBarHeightPx = it.height },
+                backdrop = couiBackdrop,
+                gradientColor = surfaceColor,
+                backgroundAlpha = backgroundAlpha,
+                dark = colors.isDark,
+                useCouiBlur = true,
+            ) {
+                CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
                     topBar()
                 }
-                overlayContent?.invoke(this@Box)
             }
+            overlayContent?.invoke(this@Box)
         }
     }
 }

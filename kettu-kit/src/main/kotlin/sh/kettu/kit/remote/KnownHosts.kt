@@ -11,13 +11,14 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import sh.kettu.kit.core.KettuJson
-import sh.kettu.kit.core.arrOrNull
+import sh.kettu.kit.core.arr
 import sh.kettu.kit.core.str
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -287,40 +288,45 @@ data class AccountHostGroups(
     val otherAccounts: Map<String, List<KnownHost>>,
 )
 
+/** What this device got out of the file of its paired computers. */
+data class PairingsReadout(
+    /** False until the file was read once. Nothing is saved before. */
+    val opened: Boolean,
+    /** How many entries of the file do not describe a computer. They stay in the file. */
+    val damaged: Int = 0,
+    /** The file as a whole makes no sense. False for one that is only out of reach for now. */
+    val fileDamaged: Boolean = false,
+    /** The copy of a damaged file. */
+    val copy: File? = null,
+    /** Why there is no copy of a damaged file. */
+    val copyProblem: String? = null,
+) {
+    val complete: Boolean get() = opened && damaged == 0
+
+    /** Whether the damaged file may be given up for an empty list. */
+    val canStartOver: Boolean get() = !opened && fileDamaged && copy != null
+}
+
+/** The file of paired computers was not read yet, so a change to it was not made. */
+class PairingsNotOpenedException(file: File) : IOException("${file.name} has not been read")
+
 /**
  * 已知主机持久化仓库：线程安全、原子落盘、支持 [StateFlow] 观察以及按账号折叠隔离。
  *
- * No save writes over what can't be read. A bad record costs its own computer only and stays in the
- * file as it is, until that computer is paired again. A file that can't be read at all is copied
- * aside first, and the copy goes once the computers in it are paired again, or with [removeUnread].
+ * The file's own list is what the store works on: a change touches the entry of one computer and
+ * leaves every other as it stands in the file, also one that this version of the app cannot read.
  */
 class KnownHostStore(val file: File) {
-    @Serializable
-    private data class StoredFile(
-        val version: Int = 1,
-        val hosts: List<JsonElement> = emptyList(),
-    )
-
-    /** What is stored and can't be read: single [records], and whether a whole [file] couldn't be. */
-    data class Unread(val records: Int = 0, val file: Boolean = false) {
-        val any: Boolean get() = records > 0 || file
-    }
-
-    private class Loaded(val hosts: List<KnownHost>, val badRecords: List<JsonElement>)
-
-    /** The records that can't be read, written back as they were. */
-    private var badRecords: List<JsonElement> = emptyList()
-
-    /** The file is there and can't be read, and no copy of it could be made yet. */
-    private var uncopied = false
-
-    /** The file on the disk can't be read, copied or not. */
-    private var unreadable = false
-    private val _unread = MutableStateFlow(Unread())
-    val unread: StateFlow<Unread> = _unread.asStateFlow()
-
     private val lock = Any()
-    private val _hostsFlow: MutableStateFlow<List<KnownHost>>
+
+    /** The file's list; null as long as the file was not read. */
+    private var entries: List<JsonElement>? = null
+    private val _hostsFlow = MutableStateFlow<List<KnownHost>>(emptyList())
+    private val _readout = MutableStateFlow(PairingsReadout(opened = false))
+
+    init {
+        open()
+    }
 
     /** 当前全部已知主机列表（实时响应变更）。 */
     val hostsFlow: StateFlow<List<KnownHost>>
@@ -330,13 +336,13 @@ class KnownHostStore(val file: File) {
     val hosts: List<KnownHost>
         get() = synchronized(lock) { _hostsFlow.value }
 
-    init {
-        _hostsFlow = MutableStateFlow(load())
-    }
+    val readout: StateFlow<PairingsReadout>
+        get() = _readout.asStateFlow()
 
-    /** Reads the file again, for when it couldn't be read. */
-    fun reload() {
-        synchronized(lock) { _hostsFlow.value = load() }
+    /** Reads the file unless that was done before. False when it did not work. */
+    fun open(): Boolean = synchronized(lock) {
+        if (entries == null) readFile()
+        entries != null
     }
 
     /** Returns the stored [KnownHost] matching [id], or null if not found. */
@@ -345,78 +351,39 @@ class KnownHostStore(val file: File) {
     }
 
     /** Updates the device-local [KnownHost.displayName] alias for [id], or clears it when null/blank. */
-    fun setDisplayName(id: String, displayName: String?): KnownHost? {
-        var updated: KnownHost? = null
-        val normalized = KnownHost.normalizeHostDisplayName(displayName)
-        update { list ->
-            val index = list.indexOfFirst { it.id == id }
-            if (index >= 0) {
-                val next = list[index].copy(displayName = normalized)
-                list[index] = next
-                updated = next
-            }
-        }
-        return updated
+    fun setDisplayName(id: String, displayName: String?): KnownHost? = synchronized(lock) {
+        find(id)?.copy(displayName = KnownHost.normalizeHostDisplayName(displayName))?.also(::save)
     }
 
-    /** 新增或按公钥 ID 覆盖已有主机。 */
-    fun save(host: KnownHost) {
-        update { list ->
-            val index = list.indexOfFirst { it.id == host.id }
-            if (index >= 0) {
-                list[index] = host
-            } else {
-                list.add(host)
-            }
-        }
-    }
-
-    /**
-     * Saves a computer that has just been paired, in place of its record that couldn't be read.
-     * [save] leaves that one: a connection saves before the pairing is through.
-     */
-    fun savePaired(host: KnownHost) {
-        synchronized(lock) {
-            save(host)
-            val left = badRecords.filterNot { it.isRecordOf(host) }
-            if (left.size != badRecords.size) {
-                writeToDisk(_hostsFlow.value, left)
-                badRecords = left
-            }
-            settleUnread(_hostsFlow.value)
+    /** 新增或按公钥 ID 覆盖已有主机。A damaged entry of the same computer gives way too. */
+    fun save(host: KnownHost) = edit { list ->
+        val written = KettuJson.encodeToJsonElement(KnownHost.serializer(), host)
+        val place = list.indexOfFirst { computerOf(it) == host.id }
+        if (place < 0) {
+            list + written
+        } else {
+            list.take(place) + written + list.drop(place + 1).filter { computerOf(it) != host.id }
         }
     }
 
     /** 按主机 ID 删除已知主机。 */
-    fun remove(id: String) {
-        update { list ->
-            list.removeAll { it.id == id }
-        }
-    }
-
-    /**
-     * Removes what can't be read, for good: the bad records and the copies of a file that couldn't
-     * be. The computers that can be read stay as they are. Throws when that couldn't be saved, with
-     * what is left still [unread].
-     */
-    fun removeUnread() {
-        synchronized(lock) {
-            // It may read by now, and then its computers are not to go.
-            if (unreadable) _hostsFlow.value = load()
-            if (unreadable || badRecords.isNotEmpty()) {
-                replaceFile(_hostsFlow.value, emptyList())
-                badRecords = emptyList()
-            }
-            val left = copies().filterNot { it.delete() }
-            _unread.value = Unread(file = left.isNotEmpty())
-            if (left.isNotEmpty()) throw IOException("Could not delete a kept file")
-        }
-    }
+    fun remove(id: String) = edit { list -> list.filterNot { hostOf(it)?.id == id } }
 
     /** 移除某个账号下的全部主机（例如清除旧账号本地缓存时使用）。 */
-    fun removeAccount(accountId: String) {
-        update { list ->
-            list.removeAll { it.accountId == accountId }
+    fun removeAccount(accountId: String) = edit { list -> list.filterNot { hostOf(it)?.accountId == accountId } }
+
+    /** Takes the damaged entries out of the file. */
+    fun discardDamaged() = edit { list -> list.filter { hostOf(it) != null } }
+
+    /**
+     * Gives up a damaged file, of which there is a copy, for an empty list. A file that can be read
+     * by now is kept.
+     */
+    fun startOver() {
+        synchronized(lock) {
+            if (open()) return
+            if (!_readout.value.canStartOver) throw PairingsNotOpenedException(file)
+            write(emptyList())
         }
     }
 
@@ -447,140 +414,70 @@ class KnownHostStore(val file: File) {
         return AccountHostGroups(current = current, otherAccounts = others)
     }
 
-    private fun update(change: (MutableList<KnownHost>) -> Unit) {
+    private fun edit(change: (List<JsonElement>) -> List<JsonElement>) {
         synchronized(lock) {
-            val next = _hostsFlow.value.toMutableList()
-            change(next)
-            if (next == _hostsFlow.value) return
-            writeToDisk(next, badRecords)
-            _hostsFlow.value = next.toList()
+            if (!open()) throw PairingsNotOpenedException(file)
+            write(change(entries.orEmpty()))
         }
     }
 
-    private fun load(): List<KnownHost> {
-        val loaded = if (file.exists()) read() else Loaded(emptyList(), emptyList())
-        unreadable = loaded == null
-        uncopied = unreadable && !copyAside()
-        // Both a good and a bad record of one computer: it was paired again.
-        badRecords = loaded?.badRecords.orEmpty().filterNot { bad -> loaded?.hosts.orEmpty().any { bad.isRecordOf(it) } }
-        return loaded?.hosts.orEmpty().also(::settleUnread)
+    private fun write(list: List<JsonElement>) {
+        val document = JsonObject(mapOf("version" to JsonPrimitive(1), "hosts" to JsonArray(list)))
+        replace(file, document.toString().toByteArray(Charsets.UTF_8))
+        show(list)
     }
 
-    /**
-     * Null when the file can't be read. Nothing of an error is logged: its message quotes the file,
-     * which holds keys.
-     */
-    private fun read(): Loaded? = try {
-        val stored = KettuJson.decodeFromString(StoredFile.serializer(), file.readText(Charsets.UTF_8))
-        val hosts = ArrayList<KnownHost>()
-        val bad = ArrayList<JsonElement>()
-        for (record in stored.hosts) {
-            val host = runCatching { KettuJson.decodeFromJsonElement(KnownHost.serializer(), record) }.getOrNull()
-            if (host != null && host.publicKey.size == KEY_BYTES) hosts.add(host) else bad.add(record)
-        }
-        Loaded(hosts, bad)
-    } catch (_: Exception) {
-        null
+    private fun show(list: List<JsonElement>) {
+        val readable = list.mapNotNull(::hostOf)
+        entries = list
+        _hostsFlow.value = readable
+        _readout.value = PairingsReadout(opened = true, damaged = list.size - readable.size)
     }
 
-    /** Drops the copies whose computers are all among [hosts], and says what is left. */
-    private fun settleUnread(hosts: List<KnownHost>) {
-        val ids = hosts.mapTo(HashSet()) { it.id }
-        val left = copies().filterNot { copy ->
-            val named = runCatching { keysIn(copy.readText(Charsets.UTF_8)) }.getOrNull() ?: return@filterNot false
-            val again = if (named.isEmpty()) ids.isNotEmpty() else ids.containsAll(named)
-            again && copy.delete()
+    private fun readFile() {
+        // Only a file known to be missing is an empty list; one that is out of reach is not.
+        if (Files.notExists(file.toPath())) return show(emptyList())
+        val content = runCatching { file.readBytes() }.getOrNull()
+        val list = content?.let {
+            runCatching { KettuJson.parseToJsonElement(it.toString(Charsets.UTF_8)).arr("hosts") }.getOrNull()
         }
-        _unread.value = Unread(records = badRecords.size, file = uncopied || left.isNotEmpty())
-    }
-
-    /** The ids of the computers whose public key can still be found in [text]. */
-    private fun keysIn(text: String): Set<String> =
-        PUBLIC_KEY.findAll(text).mapNotNullTo(HashSet()) { found ->
-            publicKeyOf(found.groupValues[1].replace("\\/", "/"))?.let(KnownHost::deviceId)
-        }
-
-    private fun copies(): List<File> =
-        file.absoluteFile.parentFile?.listFiles { it -> it.name.startsWith("${file.name}$COPY_SUFFIX") }.orEmpty().sorted()
-
-    /** Keeps the file as it is under another name, in the same folder and with the same access. */
-    private fun copyAside(): Boolean {
-        val copies = copies()
-        val tmp = File(file.absoluteFile.parentFile, "${file.name}.tmp")
-        return try {
-            val bytes = file.readBytes()
-            if (copies.any { it.readBytes().contentEquals(bytes) }) return true
-            Files.copy(
-                file.toPath(),
-                tmp.toPath(),
-                StandardCopyOption.COPY_ATTRIBUTES,
-                StandardCopyOption.REPLACE_EXISTING,
+        if (list != null) {
+            show(list)
+        } else {
+            val copy = content?.let { runCatching { copyOf(it) } }
+            _readout.value = PairingsReadout(
+                opened = false,
+                fileDamaged = content != null,
+                copy = copy?.getOrNull(),
+                copyProblem = copy?.exceptionOrNull()?.let { it.localizedMessage ?: it.toString() },
             )
-            Files.move(tmp.toPath(), nextCopy(copies).toPath())
-            true
-        } catch (_: Exception) {
-            tmp.delete()
-            false
         }
     }
 
-    private fun nextCopy(copies: List<File>): File {
-        val taken = copies.mapTo(HashSet()) { it.name }
-        val number = generateSequence(1) { it + 1 }.first { "${file.name}$COPY_SUFFIX$it" !in taken }
-        return File(file.absoluteFile.parentFile, "${file.name}$COPY_SUFFIX$number")
-    }
+    /** The computer an entry describes; null for a damaged one. */
+    private fun hostOf(entry: JsonElement): KnownHost? =
+        runCatching { KettuJson.decodeFromJsonElement(KnownHost.serializer(), entry) }.getOrNull()
 
-    private fun writeToDisk(list: List<KnownHost>, bad: List<JsonElement>) {
-        // A file that can't even be copied is moved aside; when that fails too, nothing is saved.
-        if (uncopied) {
-            if (!copyAside()) Files.move(file.toPath(), nextCopy(copies()).toPath())
-            uncopied = false
-        }
-        replaceFile(list, bad)
-    }
+    /** Whose entry it is, which a damaged one can still say. */
+    private fun computerOf(entry: JsonElement): String? =
+        runCatching { KnownHost.deviceId(Base64.getDecoder().decode(entry.str("publicKey"))) }.getOrNull()
 
-    private fun replaceFile(list: List<KnownHost>, bad: List<JsonElement>) {
-        file.parentFile?.mkdirs()
-        val records = list.map { KettuJson.encodeToJsonElement(KnownHost.serializer(), it) } + bad
-        val encoded = KettuJson.encodeToString(StoredFile.serializer(), StoredFile(version = 1, hosts = records))
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        FileOutputStream(tmp).use { out ->
-            out.write(encoded.toByteArray(Charsets.UTF_8))
-            // On the disk before it takes the old one's place, or a power cut leaves half a file.
-            out.fd.sync()
+    /** Puts [content] beside the file as `known_hosts.damaged-1.json` and so on, once for the same content. */
+    private fun copyOf(content: ByteArray): File = generateSequence(1) { it + 1 }
+        .map { File(file.parentFile, "${file.nameWithoutExtension}.damaged-$it.${file.extension}") }
+        .first { copy ->
+            if (!copy.exists()) replace(copy, content)
+            copy.readBytes().contentEquals(content)
         }
+
+    private fun replace(target: File, content: ByteArray) {
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        tmp.writeBytes(content)
         try {
-            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (_: Exception) {
-            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
-        unreadable = false
-        uncopied = false
-    }
-
-    private companion object {
-        const val COPY_SUFFIX = ".unread-"
-        const val KEY_BYTES = 32
-        val PUBLIC_KEY = Regex("\"publicKey\"\\s*:\\s*\"([A-Za-z0-9+/=\\\\]+)\"")
-
-        fun publicKeyOf(text: String?): ByteArray? =
-            text?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }?.takeIf { it.size == KEY_BYTES }
-
-        /**
-         * Whether a record that can't be read is [host]'s, by the surest thing still readable in it:
-         * its public key, its signing key, its relay id, or else its name with one of its addresses.
-         */
-        fun JsonElement.isRecordOf(host: KnownHost): Boolean {
-            val record = this as? JsonObject ?: return false
-            publicKeyOf(record.str("publicKey"))?.let { return it.contentEquals(host.publicKey) }
-            val signingKey = host.signingKey
-            if (signingKey != null) {
-                publicKeyOf(record.str("signingKey"))?.let { return it.contentEquals(signingKey) }
-            }
-            val relayIds = listOfNotNull(host.signingId, host.relay?.id)
-            if (relayIds.isNotEmpty()) record["relay"].str("id")?.let { return it in relayIds }
-            val addresses = record["addresses"].arrOrNull().orEmpty().mapNotNull { DirectAddress.fromJson(it)?.key }
-            return record.str("name") == host.name && host.addresses.any { it.key in addresses }
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 }

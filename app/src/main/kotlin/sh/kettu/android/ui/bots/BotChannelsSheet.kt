@@ -200,6 +200,7 @@ fun BotChannelsSheet(
                             binding = binding,
                             defaultBotName = defaultBotName,
                             locale = activeLocale,
+                            clockOffsetMs = hostState.clockOffsetMs,
                             isOnline = isOnline,
                             saving = savingKeys[channel.channelKey] == true,
                             testing = testingKeys[channel.channelKey] == true,
@@ -362,6 +363,7 @@ private fun BotPluginChannelCard(
     binding: BotChannelBinding,
     defaultBotName: String?,
     locale: String,
+    clockOffsetMs: Long,
     isOnline: Boolean,
     saving: Boolean,
     testing: Boolean,
@@ -396,10 +398,11 @@ private fun BotPluginChannelCard(
 
     // Live countdown for an active 6-digit pairing code.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val activePairCode = channel.pairingCode?.takeIf { it.expiresAt > nowMs }
-    LaunchedEffect(channel.pairingCode?.code, channel.pairingCode?.expiresAt) {
-        val code = channel.pairingCode ?: return@LaunchedEffect
-        while (System.currentTimeMillis() < code.expiresAt) {
+    val pairCodeEndsAt = channel.pairingCode?.let { it.expiresAt + clockOffsetMs }
+    val activePairCode = channel.pairingCode?.takeIf { pairCodeEndsAt != null && pairCodeEndsAt > nowMs }
+    LaunchedEffect(channel.pairingCode?.code, pairCodeEndsAt) {
+        val endsAt = pairCodeEndsAt ?: return@LaunchedEffect
+        while (System.currentTimeMillis() < endsAt) {
             nowMs = System.currentTimeMillis()
             delay(1000L)
         }
@@ -543,7 +546,7 @@ private fun BotPluginChannelCard(
                         text = when {
                             isDefaultForBot -> KettuStrings.t("This Bot receives unaddressed messages")
                             !defaultBotName.isNullOrBlank() -> KettuStrings.tf("Currently %@", defaultBotName)
-                            else -> KettuStrings.t("None")
+                            else -> KettuStrings.t("None (value)")
                         },
                         style = KettuType.tag,
                         color = colors.ink3,
@@ -673,8 +676,8 @@ private fun BotPluginChannelCard(
             }
 
             // Active 6-digit pairing code banner
-            if (activePairCode != null) {
-                val remainSec = ((activePairCode.expiresAt - nowMs) / 1000L).coerceAtLeast(0L)
+            if (activePairCode != null && pairCodeEndsAt != null) {
+                val remainSec = ((pairCodeEndsAt - nowMs) / 1000L).coerceAtLeast(0L)
                 val pairCommand = "/pair ${activePairCode.code}"
                 Row(
                     modifier = Modifier
@@ -806,6 +809,6 @@ private fun localizedReplyMode(mode: String): String = when (mode) {
     BotChannelReplyModes.AUTO -> KettuStrings.t("Auto")
     BotChannelReplyModes.KETTU_ONLY -> KettuStrings.t("Kettu only")
     BotChannelReplyModes.SUMMARY -> KettuStrings.t("Summary")
-    BotChannelReplyModes.FULL -> KettuStrings.t("Full")
+    BotChannelReplyModes.FULL -> KettuStrings.t("Full (content)")
     else -> mode
 }

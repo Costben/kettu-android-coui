@@ -82,7 +82,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.drawCouiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingShadow
@@ -331,8 +333,10 @@ internal fun RootTabs(
     val navBlurPx = with(density) { 18.dp.toPx() }
     val contentBackdrop = LocalCouiContentBackdrop.current
     val useCouiGlass = Build.VERSION.SDK_INT >= 34 && contentBackdrop != null
-    // Dock glass samples the scrolling content and blurs it, over the soft ground fade above the bar.
-    val backdrop = if (useCouiGlass) contentBackdrop else null
+    // Record a dedicated dockBackdrop containing live content + the bottom progressive blur scrim,
+    // so NavigationBar's BlendMode.Src shadow/caustic halo never cuts out or clips the scrim blur.
+    val dockBackdrop = if (useCouiGlass) rememberCouiBackdrop() else null
+    val backdrop = if (useCouiGlass) dockBackdrop else null
 
     val rawMaterial = CouiNavigationBarDefaults.material(dark = dark)
     val baseMaterial = remember(rawMaterial, dark, navBlurPx) {
@@ -404,67 +408,90 @@ internal fun RootTabs(
     }
 
     Box(modifier.fillMaxWidth(), Alignment.BottomCenter) {
-        // Bottom progressive scrim: on API 34+ sample the single COUI contentBackdrop (no Haze),
-        // masked smoothly from transparent at top to full blur at bottom; API < 34 falls back to Haze.
+        // Bottom progressive scrim: on API 34+ composite live contentBackdrop + smooth progressive blur
+        // + ground veil inside dockBackdrop (extended 36dp above the scrim so NavigationBar's outer
+        // shadow/caustic patch always stays inside dockBackdrop and never cuts out the blur).
+        val effectiveScrimHeight = scrimHeight + 12.dp
+        val backdropCaptureHeight = effectiveScrimHeight + 36.dp
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(scrimHeight),
+                .height(if (Build.VERSION.SDK_INT >= 34 && dockBackdrop != null) backdropCaptureHeight else effectiveScrimHeight)
+                .then(if (Build.VERSION.SDK_INT >= 34 && dockBackdrop != null) Modifier.couiBackdrop(dockBackdrop) else Modifier),
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
+            if (Build.VERSION.SDK_INT >= 34 && contentBackdrop != null) {
                 Spacer(
                     Modifier
                         .matchParentSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    0.28f to Color.Black.copy(alpha = 0.28f),
-                                    0.62f to Color.Black.copy(alpha = 0.86f),
-                                    1f to Color.Black,
-                                ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
                         .drawCouiBackdrop(
-                            backdrop = backdrop,
+                            backdrop = contentBackdrop,
                             shape = { RectangleShape },
-                            effects = { blur(navBlurPx) },
+                            effects = {},
                         ),
                 )
-            } else if (scrimHazeState != null) {
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(effectiveScrimHeight),
+            ) {
+                if (Build.VERSION.SDK_INT >= 34 && contentBackdrop != null) {
+                    Spacer(
+                        Modifier
+                            .matchParentSize()
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.22f to Color.Black.copy(alpha = 0.14f),
+                                        0.48f to Color.Black.copy(alpha = 0.54f),
+                                        0.76f to Color.Black.copy(alpha = 0.90f),
+                                        1f to Color.Black,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                            .drawCouiBackdrop(
+                                backdrop = contentBackdrop,
+                                shape = { RectangleShape },
+                                effects = { blur(navBlurPx) },
+                            ),
+                    )
+                } else if (scrimHazeState != null) {
+                    Spacer(
+                        Modifier
+                            .matchParentSize()
+                            .hazeEffect(state = scrimHazeState, style = scrimHazeStyle) {
+                                inputScale = HazeInputScale.Auto
+                                progressive = BottomBarProgressiveBlur
+                            },
+                    )
+                }
                 Spacer(
                     Modifier
                         .matchParentSize()
-                        .hazeEffect(state = scrimHazeState, style = scrimHazeStyle) {
-                            inputScale = HazeInputScale.Auto
-                            progressive = BottomBarProgressiveBlur
+                        .drawBehind {
+                            val solidStart = (1f - with(density) { bottomSolidHeight.toPx() } / size.height)
+                                .coerceIn(0.62f, 0.94f)
+                            drawRect(
+                                Brush.verticalGradient(
+                                    0f to ground.copy(alpha = 0f),
+                                    solidStart * 0.28f to ground.copy(alpha = 0.08f),
+                                    solidStart * 0.50f to ground.copy(alpha = 0.26f),
+                                    solidStart * 0.70f to ground.copy(alpha = 0.56f),
+                                    solidStart * 0.86f to ground.copy(alpha = 0.84f),
+                                    solidStart to ground.copy(alpha = 0.98f),
+                                    1f to ground,
+                                ),
+                            )
                         },
                 )
             }
-            Spacer(
-                Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        val solidStart = (1f - with(density) { bottomSolidHeight.toPx() } / size.height)
-                            .coerceIn(0.62f, 0.94f)
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to ground.copy(alpha = 0f),
-                                solidStart * 0.28f to ground.copy(alpha = 0.08f),
-                                solidStart * 0.50f to ground.copy(alpha = 0.26f),
-                                solidStart * 0.70f to ground.copy(alpha = 0.56f),
-                                solidStart * 0.86f to ground.copy(alpha = 0.84f),
-                                solidStart to ground.copy(alpha = 0.98f),
-                                1f to ground,
-                            ),
-                        )
-                    },
-            )
         }
-        CompositionLocalProvider(LocalCouiContentBackdrop provides contentBackdrop) {
+        CompositionLocalProvider(LocalCouiContentBackdrop provides (dockBackdrop ?: contentBackdrop)) {
             Box(
                 Modifier
                     .fillMaxWidth()

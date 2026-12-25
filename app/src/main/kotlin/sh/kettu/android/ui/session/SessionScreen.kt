@@ -128,6 +128,8 @@ import sh.kettu.android.app.RoutineRunRef
 import sh.kettu.android.app.SessionModel
 import sh.kettu.android.app.SessionPanelKind
 import sh.kettu.android.app.SessionRef
+import sh.kettu.android.app.answerKey
+import sh.kettu.android.app.runCatchingActive
 import sh.kettu.android.app.words
 import sh.kettu.android.system.Traces
 import sh.kettu.android.theme.AgentMark
@@ -137,13 +139,21 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
 import sh.kettu.android.theme.tabular
+import sh.kettu.android.ui.common.AnswerPause
 import sh.kettu.android.ui.common.KeptPart
 import sh.kettu.android.ui.common.LocalThreadRefs
 import sh.kettu.android.ui.common.rememberKeptState
 import sh.kettu.android.ui.home.DeleteSessionDialog
 import sh.kettu.android.ui.home.RenameSessionDialog
 import sh.kettu.android.ui.home.displayTitle
+import sh.kettu.android.ui.subagents.SubagentInfoSheet
+import sh.kettu.android.ui.subagents.SubagentPageBar
 import sh.kettu.kit.model.KettuThemeBackgroundRegion
+import sh.kettu.kit.model.PinMenuSpec
+import sh.kettu.kit.model.PinPlace
+import sh.kettu.kit.model.PinPlaceOption
+import sh.kettu.kit.model.PinTargetKind
+import sh.kettu.kit.model.buildPinMenuSpec
 import sh.kettu.android.ui.bots.BotChangeTimelineCard
 import sh.kettu.android.ui.bots.BotDispatchCard
 import sh.kettu.android.ui.bots.BotHandoffRow
@@ -168,7 +178,6 @@ import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuMarkdown
-import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LinkTapDecision
@@ -189,7 +198,11 @@ import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.collectSessionProjectRoots
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.PinActionRunner
+import sh.kettu.android.ui.common.PinPlacesBottomSheet
+import sh.kettu.android.ui.common.PinSheetRequest
 import sh.kettu.android.ui.common.PlanProgressRing
+import sh.kettu.android.ui.common.showsComputerPinPlace
 import sh.kettu.android.ui.common.SessionIdCopyActions
 import sh.kettu.android.ui.common.ViewerImage
 import sh.kettu.android.ui.common.bottomSafeWithImePadding
@@ -206,6 +219,7 @@ import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.android.ui.common.routeLinkTap
 import sh.kettu.android.ui.common.routeSessionFileTap
 import sh.kettu.android.ui.common.shareImage
+import sh.kettu.android.ui.common.view
 import sh.kettu.android.ui.composer.ComposerBottomBackdrop
 import sh.kettu.android.ui.composer.ComposerTray
 import sh.kettu.android.ui.composer.SessionInfoSheet
@@ -226,9 +240,7 @@ import sh.kettu.kit.client.cancelContinue
 import sh.kettu.kit.client.dismissFileAccessFallback
 import sh.kettu.kit.client.downloadMediaToDir
 import sh.kettu.kit.client.find
-import sh.kettu.kit.client.inspectWorktree
 import sh.kettu.kit.client.outline
-import sh.kettu.kit.client.removeWorktree
 import sh.kettu.kit.client.retryWorktreeSetup
 import sh.kettu.kit.client.sessionContinuesAt
 import sh.kettu.kit.client.sideAgents
@@ -248,12 +260,10 @@ import sh.kettu.android.ui.swarm.SwarmUiCoordinator
 import sh.kettu.android.ui.swarm.rememberSwarmContext
 import sh.kettu.kit.model.SessionBranchesResult
 import sh.kettu.kit.model.SessionOrigin
+import sh.kettu.kit.model.SessionStatus
 import sh.kettu.kit.model.StopReason
 import sh.kettu.kit.model.PermissionScope
-import sh.kettu.kit.model.PlanEntry
-import sh.kettu.kit.model.PlanItem
 import sh.kettu.kit.model.SessionSummary
-import sh.kettu.kit.model.SessionWorktree
 import sh.kettu.kit.model.SideChatAgent
 import sh.kettu.kit.model.SideChatEntry
 import sh.kettu.kit.model.SideChatView
@@ -262,7 +272,6 @@ import sh.kettu.kit.model.SshExecPhase
 import sh.kettu.kit.model.ThreadEntry
 import sh.kettu.kit.model.ThreadRequest
 import sh.kettu.kit.model.ToolEntry
-import sh.kettu.kit.model.WorktreeInspection
 import sh.kettu.kit.model.computeEditFromFacts
 import sh.kettu.kit.model.editableUserEntryIds
 import sh.kettu.kit.model.knownPromptCacheExpiry
@@ -422,6 +431,10 @@ fun SessionScreen(
 
     val pendingRequests = sessionState.pendingRequestsWith(hostState.botRequests)
     val activeRequestIndex = sessionState.activeRequestIndex.coerceIn(0, (pendingRequests.size - 1).coerceAtLeast(0))
+    val cardsPause = remember(sessionRef) { AnswerPause() }
+    cardsPause.watch(answerableCards(pendingRequests, host.answers, sessionRef.sessionId))
+    val cardsPauseView = cardsPause.view()
+    val dockPause = remember(sessionRef) { AnswerPause() }
 
     // Track brief "Back online" transition in the top bar subtitle after reconnecting.
     var prevLinkVisual by remember(sessionRef) { mutableStateOf(hostState.linkVisual) }
@@ -811,7 +824,7 @@ fun SessionScreen(
         delay(220)
         findingRemote = true
         val remoteIds = if (isOnline) {
-            runCatching { host.client.find(sessionRef.sessionId, q).matches.map { it.entryId } }
+            runCatchingActive { host.client.find(sessionRef.sessionId, q).matches.map { it.entryId } }
                 .getOrDefault(emptyList())
         } else {
             emptyList()
@@ -865,8 +878,10 @@ fun SessionScreen(
     }
 
     // 各类菜单、弹窗与状态
+    val showComputerPlace by app.state.collectSliceAsState { it.showsComputerPinPlace() }
     var showTitleMenu by remember { mutableStateOf(false) }
     var pendingTitleMenu by remember { mutableStateOf(false) }
+    var pinSheetRequest by remember { mutableStateOf<PinSheetRequest?>(null) }
     val titleMenuAnchor = rememberCouiMenuAnchor()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -900,7 +915,6 @@ fun SessionScreen(
     var showRenameDialog by rememberKeptState("renaming") { false }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showSessionInfo by remember { mutableStateOf(false) }
-    var showWorktreeSheet by remember { mutableStateOf(false) }
     var worktreeLogText by remember { mutableStateOf<String?>(null) }
     var worktreeBusy by remember { mutableStateOf(false) }
     var showSideChat by remember { mutableStateOf(false) }
@@ -1107,10 +1121,7 @@ fun SessionScreen(
     }
 
     val plan = sessionState.plan
-    val showFloatingPlanStrip = plan != null &&
-        plan.items.isNotEmpty() &&
-        !sessionState.findOpen &&
-        (sessionState.isRunning || plan.items.any { it.status != PlanItem.Status.COMPLETED })
+    val showFloatingPlanStrip = plan != null && !sessionState.findOpen
 
     // Bot attribution state (used by top strip, inline questions card, and bottom read-only bar)
     val botSessionRef = summary?.bot ?: view?.bot
@@ -1341,7 +1352,12 @@ fun SessionScreen(
                     ) { item ->
                         val isWaitingHighlighted = highlightedWaitingEntryId != null &&
                             timelineItemMatchesEntryId(item, highlightedWaitingEntryId!!)
-                        WaitingCardHighlightFrame(highlighted = isWaitingHighlighted) {
+                        WaitingCardHighlightFrame(
+                            highlighted = isWaitingHighlighted,
+                            pauseView = cardsPauseView.takeIf {
+                                pendingRequests.any { timelineItemMatchesEntryId(item, it.id) }
+                            },
+                        ) {
                         when (item) {
                             is SessionTimelineItem.WorkGroup -> {
                                 WorkGroupRow(
@@ -1466,20 +1482,16 @@ fun SessionScreen(
                                     is ThreadEntry.Agent -> AgentReplyBlock(
                                         entry = entry.entry,
                                         sessionId = sessionRef.sessionId,
+                                        sessionModel = sessionModel,
                                         host = host,
                                         highlightQuery = if (sessionState.findOpen) sessionState.findQuery else "",
                                         onLinkClick = { url -> handleMarkdownLink(url) },
-                                        onRunShellCommand = { command, notifyAgent ->
-                                            sessionModel.runShellCommand(command, notifyAgent)
-                                        },
+                                        onShellCommand = sessionModel::shellCommand,
                                         onOpenFile = { path ->
                                             handleSessionFileOpen(path)
                                         },
                                         onOpenImage = openImage,
-                                        onAddAnnotation = { quote, note ->
-                                            sessionModel.addAnnotation(quote, note)
-                                            app.showToast(KettuStrings.t("Added to composer"))
-                                        },
+                                        onAnnotated = { app.showToast(KettuStrings.t("Added to composer")) },
                                         onAskSideChat = { quote ->
                                             sideChatInitialQuote = quote
                                             showSideChat = true
@@ -1875,19 +1887,28 @@ fun SessionScreen(
                                         hostName = hostState.name,
                                     )
 
-                                    is ThreadEntry.TurnEnd -> TurnEndRow(
-                                        entry = entry.entry,
-                                        onEditCancelledTurn = if (
-                                            entry.id == lastTurnEndId &&
-                                            lastTurnUserId != null &&
-                                            lastTurnUserId in editableEntryIds &&
-                                            !sessionState.rewinding
-                                        ) {
-                                            { requestEditFrom(lastTurnUserId) }
-                                        } else {
-                                            null
-                                        },
-                                    )
+                                    is ThreadEntry.TurnEnd -> Column {
+                                        EmptyReplyUnderTurn(
+                                            endId = entry.id,
+                                            state = sessionState,
+                                            archived = isArchived,
+                                            isOnline = isOnline,
+                                            onRetry = sessionModel::retryEmptyReply,
+                                        )
+                                        TurnEndRow(
+                                            entry = entry.entry,
+                                            onEditCancelledTurn = if (
+                                                entry.id == lastTurnEndId &&
+                                                lastTurnUserId != null &&
+                                                lastTurnUserId in editableEntryIds &&
+                                                !sessionState.rewinding
+                                            ) {
+                                                { requestEditFrom(lastTurnUserId) }
+                                            } else {
+                                                null
+                                            },
+                                        )
+                                    }
 
                                     is ThreadEntry.Unsupported -> UnsupportedRow(
                                         kind = entry.kind,
@@ -2033,7 +2054,6 @@ fun SessionScreen(
             }
 
             // Sibling 2: floating top chrome (COUI-Kit progressive-blur TopAppBarSurface + floating glass pills + PlanStrip)
-            val titleMenuAnchor = rememberCouiMenuAnchor()
             ProvideKettuCouiBackdrop(couiBackdrop) {
             CompositionLocalProvider(
                 LocalInsideCouiTopAppBarSurface provides true,
@@ -2130,15 +2150,75 @@ fun SessionScreen(
                                                 dividerBefore = size == group2Start && group2Start > 0,
                                             ) { showRenameDialog = true },
                                         )
-                                        if (!subSession) {
-                                            add(
-                                                KettuCouiMenuItem(
-                                                    id = "pin",
-                                                    label = if (summary?.isPinned == true) KettuStrings.t("Unpin session") else KettuStrings.t("Pin session"),
-                                                    icon = if (summary?.isPinned == true) KettuIcon.Unpin else KettuIcon.Pin,
-                                                    enabled = isOnline,
-                                                ) { host.togglePinSession(sessionRef.sessionId, summary?.isPinned != true) },
+                                        val canPinSession = !subSession &&
+                                            !isSubagent &&
+                                            summary?.isBotWork != true &&
+                                            summary?.isBotMain != true
+                                        if (canPinSession) {
+                                            val sessionPinSpec = buildPinMenuSpec(
+                                                kind = if (summary?.scratch == true) PinTargetKind.SCRATCH_SESSION else PinTargetKind.SESSION,
+                                                isPinned = summary?.isPinned == true,
+                                                rawScope = summary?.pinScope,
+                                                showComputerPlace = showComputerPlace,
+                                                hostSupportsSidebarPins = hostState.supportsSidebarPins,
                                             )
+                                            when (sessionPinSpec) {
+                                                is PinMenuSpec.PlainToggle -> {
+                                                    add(
+                                                        KettuCouiMenuItem(
+                                                            id = "pin",
+                                                            label = if (sessionPinSpec.isPinned) KettuStrings.t("Unpin") else KettuStrings.t("Pin"),
+                                                            icon = if (sessionPinSpec.isPinned) KettuIcon.Unpin else KettuIcon.Pin,
+                                                            enabled = isOnline,
+                                                        ) {
+                                                            PinActionRunner.pinSession(
+                                                                app = app,
+                                                                host = host,
+                                                                sessionId = sessionRef.sessionId,
+                                                                place = if (sessionPinSpec.isPinned) null else sessionPinSpec.targetPlace,
+                                                                showComputerPlace = showComputerPlace,
+                                                                alwaysShowToast = true,
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                                is PinMenuSpec.Places -> {
+                                                    add(
+                                                        KettuCouiMenuItem(
+                                                            id = "pin",
+                                                            label = KettuStrings.t("Pin"),
+                                                            icon = KettuIcon.Pin,
+                                                            enabled = isOnline,
+                                                        ) {
+                                                            pinSheetRequest = PinSheetRequest(
+                                                                title = title,
+                                                                hostName = hostState.name,
+                                                                spec = sessionPinSpec,
+                                                                onPickPlace = { place ->
+                                                                    PinActionRunner.pinSession(
+                                                                        app = app,
+                                                                        host = host,
+                                                                        sessionId = sessionRef.sessionId,
+                                                                        place = place,
+                                                                        showComputerPlace = showComputerPlace,
+                                                                        alwaysShowToast = true,
+                                                                    )
+                                                                },
+                                                                onUnpin = {
+                                                                    PinActionRunner.pinSession(
+                                                                        app = app,
+                                                                        host = host,
+                                                                        sessionId = sessionRef.sessionId,
+                                                                        place = null,
+                                                                        showComputerPlace = showComputerPlace,
+                                                                        alwaysShowToast = true,
+                                                                    )
+                                                                },
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                         add(
                                             KettuCouiMenuItem(
@@ -2234,7 +2314,14 @@ fun SessionScreen(
                                                     label = KettuStrings.tf("Remove worktree · %@", wt.branch),
                                                     icon = KettuIcon.Branch,
                                                     enabled = isOnline,
-                                                ) { showWorktreeSheet = true },
+                                                ) {
+                                                    summary?.let { current ->
+                                                        app.worktreeQuestions.askAboutSession(host, current, title) { said ->
+                                                            said?.let { app.showToast(it) }
+                                                            host.scheduleRefresh()
+                                                        }
+                                                    }
+                                                },
                                             )
                                         }
                                         if (summary?.isBotWork == true) {
@@ -2457,8 +2544,8 @@ fun SessionScreen(
                     // Floating centered glass PlanStrip directly below the top bar chrome
                     if (showFloatingPlanStrip) {
                         FloatingPlanStrip(
-                            plan = plan,
-                            isRunning = sessionState.isRunning,
+                            plan = plan.plan,
+                            isRunning = plan.running,
                             modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp),
                         )
                     }
@@ -2478,6 +2565,15 @@ fun SessionScreen(
             } else {
                 pendingRequests
             }).filterNot { it is ThreadRequest.Questions }
+            val showsRequestDock = directPendingRequests.isNotEmpty() &&
+                (isBotWorkSession || !sessionState.replyInsteadMode)
+            if (!showsRequestDock && sessionState.sessionView != null) {
+                dockPause.composer(
+                    waiting = directPendingRequests.map { it.answerKey },
+                    draft = sessionState.draft,
+                    opening = summary?.status == SessionStatus.AWAITING_PERMISSION,
+                )
+            }
             val firstWaitingTarget = remember(timelineItems, pendingRequests, topHeaderCount) {
                 findFirstWaitingCardTarget(
                     items = timelineItems,
@@ -2614,10 +2710,21 @@ fun SessionScreen(
                     // Bottom interactive tray: RequestDock (including direct bot_work approval per #4795) vs legacy fallback bar vs Archived vs Subagent read-only vs BotWork watch-only bar vs ComposerTray
                     if (openFailure == null) {
                         val botHomeOnline = botHomeState.effectiveLinkVisual() == HostLinkVisual.Online
+                        val subagentBar: @Composable () -> Unit = {
+                            SubagentPageBar(
+                                sessionModel = sessionModel,
+                                host = host,
+                                isOnline = isOnline,
+                                onOpenInfo = { showSessionInfo = true },
+                                onOpenParent = parentId?.let { pid ->
+                                    { onNavigate(AppRoute.Session(SessionRef(host.id, pid))) }
+                                },
+                            )
+                        }
                         Box(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                        if (directPendingRequests.isNotEmpty() && (isBotWorkSession || !sessionState.replyInsteadMode)) {
+                        if (showsRequestDock) {
                             ComposerBottomBackdrop(
                                 fadeHeight = 14.dp,
                                 surfaceColor = colors.app,
@@ -2625,6 +2732,10 @@ fun SessionScreen(
                             ) {
                                 RequestDock(
                                     requests = directPendingRequests,
+                                    pause = dockPause,
+                                    onOpenWorkSession = { thid, sid ->
+                                        onNavigate(AppRoute.Session(SessionRef(thid ?: host.id, sid)))
+                                    },
                                     activeIndex = activeRequestIndex.coerceIn(0, directPendingRequests.lastIndex),
                                     onSelectIndex = { sessionModel.setActiveRequestIndex(it) },
                                     replyInstead = if (isBotWorkSession) false else sessionState.replyInsteadMode,
@@ -2709,6 +2820,8 @@ fun SessionScreen(
                                     onSelectDecisionOption = { entryId, optId -> decisionSelections[entryId] = optId },
                                     onOpenDecisionCompare = { entry -> comparingDecision = entry },
                                 )
+                                // Its bar stays under what it asks, with Stop.
+                                if (isSubagent && !isArchived) subagentBar()
                             }
                         } else if (isBotWorkSession && botSessionRef != null && botWorkFallbackRequests.isNotEmpty()) {
                             val firstRestricted = botWorkFallbackRequests.first()
@@ -2753,16 +2866,7 @@ fun SessionScreen(
                                 surfaceColor = colors.app,
                                 applyBottomInsets = true,
                             ) {
-                                SubagentBottomBar(
-                                    agentName = currentAgent?.name ?: agentId,
-                                    isRunning = sessionState.isRunning,
-                                    isOnline = isOnline,
-                                    toolCount = sessionState.entries.count { it is ThreadEntry.Tool },
-                                    onStop = { sessionModel.stopTurn() },
-                                    onOpenParent = parentId?.let { pid ->
-                                        { onNavigate(AppRoute.Session(SessionRef(host.id, pid))) }
-                                    },
-                                )
+                                subagentBar()
                             }
                         } else if (isBotWorkSession && botSessionRef != null) {
                             ComposerBottomBackdrop(
@@ -2811,6 +2915,12 @@ fun SessionScreen(
     // 各类菜单、面板网格、Worktree、重命名、删除、侧聊、图片预览与外链确认弹窗
     // ========================================================================
 
+    pinSheetRequest?.let { request ->
+        PinPlacesBottomSheet(
+            request = request,
+            onDismiss = { pinSheetRequest = null },
+        )
+    }
     if (showOutlineSheet) {
         SessionOutlineSheet(
             entries = outlineEntries,
@@ -2950,7 +3060,8 @@ fun SessionScreen(
     if (editFacts != null) {
         EditFromHereDialog(
             facts = editFacts,
-            cacheExpiry = knownPromptCacheExpiry(view, currentAgent?.account),
+            cacheExpiry = knownPromptCacheExpiry(view, currentAgent?.account)
+                ?.onPhoneClock(hostState.clockOffsetMs),
             onDismiss = { pendingEditFacts = null },
             onConfirm = {
                 pendingEditFacts = null
@@ -2972,27 +3083,14 @@ fun SessionScreen(
         )
     }
 
-    if (showSessionInfo) {
+    if (showSessionInfo && isSubagent) {
+        SubagentInfoSheet(sessionModel = sessionModel, host = host, onDismiss = { showSessionInfo = false })
+    } else if (showSessionInfo) {
         SessionInfoSheet(
             sessionModel = sessionModel,
             host = host,
             onNavigate = onNavigate,
             onDismiss = { showSessionInfo = false },
-        )
-    }
-
-    if (showWorktreeSheet && summary?.worktree != null) {
-        WorktreeInspectRemoveSheet(
-            worktree = summary.worktree!!,
-            sessionId = sessionRef.sessionId,
-            host = host,
-            onRemoved = {
-                showWorktreeSheet = false
-                app.showToast(KettuStrings.t("Worktree removed"))
-                scope.launch { host.refreshAll() }
-            },
-            onError = { msg -> app.showToast(msg) },
-            onDismiss = { showWorktreeSheet = false },
         )
     }
 
@@ -3509,6 +3607,8 @@ private fun SessionTitleMenuSheet(
     subSession: Boolean,
     isSubagent: Boolean,
     isUnread: Boolean,
+    canPin: Boolean,
+    pinSpec: PinMenuSpec,
     hasOutline: Boolean,
     hasBranches: Boolean,
     branchCount: Int,
@@ -3529,7 +3629,8 @@ private fun SessionTitleMenuSheet(
     onFind: () -> Unit,
     onOpenSideChat: () -> Unit,
     onSessionInfo: () -> Unit,
-    onTogglePin: () -> Unit,
+    onOpenPinPlaces: () -> Unit,
+    onPinDirect: (PinPlace?) -> Unit,
     onToggleArchive: () -> Unit,
     onDetachFromBot: (() -> Unit)? = null,
     onDelete: () -> Unit,
@@ -3592,13 +3693,26 @@ private fun SessionTitleMenuSheet(
                 MenuSheetRow(KettuIcon.Refresh, KettuStrings.t("Retry"), enabled = isOnline, onClick = onRetry)
             }
             MenuSheetRow(KettuIcon.Rename, KettuStrings.t("Rename session"), enabled = isOnline, onClick = onRename)
-            if (!subSession) {
-                MenuSheetRow(
-                    icon = if (summary?.isPinned == true) KettuIcon.Unpin else KettuIcon.Pin,
-                    label = if (summary?.isPinned == true) KettuStrings.t("Unpin session") else KettuStrings.t("Pin session"),
-                    enabled = isOnline,
-                    onClick = onTogglePin,
-                )
+            if (canPin) {
+                when (pinSpec) {
+                    is PinMenuSpec.PlainToggle -> {
+                        MenuSheetRow(
+                            icon = if (pinSpec.isPinned) KettuIcon.Unpin else KettuIcon.Pin,
+                            label = if (pinSpec.isPinned) KettuStrings.t("Unpin") else KettuStrings.t("Pin"),
+                            enabled = isOnline,
+                            onClick = { onPinDirect(if (pinSpec.isPinned) null else pinSpec.targetPlace) },
+                        )
+                    }
+                    is PinMenuSpec.Places -> {
+                        MenuSheetRow(
+                            icon = KettuIcon.Pin,
+                            label = KettuStrings.t("Pin"),
+                            enabled = isOnline,
+                            trailingIcon = KettuIcon.ChevronRight,
+                            onClick = onOpenPinPlaces,
+                        )
+                    }
+                }
             }
             MenuSheetRow(
                 icon = if (isUnread) KettuIcon.MailOpen else KettuIcon.Mail,
@@ -3666,78 +3780,13 @@ private fun SessionTitleMenuSheet(
     }
 }
 
-/** Read-only bottom bar shown on subagent sessions (`g4-thread`, `android#178` unified AiChat02 icon). */
-@Composable
-private fun SubagentBottomBar(
-    agentName: String,
-    isRunning: Boolean,
-    isOnline: Boolean,
-    toolCount: Int,
-    onStop: () -> Unit,
-    onOpenParent: (() -> Unit)?,
-) {
-    val colors = Palette.colors
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .kettuGlass(shape = shape, style = KettuGlassStyle.Tray)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (isRunning) {
-            DotMatrix(size = 14.dp, color = colors.fox, animated = true)
-        } else {
-            KettuIconView(icon = KettuIcon.Subagent, size = 16.dp, tint = colors.ink2)
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                text = if (isRunning) {
-                    KettuStrings.tf("%@ is running…", agentName)
-                } else {
-                    KettuStrings.t("Subagent · Read-only")
-                },
-                style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (toolCount > 0) {
-                Text(
-                    text = KettuStrings.tf("%lld tool calls", toolCount),
-                    style = KettuType.tag.tabular,
-                    color = colors.ink3,
-                )
-            }
-        }
-        if (isRunning) {
-            KettuButton(
-                text = KettuStrings.t("Stop"),
-                style = KettuButtonStyle.Danger,
-                icon = KettuIcon.Stop,
-                compact = true,
-                enabled = isOnline,
-                onClick = onStop,
-            )
-        } else if (onOpenParent != null) {
-            KettuButton(
-                text = KettuStrings.t("Parent"),
-                style = KettuButtonStyle.Subtle,
-                compact = true,
-                onClick = onOpenParent,
-            )
-        }
-    }
-}
-
 @Composable
 private fun MenuSheetRow(
     icon: KettuIcon,
     label: String,
     tint: Color = Palette.colors.ink,
     enabled: Boolean = true,
+    trailingIcon: KettuIcon? = null,
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
@@ -3761,6 +3810,13 @@ private fun MenuSheetRow(
             color = if (enabled) tint else colors.disabled,
             modifier = Modifier.weight(1f),
         )
+        if (trailingIcon != null) {
+            KettuIconView(
+                icon = trailingIcon,
+                size = 14.dp,
+                tint = if (enabled) colors.faint else colors.disabled,
+            )
+        }
     }
 }
 
@@ -3831,151 +3887,6 @@ private fun SessionPanelsGridSheet(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun WorktreeInspectRemoveSheet(
-    worktree: SessionWorktree,
-    sessionId: String,
-    host: HostModel,
-    onRemoved: () -> Unit,
-    onError: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = Palette.colors
-    val scope = rememberCoroutineScope()
-
-    var inspection by remember { mutableStateOf<WorktreeInspection?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var removing by remember { mutableStateOf(false) }
-    var deleteBranch by remember { mutableStateOf(false) }
-
-    LaunchedEffect(sessionId) {
-        loading = true
-        runCatching { host.client.inspectWorktree(sessionId) }
-            .onSuccess { res ->
-                inspection = res
-                deleteBranch = res.choice == WorktreeInspection.Choice.BRANCH
-            }
-            .onFailure { err -> onError(err.words() ?: KettuStrings.t("Failed to inspect worktree")) }
-        loading = false
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.raised,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.control)
-                Text(KettuStrings.t("Session worktree"), style = KettuType.navTitle, color = colors.ink)
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.subtle)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(worktree.branch, style = KettuType.code.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
-                Text(worktree.path, style = KettuType.code.copy(fontSize = 11.5.sp), color = colors.ink3)
-                Text(
-                    text = KettuStrings.tf("Base: %@ · State: %@", worktree.base, worktree.state),
-                    style = KettuType.tag,
-                    color = colors.ink3,
-                )
-            }
-
-            if (loading) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DotMatrix(size = 12.dp, color = colors.fox, animated = true)
-                    Text(KettuStrings.t("Checking worktree status…"), style = KettuType.facts, color = colors.ink3)
-                }
-            } else {
-                val info = inspection
-                if (info != null) {
-                    val atStake = info.choice == WorktreeInspection.Choice.AT_STAKE
-                    SelectionContainer {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (atStake) colors.dangerTint else colors.successTint)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = if (atStake) KettuStrings.t("Uncommitted or unpushed work") else KettuStrings.t("Clean to remove"),
-                                style = KettuType.facts.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (atStake) colors.dangerStrong else colors.success,
-                            )
-                            Text(
-                                text = KettuStrings.tf(
-                                    "Uncommitted: %lld · Unpushed: %lld · Merged: %@",
-                                    info.uncommitted,
-                                    info.unpushed,
-                                    if (info.merged) KettuStrings.t("Yes") else KettuStrings.t("No"),
-                                ),
-                                style = KettuType.tag,
-                                color = colors.ink2,
-                            )
-                        }
-                    }
-
-                    if (info.branchExists) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = KettuStrings.t("Also delete local branch"),
-                                style = KettuType.body,
-                                color = colors.ink,
-                                modifier = Modifier.weight(1f),
-                            )
-                            KettuSwitch(checked = deleteBranch, onCheckedChange = { deleteBranch = it })
-                        }
-                    }
-
-                    if (worktree.canRemove) {
-                        KettuButton(
-                            text = if (removing) KettuStrings.t("Removing…") else KettuStrings.t("Remove worktree"),
-                            onClick = {
-                                removing = true
-                                scope.launch {
-                                    runCatching {
-                                        host.client.removeWorktree(
-                                            sessionId = sessionId,
-                                            deleteBranch = deleteBranch,
-                                            inspected = info,
-                                        )
-                                    }.onSuccess {
-                                        onRemoved()
-                                    }.onFailure { err ->
-                                        onError(err.words() ?: KettuStrings.t("Failed to remove worktree"))
-                                    }
-                                    removing = false
-                                }
-                            },
-                            style = KettuButtonStyle.Danger,
-                            icon = KettuIcon.Trash,
-                            enabled = !removing,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }

@@ -214,7 +214,7 @@ internal fun HostFileBrowserScreen(
                 onBack()
             }
         },
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
@@ -634,7 +634,7 @@ fun HostCloudSyncScreen(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             if (actionBusy || sync?.status == "syncing") {
                 Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {

@@ -69,6 +69,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -815,7 +816,6 @@ fun TabletAdaptiveShell(
     workbenchState: TabletWorkbenchState = rememberTabletWorkbenchState(),
     workbenchAttention: Boolean = false,
     shortcutHandlers: TabletKeyboardShortcutHandlers? = null,
-    textInputActive: Boolean = false,
     onOpenWorkbenchPanel: ((SessionPanelKind) -> Unit)? = null,
     onSideChat: (() -> Unit)? = null,
     onOutline: (() -> Unit)? = null,
@@ -928,10 +928,13 @@ fun TabletAdaptiveShell(
             null
         }
 
+    val rootView = LocalView.current
     val keyModifier = if (effectiveShortcutHandlers != null) {
         Modifier.kettuTabletKeyboardShortcuts(
             handlers = effectiveShortcutHandlers,
-            textInputActive = textInputActive,
+            // Asked at each key, as the fields come and go below: the view with the focus knows
+            // whether it takes text, for a Compose field, the terminal and a web page alike.
+            isTyping = { rootView.rootView.findFocus()?.onCheckIsTextEditor() == true },
         )
     } else {
         Modifier
@@ -2017,7 +2020,8 @@ data class TabletKeyboardShortcutHandlers(
     val closeOrLeave: () -> Unit = {},
     val previousSession: () -> Unit = {},
     val nextSession: () -> Unit = {},
-    val answerRequest: (Int) -> Unit = {},
+    /** Picks this option of the request on screen; false when there is none, so the key goes on. */
+    val answerRequest: (Int) -> Boolean = { false },
     val stopActiveSession: () -> Unit = {},
     val findInSession: () -> Unit = {},
     val jumpToMessage: () -> Unit = {},
@@ -2055,7 +2059,7 @@ sealed interface TabletShortcutAction {
 /**
  * Pure keystroke resolver mapping Android hardware keyboard chords (Ctrl / Shift / Alt, plus Meta
  * alias for external Mac keyboards) onto [TabletShortcutAction].
- * Digit shortcuts `1..9` only match when [textInputActive] is `false`.
+ * The keys without a modifier, `1..9` and Escape, belong to the text field while [textInputActive].
  */
 fun matchTabletKeyStroke(
     key: Key,
@@ -2066,7 +2070,7 @@ fun matchTabletKeyStroke(
     textInputActive: Boolean = false,
 ): TabletShortcutAction? {
     val primary = isCtrl || isMeta
-    if (key == Key.Escape && !primary && !isShift && !isAlt) {
+    if (key == Key.Escape && !primary && !isShift && !isAlt && !textInputActive) {
         return TabletShortcutAction.StopActiveSession
     }
     if (isAlt && !primary && !isShift && key == Key.DirectionLeft) {
@@ -2117,8 +2121,8 @@ fun matchTabletKeyStroke(
     }
 }
 
-/** Dispatches a resolved [TabletShortcutAction] to [handlers]. */
-fun dispatchTabletShortcut(action: TabletShortcutAction, handlers: TabletKeyboardShortcutHandlers) {
+/** Dispatches a resolved [TabletShortcutAction] to [handlers]; false when the key was of no use there. */
+fun dispatchTabletShortcut(action: TabletShortcutAction, handlers: TabletKeyboardShortcutHandlers): Boolean {
     when (action) {
         TabletShortcutAction.NewSession -> handlers.newSession()
         TabletShortcutAction.Search -> handlers.search()
@@ -2129,7 +2133,7 @@ fun dispatchTabletShortcut(action: TabletShortcutAction, handlers: TabletKeyboar
         TabletShortcutAction.CloseOrLeave -> handlers.closeOrLeave()
         TabletShortcutAction.PreviousSession -> handlers.previousSession()
         TabletShortcutAction.NextSession -> handlers.nextSession()
-        is TabletShortcutAction.AnswerRequest -> handlers.answerRequest(action.number)
+        is TabletShortcutAction.AnswerRequest -> return handlers.answerRequest(action.number)
         TabletShortcutAction.StopActiveSession -> handlers.stopActiveSession()
         TabletShortcutAction.FindInSession -> handlers.findInSession()
         TabletShortcutAction.JumpToMessage -> handlers.jumpToMessage()
@@ -2140,6 +2144,7 @@ fun dispatchTabletShortcut(action: TabletShortcutAction, handlers: TabletKeyboar
         TabletShortcutAction.ToggleTerminal -> handlers.toggleTerminal()
         TabletShortcutAction.NewTerminal -> handlers.newTerminal()
     }
+    return true
 }
 
 /**
@@ -2148,7 +2153,7 @@ fun dispatchTabletShortcut(action: TabletShortcutAction, handlers: TabletKeyboar
  */
 fun Modifier.kettuTabletKeyboardShortcuts(
     handlers: TabletKeyboardShortcutHandlers,
-    textInputActive: Boolean = false,
+    isTyping: () -> Boolean,
 ): Modifier = onPreviewKeyEvent { event: KeyEvent ->
     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
     val action = matchTabletKeyStroke(
@@ -2157,10 +2162,9 @@ fun Modifier.kettuTabletKeyboardShortcuts(
         isShift = event.isShiftPressed,
         isAlt = event.isAltPressed,
         isMeta = event.isMetaPressed,
-        textInputActive = textInputActive,
+        textInputActive = isTyping(),
     ) ?: return@onPreviewKeyEvent false
     dispatchTabletShortcut(action, handlers)
-    true
 }
 
 /** Shortcut categories matching Kettu desktop's mobile subset (`g14-tablet/keys.html`). */

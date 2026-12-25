@@ -19,7 +19,7 @@ internal class SessionArchiver(
         show(first)
         for (session in sessions) {
             val (host, summary) = session
-            host.archiveSession(summary.id, subSessions) {
+            host.archiveSession(summary.id, subSessions, showUndoToast = false) {
                 left.remove(session)
                 if (shown()?.id == first.id) show(if (left.isEmpty()) null else note(left, first.id))
             }

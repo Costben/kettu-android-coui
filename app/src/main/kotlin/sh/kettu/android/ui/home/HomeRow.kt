@@ -67,7 +67,7 @@ internal data class HomeRow(
         if (summary.parentId != null || summary.pinnedAt != null || node.needsYou || node.running) return@mapNotNull null
         val under = listOf(summary) + node.subagents + node.children.mapNotNull { it.session } +
             node.children.flatMap { it.subagents }
-        if (under.any { it.backgroundWork == true }) return@mapNotNull null
+        if (under.any { it.stillRunning?.isActive == true }) return@mapNotNull null
         val home = summary.bot?.let { resolveBot(it, node.host.id, states)?.first }?.let { states[it] }
         val request = home?.botRequestOf(summary.id) ?: node.hostState.botRequestOf(summary.id)
         summary.takeIf { request == null || request.status.isTerminal }

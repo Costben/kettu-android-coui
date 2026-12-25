@@ -81,6 +81,7 @@ import sh.kettu.android.app.HostManagePage
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.RelayDisplay
+import sh.kettu.android.app.runCatchingActive
 import sh.kettu.android.app.words
 import sh.kettu.android.system.rememberNotificationAccess
 import sh.kettu.android.theme.AgentMark
@@ -355,7 +356,7 @@ private fun HostAgentsManagePage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP)) {
                 HostTopBarIconButton(
@@ -819,7 +820,7 @@ private fun HostHarnessesManagePage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -1408,7 +1409,7 @@ fun HarnessDetailScreen(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -1741,7 +1742,7 @@ fun HarnessLogScreen(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
     ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
@@ -2036,7 +2037,7 @@ private fun HostRemoteAccessPage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -3555,7 +3556,7 @@ private fun HostUpdatesPage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -4417,11 +4418,7 @@ private fun HostUpdateBaseStateSection(
             if (runningSessionsCount > 0) {
                 Spacer(Modifier.height(10.dp))
                 HostBanner(
-                    title = if (runningSessionsCount == 1) {
-                        KettuStrings.t("1 turn is running")
-                    } else {
-                        KettuStrings.tf("%lld turns are running", runningSessionsCount)
-                    },
+                    title = KettuStrings.tf("%lld turns are running", runningSessionsCount),
                     text = KettuStrings.t("It resumes after the restart; the session keeps its place."),
                     icon = KettuIcon.Alert,
                     tone = "warn",
@@ -4692,7 +4689,7 @@ private fun HostMemoryPage(
     suspend fun reloadOverviewAndScope(target: MemoryScope = currentScope, queryText: String = search) {
         loading = true
         error = null
-        runCatching {
+        runCatchingActive {
             val ov = host.client.memoryOverview()
             overview = ov
             fetchScopeEntries(ov, target, queryText)
@@ -4740,9 +4737,13 @@ private fun HostMemoryPage(
         if (search.isNotEmpty()) delay(280)
         loading = true
         error = null
-        runCatching { fetchScopeEntries(ov, currentScope, search) }
-            .onFailure { error = memoryErrorText(it) }
-        loading = false
+        try {
+            runCatchingActive { fetchScopeEntries(ov, currentScope, search) }
+                .onFailure { error = memoryErrorText(it) }
+        } finally {
+            // Going back to the query already shown starts no new load that would clear this.
+            loading = false
+        }
     }
 
     // Refresh when host broadcasts memory or plugin state updates
@@ -4780,7 +4781,7 @@ private fun HostMemoryPage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP)) {
                 HostTopBarIconButton(
@@ -6238,7 +6239,7 @@ private fun HostSharingPage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -6807,7 +6808,7 @@ private fun HostReportProblemPage(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
     ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
@@ -7281,7 +7282,7 @@ fun AgentDetailScreen(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -9368,7 +9369,7 @@ fun HostNotificationsScreen(
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
         onBack = onBack,
-        surfaceColor = colors.desk,
+        surfaceColor = colors.app,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
@@ -9710,7 +9711,9 @@ internal fun HostSwitchRow(
 ) {
     val colors = Palette.colors
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (subtitle.isNullOrBlank()) 48.dp else 56.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -9734,7 +9737,9 @@ private fun HostReadOnlyStatusRow(
 ) {
     val colors = Palette.colors
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (subtitle.isNullOrBlank()) 48.dp else 56.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -9763,7 +9768,9 @@ internal fun HostReadOnlyValueRow(
 ) {
     val colors = Palette.colors
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (subtitle.isNullOrBlank()) 48.dp else 56.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

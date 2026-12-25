@@ -269,6 +269,48 @@ class OverviewWorkbenchModelTest {
     // ------------------------------------------------------------------------
 
     @Test
+    fun `a limit alert names the pool that is used up, and the plan only when all are`() {
+        val host = testHost("Mac", 15)
+        fun alert(claude: Double, gemini: Double?): String {
+            fun weekly(id: String, group: String, used: Double?) = PlanLimit(
+                window = "seven_day_$id",
+                label = "Weekly · $group",
+                usedPercent = used,
+                resetsAt = (BASE_NOW_MS + 86_400_000L).toDouble(),
+            )
+            val agent = AgentStatus(
+                id = "antigravity",
+                name = "Antigravity",
+                state = "ready",
+                limits = listOf(
+                    weekly("gemini_models", "Gemini Models", gemini),
+                    weekly("claude_and_gpt_models", "Claude and GPT models", claude),
+                ),
+            )
+            val state = HostUiState(
+                id = host.id,
+                name = "Mac",
+                linkVisual = HostLinkVisual.Online,
+                agents = listOf(agent),
+                loaded = true,
+            )
+            return computeOverviewSystemAlerts(
+                scopedHosts = listOf(host to state),
+                routinesByHost = emptyMap(),
+                dismissedAlertIds = emptySet(),
+                nowMs = BASE_NOW_MS,
+            ).single { it.action is OverviewAlertAction.OpenUsage }.text
+        }
+
+        assertEquals("Antigravity · Claude/GPT weekly limit used up", alert(claude = 100.0, gemini = 40.0))
+        assertEquals("Antigravity · Gemini weekly limit used up", alert(claude = 40.0, gemini = 100.0))
+        assertEquals("Antigravity · Claude/GPT weekly limit used up", alert(claude = 100.0, gemini = null))
+        assertEquals("Antigravity plan limit reached", alert(claude = 100.0, gemini = 100.0))
+        assertEquals("Antigravity · Claude/GPT plan limit at 90%", alert(claude = 90.0, gemini = 40.0))
+        host.stop()
+    }
+
+    @Test
     fun `computeOverviewSystemAlerts stays empty when healthy and surfaces prioritized anomalies`() {
         val healthyHost = testHost("HealthyMac", 11)
         val healthyState = HostUiState(
@@ -405,8 +447,8 @@ class OverviewWorkbenchModelTest {
             dismissedAlertIds = emptySet(),
             nowMs = BASE_NOW_MS,
         ).single { it.action is OverviewAlertAction.OpenUsage }
-        assertTrue(partialAlert.text.contains("Claude and GPT"))
-        assertEquals(KettuStrings.tf("%@ limit reached", "pro1 · Claude and GPT"), partialAlert.text)
+        assertTrue(partialAlert.text.contains("Claude/GPT"))
+        assertEquals(KettuStrings.tf("%@ weekly limit used up", "pro1 · Claude/GPT"), partialAlert.text)
         assertEquals(OverviewAlertTone.Danger, partialAlert.tone)
 
         val fullPoolState = partialPoolState.copy(

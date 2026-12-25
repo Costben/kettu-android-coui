@@ -46,9 +46,14 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.AnswerRow
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.requests.ExpandableRequestText
+import sh.kettu.android.ui.requests.SelectableAsSent
+import sh.kettu.android.ui.requests.visibleRequestLine
+import sh.kettu.android.ui.requests.visibleRequestText
 import sh.kettu.kit.model.McpChangeEntry
 import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
@@ -366,7 +371,7 @@ fun McpChangeCard(
             }
 
             if (answersInDock) {
-                val summary = entry.server?.let { "${it.name} · ${it.target}" }
+                val summary = entry.server?.let { visibleRequestLine("${it.name} · ${it.target}") }
                     ?: entry.items.firstOrNull()?.let { item ->
                         val scope = mcpChangeTargetText(item.target) { resolveAgentName(hostState, it) }
                         if (entry.items.size == 1) {
@@ -470,28 +475,23 @@ private fun McpChangeFactsContent(
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             if (server != null) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 38.dp)
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = server.title,
+                        text = visibleRequestText(server.title),
                         style = KettuType.facts.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
                         color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.weight(1f))
-                    Text(
+                    // This is what the server runs, next to the button that adds it.
+                    ExpandableRequestText(
                         text = server.target,
+                        maxLines = 3,
                         style = KettuType.code.copy(fontSize = 12.5.sp),
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        color = colors.ink2,
                     )
                 }
             } else {
@@ -556,28 +556,24 @@ private fun McpChangeFactsContent(
                         .padding(horizontal = 12.dp, vertical = 3.dp),
                 ) {
                     McpDockFactRow(label = KettuStrings.t("Name"), first = true) {
-                        SelectionContainer {
+                        SelectableAsSent(server.name) {
                             Text(
-                                text = server.name,
+                                text = visibleRequestText(server.name),
                                 style = KettuType.code.copy(fontSize = 13.sp),
                                 color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                     McpDockFactRow(
                         label = if (server.remote) KettuStrings.t("Address") else KettuStrings.t("Command"),
                     ) {
-                        SelectionContainer {
-                            Text(
-                                text = server.target,
-                                style = KettuType.code.copy(fontSize = 13.sp),
-                                color = colors.ink,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        ExpandableRequestText(
+                            text = server.target,
+                            maxLines = 4,
+                            style = KettuType.code.copy(fontSize = 13.sp),
+                            color = colors.ink,
+                            charsPerLine = 24,
+                        )
                     }
                     McpDockFactRow(label = KettuStrings.t("Runs (mode)")) {
                         val runsText = when {
@@ -598,7 +594,7 @@ private fun McpChangeFactsContent(
                                 true -> KettuStrings.t("Kettu signs in with OAuth")
                                 null -> KettuStrings.t("Not known until it is checked")
                                 false -> if (server.values.isEmpty()) {
-                                    KettuStrings.t("None")
+                                    KettuStrings.t("None (value)")
                                 } else {
                                     KettuStrings.t("With the headers below")
                                 }
@@ -614,11 +610,9 @@ private fun McpChangeFactsContent(
                         McpDockFactRow(label = value.name) {
                             when (value.state) {
                                 McpChangeEntry.Value.State.REFERENCE -> Text(
-                                    text = value.reference.orEmpty(),
+                                    text = visibleRequestText(value.reference.orEmpty()),
                                     style = KettuType.code.copy(fontSize = 13.sp),
                                     color = colors.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 McpChangeEntry.Value.State.UNSET -> Text(
                                     text = KettuStrings.t("Not set"),
@@ -776,11 +770,7 @@ private fun McpChangeActionButtons(
     onAnswer: (String) -> Unit,
 ) {
     val colors = Palette.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    AnswerRow {
         if (busyDecision == "decline") {
             Box(
                 modifier = Modifier

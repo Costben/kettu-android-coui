@@ -86,6 +86,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -669,6 +670,18 @@ fun ConcentricLimitRings(
     }
 }
 
+/** The color a context has when [share] of it is used. */
+@Composable
+internal fun contextColor(share: Float): Color {
+    val colors = Palette.colors
+    return when {
+        share >= 0.95f -> colors.usageRed
+        share >= 0.80f -> colors.usageOrange
+        share >= 0.50f -> colors.usageBlue
+        else -> colors.usageGreen
+    }
+}
+
 /** 上下文占用四档色饼图（<50% 绿，<80% 蓝，<95% 橙，≥95% 红）。 */
 @Composable
 fun ContextPie(
@@ -676,14 +689,8 @@ fun ContextPie(
     modifier: Modifier = Modifier,
     size: Dp = 14.dp,
 ) {
-    val colors = Palette.colors
     val clamped = fraction.coerceIn(0f, 1f)
-    val fill = when {
-        clamped >= 0.95f -> colors.usageRed
-        clamped >= 0.80f -> colors.usageOrange
-        clamped >= 0.50f -> colors.usageBlue
-        else -> colors.usageGreen
-    }
+    val fill = contextColor(clamped)
     Canvas(modifier = modifier.size(size)) {
         drawCircle(color = fill.copy(alpha = 0.20f))
         if (clamped > 0f) {
@@ -747,20 +754,24 @@ fun KettuButton(
     } else {
         fg.copy(alpha = 0.45f)
     }
+    val pausedAlpha = answerPauseAlpha()
+    val interactive = enabled && !loading && !answersPaused()
+    val effectiveBg = if (enabled) bg.copy(alpha = bg.alpha * pausedAlpha) else disabledBg
+    val effectiveFg = if (enabled) fg.copy(alpha = fg.alpha * pausedAlpha) else disabledFg
     val couiColors = CouiButtonColors(
-        surface = bg,
-        content = fg,
-        disabledSurface = disabledBg,
-        disabledContent = disabledFg,
+        surface = effectiveBg,
+        content = effectiveFg,
+        disabledSurface = if (enabled) effectiveBg else disabledBg,
+        disabledContent = if (enabled) effectiveFg else disabledFg,
     )
-    val interactive = enabled && !loading
-    val allowMultiLine = maxLines > 1
+    val labelLines = if (LocalWholeButtonLabels.current) Int.MAX_VALUE else maxLines
+    val allowMultiLine = labelLines > 1
     val padding = if (compact) {
         PaddingValues(horizontal = 12.dp, vertical = 5.dp)
     } else {
         PaddingValues(horizontal = 16.dp, vertical = 10.dp)
     }
-    val resolvedFg = if (interactive) fg else disabledFg
+    val resolvedFg = effectiveFg
 
     CouiButton(
         modifier = modifier.heightIn(min = if (compact) 34.dp else 44.dp),
@@ -792,7 +803,7 @@ fun KettuButton(
             color = resolvedFg,
             textAlign = textAlign,
             softWrap = allowMultiLine,
-            maxLines = maxLines,
+            maxLines = labelLines,
             overflow = if (allowMultiLine) TextOverflow.Clip else TextOverflow.Ellipsis,
         )
     }
@@ -1381,6 +1392,8 @@ data class KettuToast(
     val message: String,
     val actionLabel: String? = null,
     val onAction: (() -> Unit)? = null,
+    /** Whether a tap anywhere on the message does [onAction], instead of putting the message away. */
+    val actsOnTap: Boolean = false,
 )
 
 /** A dark pill over the bars at the bottom; a pull down puts it away. */
@@ -1393,6 +1406,13 @@ fun KettuToastBar(
     val colors = Palette.colors
     var pulled by remember(toast.id) { mutableFloatStateOf(0f) }
     var actionTriggered by remember(toast.id) { mutableStateOf(false) }
+    val act: () -> Unit = {
+        if (!actionTriggered) {
+            actionTriggered = true
+            onDismiss()
+            toast.onAction?.invoke()
+        }
+    }
     Row(
         modifier = modifier
             .padding(horizontal = 8.dp)
@@ -1407,6 +1427,7 @@ fun KettuToastBar(
                     pulled = 0f
                 },
             )
+            .clickable(onClick = if (toast.actsOnTap) act else onDismiss)
             .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1417,20 +1438,15 @@ fun KettuToastBar(
                 toast.message,
                 style = KettuType.body.copy(fontSize = 14.5.sp),
                 color = colors.toastInk,
-                maxLines = 2,
+                // Two at the usual text size; the largest needs the others.
+                maxLines = 4,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
         }
         if (toast.actionLabel != null && toast.onAction != null) {
             Box(
                 Modifier
-                    .clickable(role = Role.Button) {
-                        if (!actionTriggered) {
-                            actionTriggered = true
-                            onDismiss()
-                            toast.onAction.invoke()
-                        }
-                    }
+                    .clickable(role = Role.Button, onClick = act)
                     .heightIn(min = 44.dp)
                     .padding(start = 6.dp),
                 Alignment.Center,
@@ -1942,12 +1958,12 @@ fun Modifier.kettuCouiVerticalScroll(
     enabled: Boolean = true,
     reverseScrolling: Boolean = false,
 ): Modifier = if (!reverseScrolling) {
-    couiVerticalScroll(
+    clipToBounds().couiVerticalScroll(
         state = state,
         enabled = enabled,
     )
 } else {
-    verticalScroll(
+    clipToBounds().verticalScroll(
         state = state,
         overscrollEffect = rememberCouiOverscrollEffect(),
         enabled = enabled,

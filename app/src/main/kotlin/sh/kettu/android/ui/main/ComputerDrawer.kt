@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -267,6 +268,7 @@ private fun ComputerDrawer(app: AppModel, hosts: List<HostModel>, filter: String
         }
         Column(
             Modifier
+                .clipToBounds()
                 .then(
                     if (several) {
                         Modifier.kettuCouiVerticalScroll(

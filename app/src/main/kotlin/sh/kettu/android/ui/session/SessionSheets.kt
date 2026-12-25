@@ -91,6 +91,7 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuCouiPressMotion
+import sh.kettu.android.ui.common.turnsText
 import sh.kettu.kit.client.branches
 import sh.kettu.kit.client.delegate
 import sh.kettu.kit.client.delegateAgents
@@ -492,7 +493,7 @@ private fun BranchNodeRow(
             }
             val meta = buildList {
                 if (node.turnCount > 0) {
-                    add(KettuStrings.tf("%lld turns", node.turnCount))
+                    add(turnsText(node.turnCount))
                 }
                 node.timestamp?.takeIf { it > 0.0 }?.let { add(formatOutlineClock(it)) }
             }.joinToString(" · ")
@@ -1089,12 +1090,21 @@ internal fun SessionDelegateSheet(
         scope.launch {
             try {
                 val created = if (sameHostDirect) {
-                    originHost.client.delegate(
-                        sessionId = sessionId,
-                        agentId = selectedAgentId,
-                        content = content,
-                        title = sessionTitleStr,
-                    )
+                    // The same work handed over again after a lost answer gets the session the first try made.
+                    originHost.sendOnce.send(
+                        place = "delegate",
+                        to = sessionId,
+                        sent = listOf(selectedAgentId, sessionTitleStr, promptText),
+                        untilAnswered = true,
+                    ) { requestId ->
+                        originHost.client.delegate(
+                            sessionId = sessionId,
+                            agentId = selectedAgentId,
+                            content = content,
+                            title = sessionTitleStr,
+                            requestId = requestId,
+                        )
+                    }
                 } else {
                     val worktreeSpec = if (separateWorktree && !selectedProjectPath.isNullOrBlank()) {
                         NewWorktree(base = "HEAD")
@@ -1141,7 +1151,8 @@ internal fun SessionDelegateSheet(
                 onDismiss()
                 onOpened(SessionRef(destHost.id, created.id))
             } catch (e: Throwable) {
-                errorText = e.words() ?: KettuStrings.t("Couldn't continue on target computer")
+                errorText = (if (sameHostDirect) originHost.sendFailureWords(e) else e.words())
+                    ?: KettuStrings.t("Couldn't continue on target computer")
             } finally {
                 submitting = false
             }

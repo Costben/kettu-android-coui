@@ -3,34 +3,6 @@ package sh.kettu.android.ui.home
 import android.os.Build
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.LayerOutsets
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
-import sh.kettu.android.ui.common.BarSpec
-import sh.kettu.android.ui.common.HomeSize
-import sh.kettu.android.ui.common.LocalCouiContentBackdrop
-import sh.kettu.android.ui.common.LocalKettuHazeState
-import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
-import sh.kettu.android.ui.common.kettuHazeSource
-import sh.kettu.android.ui.common.rememberKettuHazeState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -56,8 +29,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
@@ -67,6 +55,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
 import sh.kettu.android.app.AppUiState
@@ -76,12 +69,18 @@ import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.HomeSize
 import sh.kettu.android.ui.common.KeptPart
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.LocalTopBarScrollReporter
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.keepsClosingTap
+import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.rememberKept
+import sh.kettu.android.ui.common.rememberKettuHazeState
 import sh.kettu.android.ui.common.rememberLazyListScrolledState
 import sh.kettu.android.ui.hosts.PendingPairingBanner
 import sh.kettu.android.ui.main.pickerConnection
@@ -102,6 +101,7 @@ private data class HomeSettings(
     val flatOrder: List<String>,
     val botOrder: List<String>,
     val folds: Map<String, Boolean>,
+    val pinnedBots: Set<String>,
     val selecting: Boolean,
     val cleaning: Boolean,
 ) {
@@ -109,9 +109,19 @@ private data class HomeSettings(
 
     companion object {
         fun of(state: AppUiState) = HomeSettings(
-            state.hosts, state.hostFilter, state.online, state.homeOnly, state.homeProjectLayout, state.homeProjectSort,
-            state.homeShowEmptyProjects, state.homeFlatProjectOrder, state.homeBotOrder, state.homeFolds,
-            state.selectingSessions, state.cleaningBots,
+            hosts = state.hosts,
+            hostFilter = state.hostFilter,
+            online = state.online,
+            only = state.homeOnly,
+            layout = state.homeProjectLayout,
+            sort = state.homeProjectSort,
+            showEmpty = state.homeShowEmptyProjects,
+            flatOrder = state.homeFlatProjectOrder,
+            botOrder = state.homeBotOrder,
+            folds = state.homeFolds,
+            pinnedBots = state.pinnedBots,
+            selecting = state.selectingSessions,
+            cleaning = state.cleaningBots,
         )
     }
 }
@@ -249,7 +259,7 @@ fun HomeScreen(
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30_000)
+            delay(30_000L)
             nowMs = System.currentTimeMillis()
         }
     }
@@ -263,19 +273,36 @@ fun HomeScreen(
 
     val topPad = LocalTopBarOverlayPadding.current
     Box(Modifier.fillMaxSize().then(if (transparentBackground) Modifier else Modifier.background(colors.app))) {
-        val unread by app.knownHostStore.unread.collectAsState()
-        if (all.isEmpty() && unread.any) {
-            HomeUnreadComputers(
-                onRetry = { app.readComputersAgain() },
-                onPair = { onNavigate(AppRoute.AddComputer) },
-                onSettings = { onNavigate(AppRoute.You) },
-            )
+        val pairingsReadout by app.knownHostStore.readout.collectAsState()
+        if (all.isEmpty() && !pairingsReadout.complete) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topPad + 16.dp, start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+            ) {
+                sh.kettu.android.ui.hosts.DamagedPairingsCard(store = app.knownHostStore)
+            }
         } else if (all.isEmpty()) {
             HomeNoComputer(
                 onScan = { onNavigate(AppRoute.Pairing()) },
                 onOther = { onNavigate(AppRoute.AddComputer) },
             )
         } else {
+            val several = all.size > 1 && filtered == null
+            val pinSnapshot = remember(pairs, several, settings, shownBotIds) {
+                HomeProjectsSnapshot.build(
+                    hostPairs = pairs,
+                    several = several,
+                    layout = settings.layout,
+                    sort = settings.sort,
+                    showEmpty = settings.showEmpty && settings.only == HomeOnly.All,
+                    flatOrder = settings.flatOrder,
+                    shownBotIds = shownBotIds,
+                    botOrder = settings.botOrder,
+                    localPinnedBots = settings.pinnedBots,
+                )
+            }
             val content = remember(pairs, settings, shownBotIds) {
                 HomeContent.build(
                     hostPairs = pairs,
@@ -289,8 +316,13 @@ fun HomeScreen(
                     shownBotIds = shownBotIds,
                 )
             }
-            val open = remember(content, settings.folds) {
-                resolveHomeTreeExpanded(content.allProjects.map { it.treeMeta }, savedFolds = settings.folds)
+            val open = remember(content, pinSnapshot, settings.folds) {
+                val allProjects = (
+                    content.allProjects +
+                        pinSnapshot.pinned.projects +
+                        pinSnapshot.groups.flatMap { it.computerPinned.projects }
+                    ).distinctBy { it.id }
+                resolveHomeTreeExpanded(allProjects.map { it.treeMeta }, savedFolds = settings.folds)
             }
             val entries = HomeEntries(
                 app = app,
@@ -300,6 +332,7 @@ fun HomeScreen(
                 filtered = filtered,
                 pairs = pairs,
                 content = content,
+                pinSnapshot = pinSnapshot,
                 open = open,
                 reorder = reorder,
                 beside = beside,
@@ -492,6 +525,7 @@ private class HomeEntries(
     private val filtered: HostModel?,
     private val pairs: List<Pair<HostModel, HostUiState>>,
     private val content: HomeContent,
+    private val pinSnapshot: HomeProjectsSnapshot,
     private val open: Map<String, Boolean>,
     private val reorder: VerticalDragReorderState,
     private val beside: AppRoute?,
@@ -500,6 +534,25 @@ private class HomeEntries(
     private val out = ArrayList<Entry>()
     private val several = settings.hosts.size > 1
     private val moving = reorder.draggingItemKey != null
+
+    private fun filteredProjects(items: List<HomeProject>): List<HomeProject> {
+        val shown = items.mapNotNull { item ->
+            val nodes = item.nodes.filter { settings.only.holds(it) }
+            if (nodes.isEmpty() && (item.project == null || settings.only != HomeOnly.All)) null else item.copy(nodes = nodes)
+        }
+        return shown.filter { it.project != null } + shown.filter { it.project == null }
+    }
+
+    private val pinnedBots = pinSnapshot.pinned.bots.filter(settings.only::holds)
+    private val pinnedProjects = filteredProjects(pinSnapshot.pinned.projects)
+    private val pinnedNodes = pinSnapshot.pinned.nodes.filter(settings.only::holds)
+    private val hasPinned = pinnedBots.isNotEmpty() || pinnedProjects.isNotEmpty() || pinnedNodes.isNotEmpty()
+    private val hasAnyComputerPinned = pinSnapshot.groups.any { group ->
+        group.computerPinned.bots.any(settings.only::holds) ||
+            filteredProjects(group.computerPinned.projects).isNotEmpty() ||
+            group.computerPinned.nodes.any(settings.only::holds)
+    }
+    private val isListEmpty = content.isEmpty && !hasPinned && !hasAnyComputerPinned
 
     private fun row(key: String, type: String, card: CardSlice? = null, content: @Composable () -> Unit) {
         out += Entry(key, type, content = {
@@ -525,10 +578,10 @@ private class HomeEntries(
         when {
             pairs.none { it.second.loaded || it.second.listFailed } -> row("loading", "loading") { HomeLoading() }
             // What is there is not known, so nothing offers a first Bot or project.
-            content.isEmpty && pairs.any { it.second.listFailed } -> Unit
-            content.isEmpty && settings.only == HomeOnly.All -> fresh()
+            isListEmpty && pairs.any { it.second.listFailed } -> Unit
+            isListEmpty && settings.only == HomeOnly.All -> fresh()
             else -> {
-                if (content.isEmpty) {
+                if (isListEmpty) {
                     row("nothing", "note") {
                         HomeRowFrame {
                             LineText(KettuStrings.t("Nothing here right now"), listText(16f), Palette.colors.ink3)
@@ -596,13 +649,20 @@ private class HomeEntries(
     // MARK: The list
 
     private fun pinned() {
-        if (content.pinned.isEmpty()) return
+        if (!hasPinned) return
+        val showComputer = several && filtered == null
         head(
             key = "pinned",
             stickyContent = { progress -> StickyPinnedHeader(progress) },
         ) { HomePinnedHeader() }
-        content.pinned.forEach { node ->
-            node(node, HomeNodePlace.Top, if (several && filtered == null) node.hostState.name else null)
+        if (pinnedBots.isNotEmpty()) {
+            bots(pinnedBots, "pinned", showComputerName = showComputer)
+        }
+        pinnedProjects.forEach { item ->
+            project(item, across = showComputer, place = null)
+        }
+        pinnedNodes.forEach { node ->
+            node(node, HomeNodePlace.Top, if (showComputer) node.hostState.name else null)
         }
     }
 
@@ -619,8 +679,15 @@ private class HomeEntries(
     private fun computer(group: HomeContent.Group) {
         val key = homeHostFoldKey(group.host.id)
         val unfolded = settings.open(key, true)
-        val first = group === content.groups.first() && content.pinned.isEmpty()
+        val first = group === content.groups.first() && !hasPinned
         val connection = group.hostState.compactHeaderConnection(nowMs)
+        val hostGroup = pinSnapshot.groups.firstOrNull { it.host.id == group.host.id }
+        val compPinnedBots = hostGroup?.computerPinned?.bots.orEmpty().filter(settings.only::holds)
+        val compPinnedProjects = filteredProjects(hostGroup?.computerPinned?.projects.orEmpty())
+        val compPinnedNodes = hostGroup?.computerPinned?.nodes.orEmpty().filter(settings.only::holds)
+        val unpinnedBots = pinSnapshot.unpinnedBots.filter { it.host === group.host && settings.only.holds(it) }
+        val waiting = if (settings.only == HomeOnly.All && hostGroup != null) hostGroup.waitingCount else group.waiting
+        val running = if (settings.only == HomeOnly.All && hostGroup != null) hostGroup.runningCount else group.running
         head(
             key = key,
             stickyContent = { progress ->
@@ -630,8 +697,8 @@ private class HomeEntries(
                     state = group.hostState,
                     connection = connection,
                     folded = !unfolded,
-                    waiting = group.waiting,
-                    running = group.running,
+                    waiting = waiting,
+                    running = running,
                     progress = progress,
                     onToggle = { app.setHomeFold(key, !unfolded) },
                 )
@@ -640,13 +707,30 @@ private class HomeEntries(
             HomeComputerHeader(
                 actions, group.host, group.hostState,
                 connection = connection,
-                folded = !unfolded, first = first, waiting = group.waiting, running = group.running,
+                folded = !unfolded, first = first, waiting = waiting, running = running,
             ) { app.setHomeFold(key, !unfolded) }
         }
         if (!unfolded) return
-        bots(group.bots, group.host.id)
+        if (compPinnedBots.isNotEmpty()) {
+            bots(compPinnedBots, "${group.host.id}:pin", showComputerName = false)
+        }
+        compPinnedProjects.forEach { item ->
+            project(item, across = false, place = null)
+        }
+        compPinnedNodes.forEach { node ->
+            node(node, HomeNodePlace.Top, computer = null)
+        }
+        bots(unpinnedBots, group.host.id)
         projects(group.projects, across = false, scope = group.host.id)
-        if (group.bots.isEmpty() && group.projects.isEmpty() && group.hostState.isLive && !group.hostState.listFailed) {
+        if (
+            compPinnedBots.isEmpty() &&
+            compPinnedProjects.isEmpty() &&
+            compPinnedNodes.isEmpty() &&
+            unpinnedBots.isEmpty() &&
+            group.projects.isEmpty() &&
+            group.hostState.isLive &&
+            !group.hostState.listFailed
+        ) {
             row("first-project:${group.host.id}", "first") { HomeFirstProjectRow(actions, group.host) }
         }
     }
@@ -654,7 +738,7 @@ private class HomeEntries(
     private fun parts() {
         val online = pairs.filter { it.second.isLive }
         val everything = settings.only == HomeOnly.All
-        val shown = content.bots
+        val shown = pinSnapshot.unpinnedBots.filter(settings.only::holds)
         if (shown.isNotEmpty() || (everything && online.isNotEmpty())) {
             val botsTitle = KettuStrings.t("Bots")
             val newBotLabel = KettuStrings.t("New Bot")
@@ -685,17 +769,20 @@ private class HomeEntries(
         }
     }
 
-    private fun bots(items: List<HomeBotItem>, scope: String) {
+    private fun bots(
+        items: List<HomeBotItem>,
+        scope: String,
+        showComputerName: Boolean = pairs.size > 1 && settings.layout == HomeProjectLayout.FLAT,
+    ) {
         val group = "bots:$scope"
         val ordered = reorder.orderedForGroup(group, items) { "bot:${it.key}" }
         val keys = ordered.map { "bot:${it.key}" }
-        val names = pairs.size > 1 && settings.layout == HomeProjectLayout.FLAT
         ordered.forEach { item ->
             val chatsOpen = !moving && settings.open(item.chatsFoldKey, false) && item.openChats.size > 1
             row("bot:${item.key}", "bot") {
                 HomeBotRow(
                     actions, item, nowMs,
-                    place = if (names) item.hostState.name else null,
+                    place = if (showComputerName) item.hostState.name else null,
                     open = chatsOpen,
                     selected = isOpen(item),
                     drag = HomeDrag(reorder, "bot:${item.key}", group, keys, enabled = keys.size > 1) { from, to, before, _ ->

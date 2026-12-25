@@ -47,6 +47,7 @@ import sh.kettu.kit.model.selectOpenAgentInboxItems
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,7 +76,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.AppModel
+import sh.kettu.android.app.AskTarget
 import sh.kettu.android.app.AppRoute
+import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.NeedBot
@@ -94,6 +97,11 @@ import sh.kettu.android.ui.bots.BotWorkApprovalRoute
 import sh.kettu.android.ui.bots.findBotWorkRequest
 import sh.kettu.android.ui.bots.resolveBotWorkApprovalRoute
 import sh.kettu.android.ui.bots.resolveBotWorkMainAnswerSession
+import sh.kettu.android.ui.common.AnnounceItemByItself
+import sh.kettu.android.ui.common.AnswerPause
+import sh.kettu.android.ui.common.AnswerPauseScope
+import sh.kettu.android.ui.common.AnswerRow
+import sh.kettu.android.ui.common.AnswerableItem
 import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
@@ -102,8 +110,11 @@ import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.SegmentStepState
 import sh.kettu.android.ui.common.WorkflowSegmentedRing
+import sh.kettu.android.ui.common.dropsPausedTaps
+import sh.kettu.android.ui.common.entersByItself
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuCouiPressMotion
+import sh.kettu.android.ui.common.view
 import sh.kettu.android.ui.hosts.HostBanner
 import sh.kettu.kit.client.retryStep
 import sh.kettu.kit.client.reviewRound
@@ -125,6 +136,7 @@ internal fun RequestStoreObserver(
     app: AppModel,
     isMainPhase: Boolean,
     readingRequests: Boolean,
+    overviewShown: Boolean = false,
 ) {
     val appState by app.state.collectAsState()
     val requestSnapshot by app.requests.state.collectAsState()
@@ -137,26 +149,59 @@ internal fun RequestStoreObserver(
         app.requests.syncRoutineHosts(hosts)
     }
 
-    val askTargets = remember(effectiveReadingRequests, hosts, hostStates, requestSnapshot.routinesByHost) {
-        if (effectiveReadingRequests) app.requests.collectAskTargets(hosts, hostStates, requestSnapshot) else emptyList()
-    }
-    val taskTargets = remember(effectiveReadingRequests, hosts, hostStates) {
-        if (effectiveReadingRequests) app.requests.collectTaskTargets(hosts, hostStates) else emptyList()
-    }
-    val askKey = askTargets.joinToString("|") { "${it.first.id}/${it.second}@${it.third}" }
-    val taskKey = taskTargets.joinToString("|") { "${it.first.id}/${it.second}@${it.third}" }
+    WaitingRequestReads(
+        requests = app.requests,
+        hosts = hosts,
+        hostStates = hostStates,
+        reading = effectiveReadingRequests,
+        overviewShown = isMainPhase && overviewShown,
+        sheetShown = isMainPhase && requestSnapshot.sheetOpen,
+    )
+}
 
-    LaunchedEffect(effectiveReadingRequests, askKey) {
-        if (effectiveReadingRequests && askTargets.isNotEmpty()) {
-            app.requests.refreshSessionAsks(askTargets)
-        }
+/**
+ * Reads what each waiting session and task asks for while [reading], when it changes and when its
+ * computer comes online. After a cold start the items come from the cache before any connection.
+ * Overview and "Needs you" have it all read again as they come up.
+ */
+@Composable
+internal fun WaitingRequestReads(
+    requests: RequestStore,
+    hosts: List<HostModel>,
+    hostStates: Map<String, HostUiState>,
+    reading: Boolean,
+    overviewShown: Boolean = false,
+    sheetShown: Boolean = false,
+) {
+    val requestSnapshot by requests.state.collectAsState()
+    val askTargets = remember(reading, hosts, hostStates, requestSnapshot.routinesByHost) {
+        if (reading) requests.collectAskTargets(hosts, hostStates, requestSnapshot) else emptyList()
     }
-    LaunchedEffect(effectiveReadingRequests, taskKey) {
-        if (effectiveReadingRequests && taskTargets.isNotEmpty()) {
-            app.requests.refreshTaskViews(taskTargets)
-        }
+    val taskTargets = remember(reading, hosts, hostStates) {
+        if (reading) requests.collectTaskTargets(hosts, hostStates) else emptyList()
+    }
+
+    LaunchedEffect(overviewShown) {
+        if (overviewShown) requests.rereadSessionAsks(askTargets)
+    }
+    LaunchedEffect(sheetShown) {
+        if (sheetShown) requests.rereadSessionAsks(askTargets)
+    }
+    LaunchedEffect(reading, waitingReadKey(askTargets, hostStates)) {
+        requests.refreshSessionAsks(askTargets)
+    }
+    LaunchedEffect(reading, waitingReadKey(taskTargets.map { (host, id, stamp) -> AskTarget(host, id, stamp) }, hostStates)) {
+        requests.refreshTaskViews(taskTargets)
     }
 }
+
+/** Changes when a target on an online computer changes, and when a computer with targets comes online. */
+private fun waitingReadKey(
+    targets: List<AskTarget>,
+    hostStates: Map<String, HostUiState>,
+): String = targets.mapNotNull { (host, id, stamp, waiting) ->
+    hostStates[host.id]?.onlineEpoch?.let { epoch -> "${host.id}#$epoch/$id@$stamp*$waiting" }
+}.joinToString("|")
 
 /** Collects the global live [NeedItem] list across every paired host (ignoring hostFilter). */
 @Composable
@@ -195,6 +240,14 @@ internal fun rememberGlobalWaitingEntries(app: AppModel): Pair<List<WaitingReque
     }
     return entries to hostStates
 }
+
+/** The entry as a page that can answer it sees it. */
+internal fun WaitingRequestEntry.answerable(id: String = this.id): AnswerableItem = AnswerableItem(
+    id = id,
+    group = needItem.id,
+    loading = isPlaceholder,
+    answeredHere = ::answeredHere,
+)
 
 /** Orders sheet entries according to an optional Inbox order, dropping any entries no longer waiting. */
 internal fun orderSheetEntries(
@@ -414,6 +467,16 @@ internal fun RequestSheetHost(
             }
         }
 
+        // When the list changes the pager finds the shown entry again only once it is laid out.
+        val pause = remember { AnswerPause() }
+        var pagedIds by remember { mutableStateOf(entryIds) }
+        val shownEntry = entries.firstOrNull { it.id == shownId }.takeIf { pagedIds != entryIds }
+            ?: entries[pagerState.currentPage.coerceIn(0, entries.lastIndex)]
+        SideEffect { pagedIds = entryIds }
+        pause.show(shownEntry.answerable(), waiting = entryIds)
+        val pauseView = pause.view()
+        AnnounceItemByItself(pauseView, waitingEntrySummaryLine(shownEntry, requestSnapshot))
+
         ModalBottomSheet(
             onDismissRequest = { app.requests.closeSheet() },
             containerColor = colors.app,
@@ -463,25 +526,27 @@ internal fun RequestSheetHost(
                     modifier = Modifier.fillMaxWidth(),
                 ) { page ->
                     val entry = entries.getOrNull(page) ?: return@HorizontalPager
-                    RequestSheetPage(
-                        app = app,
-                        entry = entry,
-                        hostStates = hostStates,
-                        activeHostFilter = appState.hostFilter,
-                        snapshot = requestSnapshot,
-                        onOpen = {
-                            app.requests.closeSheet()
-                            onNavigate(entry.needItem.openRoute(hostStates))
-                        },
-                        onOpenRoutine = { routineId ->
-                            app.requests.closeSheet()
-                            onNavigate(AppRoute.RoutineDetail(entry.host.id, routineId))
-                        },
-                        onAnswered = {
-                            entry.sessionId?.let { app.requests.invalidateSession(entry.host.id, it) }
-                            entry.host.scheduleRefresh()
-                        },
-                    )
+                    AnswerPauseScope(pauseView) {
+                        RequestSheetPage(
+                            app = app,
+                            entry = entry,
+                            hostStates = hostStates,
+                            activeHostFilter = appState.hostFilter,
+                            snapshot = requestSnapshot,
+                            onOpen = {
+                                app.requests.closeSheet()
+                                onNavigate(entry.needItem.openRoute(hostStates))
+                            },
+                            onOpenRoutine = { routineId ->
+                                app.requests.closeSheet()
+                                onNavigate(AppRoute.RoutineDetail(entry.host.id, routineId))
+                            },
+                            onAnswered = {
+                                entry.sessionId?.let { app.requests.invalidateSession(entry.host.id, it) }
+                                entry.host.scheduleRefresh()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -511,7 +576,7 @@ private fun RequestSheetPage(
     // Load last agent message on demand when showing a permission request.
     val isPermissionRequest = entry.request is ThreadRequest.Permission
     val permissionSessionId = entry.sessionId
-    LaunchedEffect(isPermissionRequest, item.host.id, permissionSessionId, entry.askedAt) {
+    LaunchedEffect(isPermissionRequest, item.host.id, permissionSessionId, entry.askedAt, connected) {
         if (isPermissionRequest && permissionSessionId != null) {
             app.requests.ensureLastAgentText(item.host, permissionSessionId, entry.askedAt)
         }
@@ -554,6 +619,7 @@ private fun RequestSheetPage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .entersByItself()
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -623,11 +689,11 @@ private fun RequestSheetPage(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier.weight(1f, fill = false),
                                 ) {
-                                    KettuIconView(
-                                        icon = if (kind.summary.origin == SessionOrigin.SUBAGENT) KettuIcon.Subagent else KettuIcon.Subsession,
-                                        size = 12.dp,
-                                        tint = colors.ink3,
-                                    )
+                                    if (kind.summary.origin == SessionOrigin.SUBAGENT) {
+                                        AgentMark(agentId = kind.summary.agentId, size = 12.dp)
+                                    } else {
+                                        KettuIconView(icon = KettuIcon.Subsession, size = 12.dp, tint = colors.ink3)
+                                    }
                                     Text(
                                         text = item.parentTitle,
                                         style = KettuType.facts,
@@ -779,6 +845,7 @@ private fun RequestSheetPage(
             padding = PaddingValues(0.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .dropsPausedTaps()
                 .alpha(if (connected) 1f else 0.6f),
         ) {
             Column(
@@ -926,10 +993,7 @@ private fun RequestSheetPage(
 
                         when (need) {
                             is TaskNeed.Review -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                AnswerRow {
                                     KettuButton(
                                         text = KettuStrings.t("Approve"),
                                         style = KettuButtonStyle.Primary,
@@ -938,13 +1002,15 @@ private fun RequestSheetPage(
                                             busy = true
                                             taskError = null
                                             scope.launch {
-                                                runCatching {
-                                                    item.host.client.reviewRound(
-                                                        taskId = kind.task.id,
-                                                        roundId = need.roundId,
-                                                        approve = true,
-                                                        note = null,
-                                                    )
+                                                item.host.answers.givenHere(entry.id) {
+                                                    runCatching {
+                                                        item.host.client.reviewRound(
+                                                            taskId = kind.task.id,
+                                                            roundId = need.roundId,
+                                                            approve = true,
+                                                            note = null,
+                                                        )
+                                                    }
                                                 }.onSuccess {
                                                     item.host.scheduleRefresh()
                                                     onAnswered()
@@ -954,7 +1020,7 @@ private fun RequestSheetPage(
                                                 busy = false
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.mainAnswer().weight(1f),
                                     )
                                     KettuButton(
                                         text = KettuStrings.t("Open task"),
@@ -965,10 +1031,7 @@ private fun RequestSheetPage(
                                 }
                             }
                             is TaskNeed.Stuck -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                AnswerRow {
                                     KettuButton(
                                         text = KettuStrings.t("Retry step"),
                                         style = KettuButtonStyle.Primary,
@@ -977,12 +1040,14 @@ private fun RequestSheetPage(
                                             busy = true
                                             taskError = null
                                             scope.launch {
-                                                runCatching {
-                                                    item.host.client.retryStep(
-                                                        taskId = kind.task.id,
-                                                        stepId = need.stepId,
-                                                        note = null,
-                                                    )
+                                                item.host.answers.givenHere(entry.id) {
+                                                    runCatching {
+                                                        item.host.client.retryStep(
+                                                            taskId = kind.task.id,
+                                                            stepId = need.stepId,
+                                                            note = null,
+                                                        )
+                                                    }
                                                 }.onSuccess {
                                                     item.host.scheduleRefresh()
                                                     onAnswered()
@@ -992,7 +1057,7 @@ private fun RequestSheetPage(
                                                 busy = false
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.mainAnswer().weight(1f),
                                     )
                                     KettuButton(
                                         text = KettuStrings.t("Open task"),
@@ -1228,11 +1293,12 @@ internal fun NeedItemMark(
                         .background(ground),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (kind.summary.origin == SessionOrigin.SUBAGENT) {
-                        KettuIconView(icon = KettuIcon.Subagent, size = inner, tint = colors.iconInk)
-                    } else {
-                        AgentMark(agentId = kind.summary.agentId, size = inner)
-                    }
+                    AgentMark(
+                        agentId = kind.summary.agentId,
+                        size = inner,
+                        color = item.hostState.agentColor(kind.summary.agentId),
+                        dotRingColor = if (bare) colors.card else colors.subtle,
+                    )
                 }
             }
             is NeedItem.Kind.BotMain -> {

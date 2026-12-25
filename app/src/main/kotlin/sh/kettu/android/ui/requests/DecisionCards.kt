@@ -1,5 +1,6 @@
 package sh.kettu.android.ui.requests
 import sh.kettu.android.app.words
+import sh.kettu.android.ui.common.AnswerRow
 import sh.kettu.android.ui.common.Dialog
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
@@ -518,7 +519,7 @@ internal fun DecisionDoneLine(
     val connected = hostState.linkVisual == HostLinkVisual.Online
 
     var nowMs by remember(entry.id) { mutableLongStateOf(System.currentTimeMillis()) }
-    val undoUntilMs = entry.answer?.undoUntil
+    val undoUntilMs = entry.answer?.undoUntil?.let(hostState::phoneTime)
     LaunchedEffect(entry.id, undoUntilMs) {
         val until = undoUntilMs ?: return@LaunchedEffect
         while (isActive && System.currentTimeMillis().toDouble() < until) {
@@ -568,7 +569,7 @@ internal fun DecisionDoneLine(
         else -> null
     }
     val deviceName = entry.answer?.device?.name?.takeIf { it.isNotBlank() && it != hostState.deviceName }
-    val canUndo = entry.canUndo(nowMs = nowMs.toDouble())
+    val canUndo = entry.canUndo(nowMs = hostState.hostNow(nowMs))
 
     KettuCard(
         modifier = modifier
@@ -763,10 +764,7 @@ internal fun DecisionDockBody(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        AnswerRow {
             KettuButton(
                 text = KettuStrings.t("None of these"),
                 icon = KettuIcon.Close,

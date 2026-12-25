@@ -35,6 +35,7 @@ import com.itos.coui.shape.CouiShape
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.system.BackgroundWords
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuBrandIcon
@@ -43,6 +44,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AttentionDot
+import sh.kettu.android.ui.common.BackgroundTasksMark
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
@@ -59,6 +61,7 @@ import sh.kettu.kit.model.SessionAttention
 import sh.kettu.kit.model.SessionOrigin
 import sh.kettu.kit.model.SessionStatus
 import sh.kettu.kit.model.SessionSummary
+import sh.kettu.kit.model.waitsForTasks
 import sh.kettu.kit.remote.Relay
 import sh.kettu.kit.remote.RelayRegionService
 import kotlin.random.Random
@@ -230,6 +233,21 @@ private fun PickUpSessionCard(
                         text = KettuStrings.tf("Waiting · %@", projectLabel),
                         style = KettuType.tag.copy(fontSize = 12.sp),
                         color = colors.att,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            summary.waitsForTasks -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    BackgroundTasksMark(session = summary, size = 10.dp)
+                    Text(
+                        text = BackgroundWords.of(summary).orEmpty(),
+                        style = KettuType.tag.copy(fontSize = 12.sp),
+                        color = colors.ink3,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
