@@ -1,9 +1,9 @@
 {
-  "version": "0.0.38-coui",
-  "tag": "v0.0.38-coui",
-  "publishedAt": 1797867495049,
-  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.38-coui/Kettu-0.0.38-coui.apk",
-  "size": 72602657,
-  "sha256": "1c88c39cae92a79a6caf9c88e0c798e451b66445c4dbbd878a8e3ffd11598375",
-  "notes": "## English\n- **COUI-Kit migration**: Migrated floating bottom bar, glass top bars, menus, search fields, and filter chips to COUI-Kit.\n- **Unified dialogs**: Styled bottom-anchored dialogs and aligned custom card content with the 16dp action button rail.\n- **Navigation motion**: Added rounded overlay transitions, dual-edge predictive back, and progressive blur on routine detail top bars.\n- **Project icons**: Added desktop custom image project icons in the top bar switcher menu.\n- **Fixes**: Fixed cross-host blank-label usage merging and release database constructor retention.\n\n## 简体中文\n- **COUI-Kit 适配**：全面迁移悬浮底栏、玻璃顶栏、下拉菜单、搜索栏与筛选标签样式。\n- **弹窗统一**：统一底部弹出弹窗样式与内容缩进，对齐卡片容器与底部操作按钮轨道。\n- **转场与交互**：支持页面切换圆角过渡与双侧预测性返回手势，并将定时任务详情页顶栏改为渐进模糊与图标操作。\n- **项目图标**：支持在项目切换菜单与界面中显示桌面端自定义项目图标。\n- **问题修复**：修复跨主机用量统计合并与发布包启动闪退问题。"
+  "version": "0.0.39-coui",
+  "tag": "v0.0.39-coui",
+  "publishedAt": 1798182730804,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.39-coui/Kettu-0.0.39-coui.apk",
+  "size": 73316149,
+  "sha256": "31de3129d7d1358070669e4a2ecc20f1eef10a3fda3b6833e25be066a2cb540a",
+  "notes": "## English\n- **Upstream v0.0.39 sync**: Synced upstream v0.0.39 with multi-pool quota rows, faster LAN online status detection, and fixes for bot work approvals and notification permissions.\n- **COUI-Kit 17.0.2 & elastic scroll**: Upgraded to COUI-Kit 17.0.2 with native theme integration, unified dialogs, single-engine real-time blur, and global vertical/horizontal elastic overscroll.\n- **Progressive blur & borderless surfaces**: Enabled progressive-blur top bars and borderless squircle cards across primary and secondary screens, refining session header capsules and scrolling worktree cards.\n- **New session & top-bar polish**: Added horizontal swipe paging in New Session, unified circular top-bar icon sizing and placement, and smoothed cross-tab transitions.\n- **Controls & glass docks**: Completed COUI migration for remaining cards, checkboxes, radio buttons, progress bars, segmented controls, search bars, floating glass docks, menu anchors, and hairline dividers.\n\n## 简体中文\n- **同步上游 v0.0.39**：同步上游 v0.0.39 更新，支持多池用量配额展示、局域网快速在线状态显示，并修复 Bot 工作会话审批加载与通知权限判断。\n- **升级 COUI-Kit 17.0.2 与弹性滚动**：升级至 COUI-Kit 17.0.2，全面接入原生主题、统一弹窗、单引擎实时模糊及全应用横竖向弹性滚动。\n- **渐进模糊顶栏与无描边卡片**：全面开启主页面与二级页面顶栏渐进模糊及无描边超椭圆卡片层级，优化会话页顶部状态胶囊与随列表滚动的工作树卡片。\n- **新建会话与顶栏体验**：支持新建会话页左右滑动切换，统一顶栏圆形按钮尺寸与排布，并优化跨标签切换过渡。\n- **控件与玻璃底栏收官**：全面替换剩余旧版卡片、单选复选与进度分段控件、搜索栏、底部玻璃托盘、菜单锚点及分割线样式。"
 }
