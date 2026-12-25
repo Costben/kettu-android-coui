@@ -2116,7 +2116,7 @@ private fun NewSessionModalSheets(
             if (selectedHost != null && path != null) {
                 ModalBottomSheet(
                     onDismissRequest = dismissSheet,
-                    containerColor = colors.card,
+                    containerColor = colors.desk,
                 ) {
                     NewSessionWorktreeSheetContent(
                         choice = form.worktree,
