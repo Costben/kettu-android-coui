@@ -744,6 +744,15 @@ internal fun AboutSettingsSubScreen(
                     )
                     SettingsRowDivider()
                     SettingsItemRow(
+                        title = if (KettuStrings.isChinese()) "开源协议" else "License",
+                        subtitle = "Costben/kettu-android-coui",
+                        value = "AGPL-3.0",
+                        icon = KettuIcon.Doc,
+                        showExternal = true,
+                        onClick = { pendingExternalUrl = "https://github.com/Costben/kettu-android-coui/blob/coui/LICENSE" },
+                    )
+                    SettingsRowDivider()
+                    SettingsItemRow(
                         title = KettuStrings.t("Privacy"),
                         icon = KettuIcon.Shield,
                         showExternal = true,
@@ -831,6 +840,8 @@ internal fun AcknowledgementsSettingsSubScreen(
     }
     val licenses = remember {
         listOf(
+            Triple("COUI 17 (Costben/coui17)", "Apache-2.0", "https://github.com/Costben/coui17"),
+            Triple("COUI-Kit (ItosEO/COUI-Kit)", "MPL-2.0", "https://github.com/ItosEO/COUI-Kit"),
             Triple("Jetpack Compose & AndroidX", "Apache-2.0", "https://developer.android.com/jetpack/compose"),
             Triple("Kotlin Coroutines & Serialization", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
             Triple("OkHttp", "Apache-2.0", "https://square.github.io/okhttp/"),
