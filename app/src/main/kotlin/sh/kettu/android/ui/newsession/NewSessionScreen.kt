@@ -15,6 +15,7 @@ import sh.kettu.android.ui.common.keepsFocus
 import sh.kettu.android.ui.common.rememberKeptState
 import sh.kettu.android.ui.common.topSafeInsetPadding
 import android.net.Uri
+import android.os.Build
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -22,7 +23,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -67,7 +69,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -125,20 +129,29 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
+import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuCard
-import sh.kettu.android.ui.common.KettuGlassIconButton
+import sh.kettu.android.ui.common.KettuPagerSegmentedControl
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
+import sh.kettu.android.ui.common.KettuTopBarIconButton
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.kettuPressScale
 import sh.kettu.android.ui.common.rememberKettuHazeState
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.android.ui.composer.AttachmentPickMode
 import sh.kettu.android.ui.composer.ComposerAttachmentCardsStrip
 import sh.kettu.android.ui.composer.ComposerBottomBackdrop
@@ -967,9 +980,9 @@ fun NewSessionScreen(
         form.loadingBranches = false
     }
 
-    LaunchedEffect(form.composeKind, selectedHost?.id, isOnline) {
+    LaunchedEffect(selectedHost?.id, isOnline) {
         val h = selectedHost ?: return@LaunchedEffect
-        if (form.composeKind != ComposeKind.Workflow || !isOnline) return@LaunchedEffect
+        if (!isOnline) return@LaunchedEffect
         form.loadingWorkflows = true
         runCatching { h.client.workflows() }
             .onSuccess { entries ->
@@ -1050,95 +1063,169 @@ fun NewSessionScreen(
         )
     }
 
-    val hazeState = rememberKettuHazeState()
+    val useCouiBlur = Build.VERSION.SDK_INT >= 34
+    val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
+    val backdropGround by rememberUpdatedState(colors.app)
+    val couiBackdrop = if (useCouiBlur) {
+        rememberCouiBackdrop(drawSource = {
+            drawRect(backdropGround)
+            drawContent()
+        })
+    } else {
+        null
+    }
     val density = LocalDensity.current
+    val topBarOverlayPadding = rememberTopSafeInsetDp() + 54.dp
     val listBottomPadding = with(density) { form.bottomTrayHeightPx.toDp() } + 14.dp
+    val composeKinds = remember { listOf(ComposeKind.Session, ComposeKind.Workflow) }
+    val pagerState = rememberPagerState(
+        initialPage = if (form.composeKind == ComposeKind.Workflow && onlineHosts.isNotEmpty()) 1 else 0,
+        pageCount = { composeKinds.size },
+    )
+    LaunchedEffect(form.composeKind, onlineHosts.isEmpty()) {
+        val targetPage = if (onlineHosts.isEmpty() || form.composeKind == ComposeKind.Session) 0 else 1
+        if (pagerState.currentPage != targetPage && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            val nextKind = composeKinds.getOrNull(page) ?: ComposeKind.Session
+            if (form.composeKind != nextKind) {
+                form.composeKind = nextKind
+            }
+        }
+    }
 
-    CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
-        Column(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.app),
+    ) {
+        // Scrollable body runs behind the top bar so COUI progressive blur samples live content.
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.app)
-                .topSafeInsetPadding(),
+                .then(if (couiBackdrop != null) Modifier.couiBackdrop(couiBackdrop) else Modifier)
+                .then(if (hazeState != null) Modifier.kettuHazeSource(hazeState) else Modifier),
         ) {
-            // Top bar: COUI blurred surface with Close + left-aligned title or Session | Workflow switch
-            sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
-                modifier = Modifier.fillMaxWidth(),
-                surfaceColor = colors.app,
-                backgroundAlpha = 0.86f,
+            CompositionLocalProvider(
+                LocalKettuHazeState provides null,
+                LocalCouiContentBackdrop provides null,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    KettuGlassIconButton(
-                        icon = KettuIcon.Close,
-                        contentDescription = KettuStrings.t("Close"),
-                        onClick = onBack,
-                        iconSize = 17.dp,
-                        hazeState = null,
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = onlineHosts.isNotEmpty(),
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    val pageKind = composeKinds[page]
+                    NewSessionBodyList(
+                        app = app,
+                        form = form,
+                        pageKind = pageKind,
+                        hosts = ui.hosts,
+                        onlineHosts = onlineHosts,
+                        hostStates = hostStates,
+                        selectedHost = selectedHost,
+                        selectedHostState = selectedHostState,
+                        usableAgents = usableAgents,
+                        allVisibleAgentsCount = allVisibleAgentsCount,
+                        noAgent = selectedHost != null && isOnline && usableAgents.isEmpty() && pageKind == ComposeKind.Session,
+                        customFullBranch = customFullBranch,
+                        branchError = branchError,
+                        profileName = accountStatus.accountOrNull?.profile?.name,
+                        starDismissed = ui.starDismissed,
+                        attachmentsEmpty = attachmentsState.isEmpty,
+                        regionSnapshot = regionSnapshot,
+                        listTopPadding = topBarOverlayPadding + 4.dp,
+                        listBottomPadding = listBottomPadding,
+                        onSwitchHost = { next ->
+                            val nextState = hostStates[next.id] ?: next.state.value
+                            form.switchHost(next, selectedHost?.id, selectedHostState, nextState, attachmentsController)
+                        },
+                        onBack = onBack,
+                        onNavigate = onNavigate,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .imePadding(),
                     )
-                    if (onlineHosts.isNotEmpty()) {
-                        KettuSegmentedControl(
-                            options = listOf(
-                                ComposeKind.Session to KettuStrings.t("Session"),
-                                ComposeKind.Workflow to KettuStrings.t("Workflow"),
-                            ),
-                            selected = form.composeKind,
-                            onSelect = { form.composeKind = it },
-                            modifier = Modifier.widthIn(min = 176.dp, max = 210.dp),
-                        )
-                    } else {
-                        Text(
-                            text = KettuStrings.t("New session"),
-                            style = KettuType.navTitle,
-                            color = colors.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
                 }
             }
+        }
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                NewSessionBodyList(
-                    app = app,
-                    form = form,
-                    hosts = ui.hosts,
-                    onlineHosts = onlineHosts,
-                    hostStates = hostStates,
-                    selectedHost = selectedHost,
-                    selectedHostState = selectedHostState,
-                    usableAgents = usableAgents,
-                    allVisibleAgentsCount = allVisibleAgentsCount,
-                    noAgent = noAgent,
-                    customFullBranch = customFullBranch,
-                    branchError = branchError,
-                    profileName = accountStatus.accountOrNull?.profile?.name,
-                    starDismissed = ui.starDismissed,
-                    attachmentsEmpty = attachmentsState.isEmpty,
-                    regionSnapshot = regionSnapshot,
-                    listBottomPadding = listBottomPadding,
-                    onSwitchHost = { next ->
-                        val nextState = hostStates[next.id] ?: next.state.value
-                        form.switchHost(next, selectedHost?.id, selectedHostState, nextState, attachmentsController)
-                    },
-                    onBack = onBack,
-                    onNavigate = onNavigate,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .imePadding()
-                        .kettuHazeSource(hazeState),
-                )
+        // Sibling floating chrome: COUI native progressive-blur top bar + bottom composer bar.
+        ProvideKettuCouiBackdrop(couiBackdrop) {
+            CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
+                val topBarRow: @Composable () -> Unit = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .topSafeInsetPadding()
+                            .height(54.dp)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KettuTopBarIconButton(
+                            icon = KettuIcon.Close,
+                            contentDescription = KettuStrings.t("Close"),
+                            onClick = onBack,
+                            iconSize = 19.dp,
+                        )
+                        if (onlineHosts.isNotEmpty()) {
+                            KettuPagerSegmentedControl(
+                                options = listOf(
+                                    ComposeKind.Session to KettuStrings.t("Session"),
+                                    ComposeKind.Workflow to KettuStrings.t("Workflow"),
+                                ),
+                                position = {
+                                    (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                        .coerceIn(0f, (composeKinds.size - 1).toFloat())
+                                },
+                                small = true,
+                                backdrop = couiBackdrop,
+                                onSelect = { idx, next ->
+                                    form.composeKind = next
+                                    scope.launch { pagerState.animateScrollToPage(idx) }
+                                },
+                                modifier = Modifier.widthIn(min = 176.dp, max = 210.dp),
+                            )
+                        } else {
+                            Text(
+                                text = KettuStrings.t("New session"),
+                                style = KettuType.navTitle,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                    if (couiBackdrop != null) {
+                        TopAppBarSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            backdrop = couiBackdrop,
+                            gradientColor = colors.app,
+                            dark = colors.isDark,
+                            useCouiBlur = true,
+                        ) {
+                            CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
+                                topBarRow()
+                            }
+                        }
+                    } else {
+                        KettuBlurredTopBarContainer(
+                            modifier = Modifier.fillMaxWidth(),
+                            surfaceColor = colors.app,
+                            backgroundAlpha = 0.86f,
+                        ) {
+                            topBarRow()
+                        }
+                    }
+                }
 
                 NewSessionComposerBar(
                     form = form,
@@ -1366,6 +1453,7 @@ private fun submitNewSession(
 private fun NewSessionBodyList(
     app: AppModel,
     form: NewSessionFormState,
+    pageKind: ComposeKind,
     hosts: List<HostModel>,
     onlineHosts: List<HostModel>,
     hostStates: Map<String, HostUiState>,
@@ -1380,6 +1468,7 @@ private fun NewSessionBodyList(
     starDismissed: Boolean,
     attachmentsEmpty: Boolean,
     regionSnapshot: RelayRegionService.Snapshot,
+    listTopPadding: Dp,
     listBottomPadding: Dp,
     onSwitchHost: (HostModel) -> Unit,
     onBack: () -> Unit,
@@ -1394,10 +1483,10 @@ private fun NewSessionBodyList(
     LazyColumn(
         overscrollEffect = rememberCouiOverscrollEffect(),
         modifier = modifier,
-        contentPadding = PaddingValues(top = 4.dp, bottom = listBottomPadding),
+        contentPadding = PaddingValues(top = listTopPadding, bottom = listBottomPadding),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        if (form.composeKind == ComposeKind.Session) {
+        if (pageKind == ComposeKind.Session) {
             item(key = "hero") {
                 NewSessionHero(
                     hosts = hosts,
@@ -1420,7 +1509,7 @@ private fun NewSessionBodyList(
                 )
             }
         } else {
-            if (form.composeKind == ComposeKind.Session && draft.isBlank()) {
+            if (pageKind == ComposeKind.Session && draft.isBlank()) {
                 item(key = "pick_up") {
                     NewSessionPickUpRow(
                         hosts = hosts,
@@ -1462,7 +1551,7 @@ private fun NewSessionBodyList(
                     projectPath = form.effectiveProjectPath,
                     noProject = form.noProject,
                     projectNeedsChoice = form.projectNeedsChoice,
-                    workflowMode = form.composeKind == ComposeKind.Workflow,
+                    workflowMode = pageKind == ComposeKind.Workflow,
                     gitStatus = form.gitStatus,
                     inWorktree = form.worktree.enabled,
                     worktreeBase = form.worktree.base,
@@ -1474,7 +1563,7 @@ private fun NewSessionBodyList(
                 )
             }
 
-            if (form.composeKind == ComposeKind.Session) {
+            if (pageKind == ComposeKind.Session) {
                 if (noAgent) {
                     item(key = "agent_guide") {
                         NewSessionAgentGuideCard(
@@ -1541,7 +1630,7 @@ private fun NewSessionBodyList(
                 }
             }
 
-            val shouldShowStar = form.composeKind == ComposeKind.Session &&
+            val shouldShowStar = pageKind == ComposeKind.Session &&
                 !starDismissed &&
                 draft.isBlank() &&
                 attachmentsEmpty &&
@@ -1633,7 +1722,6 @@ private fun NewSessionComposerBar(
                     .padding(horizontal = 12.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.dangerTint)
-                    .border(0.5.dp, colors.dangerBorder, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1749,7 +1837,6 @@ private fun NewSessionComposerBar(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(colors.controlTint)
-                                    .border(0.5.dp, colors.control.copy(alpha = 0.3f), CircleShape)
                                     .padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -2510,7 +2597,6 @@ private fun WorkflowTaskConfigSection(
                             .fillMaxWidth()
                             .clickable { onSelectWorkflow(entry.id) },
                         backgroundColor = if (active) colors.controlTint else colors.card,
-                        borderColor = if (active) colors.control else colors.line,
                         padding = PaddingValues(12.dp),
                     ) {
                         Row(
@@ -2608,7 +2694,6 @@ private fun WorkflowTaskConfigSection(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
                                                     .background(if (isAuto) colors.violetTint else colors.subtle)
-                                                    .border(0.5.dp, if (isAuto) colors.violet else colors.line, CircleShape)
                                                     .clickable { stepPins.remove(step.id) }
                                                     .padding(horizontal = 10.dp, vertical = 5.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
@@ -2631,7 +2716,6 @@ private fun WorkflowTaskConfigSection(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
                                                     .background(if (isChosen) colors.controlTint else colors.subtle)
-                                                    .border(0.5.dp, if (isChosen) colors.control else colors.line, CircleShape)
                                                     .clickable { stepPins[step.id] = StepPick(agentId = agent.id) }
                                                     .padding(horizontal = 10.dp, vertical = 5.dp),
                                                 verticalAlignment = Alignment.CenterVertically,

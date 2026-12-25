@@ -1,7 +1,6 @@
 package sh.kettu.android.ui.newsession
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.shape.CouiShape
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import sh.kettu.android.app.HostModel
@@ -956,9 +956,8 @@ internal fun NewSessionMentionPopup(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CouiShape(16.dp, 2.2f))
             .background(colors.raised)
-            .border(0.5.dp, colors.line, RoundedCornerShape(14.dp))
             .heightIn(max = 220.dp)
             .kettuCouiVerticalScroll(rememberScrollState())
             .padding(vertical = 6.dp),
@@ -1231,6 +1230,7 @@ internal fun NewSessionWorktreeSheetContent(
                     mono = true,
                     singleLine = true,
                     isError = validationError != null,
+                    showBorder = false,
                     supportingText = validationError?.let { KettuStrings.tf("Invalid branch name: %@", it) },
                     containerColor = colors.card,
                     prefix = if (prefix.isNotEmpty() && choice.customSlug.isNotBlank()) {

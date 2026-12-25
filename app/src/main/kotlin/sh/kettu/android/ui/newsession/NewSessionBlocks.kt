@@ -1,7 +1,7 @@
 package sh.kettu.android.ui.newsession
 
+import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +38,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.chip.ChipTabRow
+import com.itos.coui.chip.CouiChipTabItem
+import com.itos.coui.layout.CouiPageColors
+import com.itos.coui.layout.Divider as CouiPageDivider
+import com.itos.coui.layout.Group as CouiPageGroup
+import com.itos.coui.layout.Item as CouiPageItem
+import com.itos.coui.shape.CouiShape
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
@@ -55,6 +64,7 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.rememberKept
 import sh.kettu.android.ui.common.rememberKeptLive
@@ -164,61 +174,79 @@ internal fun NewSessionComputerBlock(
             allCount = if (pairedHosts.size >= 5) pairedHosts.size else null,
             onAll = if (pairedHosts.size >= 5) onOpenAllComputers else null,
         )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(displayed, key = { it.id }) { host ->
-                val st = hostStates[host.id]
-                val online = st?.effectiveLinkVisual() == HostLinkVisual.Online
-                val isSelected = online && host.id == selectedHostId
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                isSelected -> colors.controlTint
-                                online -> colors.card
-                                else -> colors.subtle
-                            },
-                        )
-                        .border(
-                            width = if (isSelected) 1.2.dp else 0.5.dp,
-                            color = if (isSelected) colors.control else colors.line,
-                            shape = CircleShape,
-                        )
-                        .alpha(if (online) 1f else 0.55f)
-                        .semantics { selected = isSelected }
-                        .clickable {
-                            if (online) onSelectHost(host) else onOpenAllComputers()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    HostSystemIcon(
-                        system = st?.platform,
-                        size = 14.dp,
-                        tint = when {
-                            isSelected -> colors.control
-                            online -> colors.iconInk
-                            else -> colors.faint
+        if (Build.VERSION.SDK_INT >= 34) {
+            val rowBackdrop = rememberCouiBackdrop()
+            val chipItems = remember(displayed, hostStates, selectedHostId, colors) {
+                displayed.map { host ->
+                    val st = hostStates[host.id]
+                    val online = st?.effectiveLinkVisual() == HostLinkVisual.Online
+                    val isSelected = online && host.id == selectedHostId
+                    CouiChipTabItem(
+                        key = host.id,
+                        label = st?.name ?: host.knownHost.name,
+                        enabled = true,
+                        icon = {
+                            HostSystemIcon(
+                                system = st?.platform,
+                                size = 15.dp,
+                                tint = when {
+                                    isSelected -> colors.control
+                                    online -> colors.iconInk
+                                    else -> colors.faint
+                                },
+                            )
                         },
                     )
-                    Text(
-                        text = st?.name ?: host.knownHost.name,
-                        style = KettuType.buttonSmall.copy(
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = when {
-                            isSelected -> colors.control
-                            online -> colors.ink
-                            else -> colors.ink3
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .couiBackdrop(rowBackdrop)
+                        .background(colors.app),
+                )
+                ChipTabRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    items = chipItems,
+                    selectedKey = selectedHostId,
+                    onSelectedKeyChange = { key ->
+                        val host = displayed.firstOrNull { it.id == key } ?: return@ChipTabRow
+                        val online = hostStates[host.id]?.effectiveLinkVisual() == HostLinkVisual.Online
+                        if (online) onSelectHost(host) else onOpenAllComputers()
+                    },
+                    backdrop = rowBackdrop,
+                    dark = colors.isDark,
+                    contentColor = colors.ink,
+                    selectedColor = colors.controlTint,
+                    selectedContentColor = colors.control,
+                )
+            }
+        } else {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(displayed, key = { it.id }) { host ->
+                    val st = hostStates[host.id]
+                    val online = st?.effectiveLinkVisual() == HostLinkVisual.Online
+                    val isSelected = online && host.id == selectedHostId
+                    KettuChipTab(
+                        label = st?.name ?: host.knownHost.name,
+                        selected = isSelected,
+                        onClick = { if (online) onSelectHost(host) else onOpenAllComputers() },
+                        modifier = Modifier.alpha(if (online) 1f else 0.55f),
+                        leading = {
+                            HostSystemIcon(
+                                system = st?.platform,
+                                size = 14.dp,
+                                tint = when {
+                                    isSelected -> colors.control
+                                    online -> colors.iconInk
+                                    else -> colors.faint
+                                },
+                            )
                         },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -261,30 +289,31 @@ internal fun NewSessionProjectBlock(
         c.staged + c.unstaged + c.untracked
     }
 
+    val pageColors = remember(colors) {
+        CouiPageColors(
+            background = colors.app,
+            card = colors.card,
+            title = colors.ink,
+            summary = colors.ink3,
+            disabled = colors.faint,
+            accent = colors.control,
+            divider = colors.lineSubtle,
+        )
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         NewSessionSectionHeader(title = KettuStrings.t("Project"))
 
-        KettuCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            cornerRadius = 16.dp,
-            padding = PaddingValues(0.dp),
+        CouiPageGroup(
+            modifier = Modifier.fillMaxWidth(),
+            colors = pageColors,
         ) {
-            // Row 1: Project selector
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-                    .clickable(onClick = onOpenProject)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp),
-            ) {
-                Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            // Row 1: Project selector (COUI-Kit Group Item)
+            CouiPageItem(
+                icon = {
                     when {
                         projectNeedsChoice -> KettuIconView(icon = KettuIcon.Folder, size = 19.dp, tint = colors.control)
                         noProject || projectPath == null -> DashedFolderMark(size = 19.dp, color = colors.iconInk)
@@ -296,96 +325,74 @@ internal fun NewSessionProjectBlock(
                             isRepository = selectedProject?.isRepository == true || isGitRepo,
                         )
                     }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                ) {
+                },
+                iconSize = 24.dp,
+                summary = {
                     when {
-                        projectNeedsChoice -> {
-                            Text(
-                                text = KettuStrings.t("Choose a project"),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.control,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = KettuStrings.tf("%lld on %@, or No project", activeProjects.size, hostState.name),
-                                style = KettuType.facts.copy(fontSize = 12.5.sp),
-                                color = colors.ink3,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        noProject || projectPath == null -> {
-                            Text(
-                                text = KettuStrings.t("No project"),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.ink,
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = KettuStrings.tf("Scratch folder on %@", hostState.name),
-                                style = KettuType.facts.copy(fontSize = 12.5.sp),
-                                color = colors.ink3,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        else -> {
-                            Text(
-                                text = selectedProject?.name ?: ProjectRpcActions.folderName(projectPath),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = ProjectRpcActions.shortDisplayPath(projectPath),
-                                style = KettuType.facts.copy(fontSize = 12.5.sp, fontFamily = FontFamily.Monospace),
-                                color = colors.ink3,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        projectNeedsChoice -> Text(
+                            text = KettuStrings.tf("%lld on %@, or No project", activeProjects.size, hostState.name),
+                            style = KettuType.facts.copy(fontSize = 12.5.sp),
+                            color = colors.ink3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        noProject || projectPath == null -> Text(
+                            text = KettuStrings.tf("Scratch folder on %@", hostState.name),
+                            style = KettuType.facts.copy(fontSize = 12.5.sp),
+                            color = colors.ink3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        else -> Text(
+                            text = ProjectRpcActions.shortDisplayPath(projectPath),
+                            style = KettuType.facts.copy(fontSize = 12.5.sp, fontFamily = FontFamily.Monospace),
+                            color = colors.ink3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                },
+                trailing = {
+                    KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
+                },
+                onClick = onOpenProject,
+                dark = colors.isDark,
+            ) {
+                when {
+                    projectNeedsChoice -> Text(
+                        text = KettuStrings.t("Choose a project"),
+                        style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = colors.control,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    noProject || projectPath == null -> Text(
+                        text = KettuStrings.t("No project"),
+                        style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = colors.ink,
+                        maxLines = 1,
+                    )
+                    else -> Text(
+                        text = selectedProject?.name ?: ProjectRpcActions.folderName(projectPath),
+                        style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
             }
 
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = colors.lineSubtle,
-                modifier = Modifier.padding(start = 46.dp),
-            )
+            CouiPageDivider(startIndent = 56.dp, color = colors.lineSubtle)
 
             // Row 2: Where it works (Local vs New worktree)
             when {
                 workflowMode -> {
                     val dimmed = projectNeedsChoice || noProject || projectPath == null
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .alpha(if (dimmed) 0.45f else 1f)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp),
-                    ) {
-                        Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                            KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.iconInk)
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Text(
-                                text = if (gitBase != null) KettuStrings.t("New worktree") else KettuStrings.t("Project folder"),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.ink,
-                                maxLines = 1,
-                            )
+                    CouiPageItem(
+                        modifier = Modifier.alpha(if (dimmed) 0.45f else 1f),
+                        icon = { KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.iconInk) },
+                        iconSize = 24.dp,
+                        summary = {
                             Text(
                                 text = if (gitBase != null) {
                                     KettuStrings.tf("Each step runs on a new branch cut from %@", gitBase)
@@ -397,39 +404,40 @@ internal fun NewSessionProjectBlock(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
+                        },
+                        enabled = false,
+                        dark = colors.isDark,
+                    ) {
+                        Text(
+                            text = if (gitBase != null) KettuStrings.t("New worktree") else KettuStrings.t("Project folder"),
+                            style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                            color = colors.ink,
+                            maxLines = 1,
+                        )
                     }
                 }
                 projectNeedsChoice || noProject || projectPath == null -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .alpha(0.45f)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp),
-                    ) {
-                        Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                            KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.iconInk)
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Text(
-                                text = KettuStrings.t("Where it works"),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.ink,
-                                maxLines = 1,
-                            )
+                    CouiPageItem(
+                        modifier = Modifier.alpha(0.45f),
+                        icon = { KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.iconInk) },
+                        iconSize = 24.dp,
+                        summary = {
                             Text(
                                 text = KettuStrings.t("After you choose a project"),
                                 style = KettuType.facts.copy(fontSize = 12.5.sp),
                                 color = colors.ink3,
                                 maxLines = 1,
                             )
-                        }
+                        },
+                        enabled = false,
+                        dark = colors.isDark,
+                    ) {
+                        Text(
+                            text = KettuStrings.t("Where it works"),
+                            style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                            color = colors.ink,
+                            maxLines = 1,
+                        )
                     }
                 }
                 isGitRepo -> {
@@ -454,32 +462,16 @@ internal fun NewSessionProjectBlock(
                             }
                         }
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clickable(onClick = onOpenWorktree)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp),
-                    ) {
-                        Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                    CouiPageItem(
+                        icon = {
                             KettuIconView(
                                 icon = if (inWorktree) KettuIcon.GitFork else KettuIcon.Branch,
                                 size = 18.dp,
                                 tint = if (inWorktree) colors.control else colors.iconInk,
                             )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Text(
-                                text = if (inWorktree) KettuStrings.t("New worktree") else KettuStrings.t("Local"),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.ink,
-                                maxLines = 1,
-                            )
+                        },
+                        iconSize = 24.dp,
+                        summary = {
                             Text(
                                 text = subtitle,
                                 style = KettuType.facts.copy(fontSize = 12.5.sp),
@@ -487,40 +479,43 @@ internal fun NewSessionProjectBlock(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                        KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
+                        },
+                        trailing = {
+                            KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
+                        },
+                        onClick = onOpenWorktree,
+                        dark = colors.isDark,
+                    ) {
+                        Text(
+                            text = if (inWorktree) KettuStrings.t("New worktree") else KettuStrings.t("Local"),
+                            style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                            color = colors.ink,
+                            maxLines = 1,
+                        )
                     }
                 }
                 else -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .alpha(0.75f)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp),
-                    ) {
-                        Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                            KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.iconInk)
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Text(
-                                text = KettuStrings.t("Local"),
-                                style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
-                                color = colors.ink,
-                                maxLines = 1,
-                            )
+                    CouiPageItem(
+                        modifier = Modifier.alpha(0.75f),
+                        icon = { KettuIconView(icon = KettuIcon.Branch, size = 18.dp, tint = colors.iconInk) },
+                        iconSize = 24.dp,
+                        summary = {
                             Text(
                                 text = KettuStrings.t("Project folder"),
                                 style = KettuType.facts.copy(fontSize = 12.5.sp),
                                 color = colors.ink3,
                                 maxLines = 1,
                             )
-                        }
+                        },
+                        enabled = false,
+                        dark = colors.isDark,
+                    ) {
+                        Text(
+                            text = KettuStrings.t("Local"),
+                            style = KettuType.rowTitle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium),
+                            color = colors.ink,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -697,7 +692,7 @@ private fun NewSessionAgentCard(
             fallbackHarnessName = fallbackHarnessName,
         )
     }
-    val shape = RoundedCornerShape(15.dp)
+    val shape = remember { CouiShape(16.dp, 2.2f) }
     val dotRingColor = if (selected) colors.controlTint.compositeOver(colors.card) else colors.card
 
     Row(
@@ -705,11 +700,6 @@ private fun NewSessionAgentCard(
             .heightIn(min = 56.dp)
             .clip(shape)
             .background(if (selected) colors.controlTint else colors.card)
-            .border(
-                width = if (selected) 1.2.dp else 0.5.dp,
-                color = if (selected) colors.control else colors.line,
-                shape = shape,
-            )
             .semantics { this.selected = selected }
             .clickable { if (needsSignIn) onSignIn() else onSelect() }
             .padding(horizontal = 12.dp, vertical = 10.dp),

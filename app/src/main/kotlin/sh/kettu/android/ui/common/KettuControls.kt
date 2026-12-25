@@ -1090,16 +1090,12 @@ fun <T> KettuPagerSegmentedControl(
             dark = dark,
             shape = CouiShape(trackHeight / 2f, 2f),
             material = mat,
+            foregroundComposition = true,
         )
     } else {
         Modifier
             .clip(CircleShape)
             .background(resolvedContainer)
-    }
-    val indicatorBorderColor = if (dark) {
-        Color.White.copy(alpha = 0.14f)
-    } else {
-        Color.Black.copy(alpha = 0.05f)
     }
     val textStyle = CouiSegmentedControlDefaults.textStyle()
     val count = options.size
@@ -1131,8 +1127,7 @@ fun <T> KettuPagerSegmentedControl(
                     spotAlphaDark = 0.34f,
                 )
                 .clip(CircleShape)
-                .background(resolvedIndicator)
-                .border(0.5.dp, indicatorBorderColor, CircleShape),
+                .background(resolvedIndicator),
         )
 
         Row(

@@ -1,7 +1,6 @@
 package sh.kettu.android.ui.newsession
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.shape.CouiShape
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
@@ -185,7 +185,7 @@ private fun PickUpSessionCard(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(15.dp)
+    val shape = remember { CouiShape(16.dp, 2.2f) }
     val projectLabel = if (summary.scratch) {
         KettuStrings.t("No project")
     } else {
@@ -197,7 +197,6 @@ private fun PickUpSessionCard(
             .width(224.dp)
             .clip(shape)
             .background(colors.card)
-            .border(0.5.dp, colors.line, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -337,7 +336,7 @@ internal fun NewSessionLatestArtifactsRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(artifacts, key = { it.key }) { item ->
-                val shape = RoundedCornerShape(15.dp)
+                val shape = remember { CouiShape(16.dp, 2.2f) }
                 val (icon, tint, bg) = when (item.artifact.kind) {
                     ArtifactKind.CANVAS -> Triple(KettuIcon.Shapes, colors.violet, colors.violetTint)
                     ArtifactKind.WEB -> Triple(KettuIcon.Browser, colors.control, colors.controlTint)
@@ -355,7 +354,6 @@ internal fun NewSessionLatestArtifactsRow(
                         .width(204.dp)
                         .clip(shape)
                         .background(colors.card)
-                        .border(0.5.dp, colors.line, shape)
                         .clickable { onOpenArtifact(item.host.id, item.artifact.id) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
