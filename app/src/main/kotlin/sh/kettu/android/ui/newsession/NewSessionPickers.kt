@@ -702,7 +702,7 @@ internal fun NewSessionAgentSheet(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
                                 text = title,
@@ -722,6 +722,14 @@ internal fun NewSessionAgentSheet(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (usageTag != null) {
+                                KettuTag(
+                                    text = usageTag.first,
+                                    color = if (usageTag.second) colors.dangerStrong else colors.warning,
+                                    background = if (usageTag.second) colors.dangerTint else colors.warningTint,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                         }
 
                         if (isUsable && status.id == configuredDefaultAgentId && !needsSignIn) {
@@ -729,13 +737,6 @@ internal fun NewSessionAgentSheet(
                                 text = KettuStrings.t("Default"),
                                 color = colors.ink3,
                                 background = colors.subtle,
-                            )
-                        }
-                        if (usageTag != null) {
-                            KettuTag(
-                                text = usageTag.first,
-                                color = if (usageTag.second) colors.dangerStrong else colors.warning,
-                                background = if (usageTag.second) colors.dangerTint else colors.warningTint,
                             )
                         }
 
