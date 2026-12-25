@@ -58,6 +58,63 @@ class SubagentsTest {
         assertEquals(SubagentNames(), subagentNames(menus, SubagentRan(null, "high")))
     }
 
+    @Test
+    fun `reads the effort a Swarm worker's id ends with, only where no menu has the whole id`() {
+        val levels = menus.map { option ->
+            if (option.category != ConfigOption.Category.THOUGHT_LEVEL) return@map option
+            option.copy(choices = option.choices.orEmpty() + ConfigOption.Choice("xhigh", "Extra high"))
+        }
+        val flash = "deepseek/deepseek-flash"
+        fun read(id: String, effort: String? = null) = subagentNames(levels, SubagentRan(id, effort)).copy(origin = null)
+        assertEquals(SubagentNames("DeepSeek Flash", "Extra high"), read("$flash-xhigh"))
+        assertEquals(SubagentNames("DeepSeek Flash", "High"), read("$flash-HIGH"))
+        assertEquals(SubagentNames("DeepSeek Flash", "Low"), read("$flash-xhigh", "low"))
+        assertEquals(SubagentNames("custom/x-high"), read("custom/x-high"))
+        assertEquals(SubagentNames("$flash-max"), read("$flash-max"))
+        assertEquals(SubagentNames("-high"), read("-high"))
+
+        val served = HostModelProvider(
+            id = "p1", name = "Magpie", models = listOf(ProviderModel("a/qwen-high", "Qwen High"), ProviderModel("b/qwen", "Qwen")),
+        )
+        fun onProvider(id: String) = subagentNames(levels, SubagentRan(id), "p1", listOf(served))
+        assertEquals(SubagentNames("Qwen High", null, ModelOrigin("Magpie", "a")), onProvider("a/qwen-high"))
+        assertEquals(SubagentNames("Qwen", "High", ModelOrigin("Magpie", "b")), onProvider("b/qwen-high"))
+        assertEquals("Magpie \u00B7 b \u00B7 Qwen High", onProvider("b/qwen-high").text)
+
+        val worker = info("""{"model":"old","swarmMember":{"name":"w","model":"$flash-high"}}""")
+        assertEquals(SubagentRan("$flash-high"), worker.ran)
+    }
+
+    @Test
+    fun `tells where a model comes from by the models of the session above`() {
+        val magpie = HostModelProvider(
+            id = "p1", name = "Magpie",
+            models = listOf(
+                ProviderModel("opencode/deepseek-v4.1-flash", "DeepSeek V4.1 Flash"),
+                ProviderModel("workbuddy/deepseek-v4.1-flash", "DeepSeek V4.1 Flash"),
+            ),
+        )
+        val ran = SubagentRan("workbuddy/deepseek-v4.1-flash", "high")
+        assertEquals(
+            SubagentNames("DeepSeek V4.1 Flash", "High", ModelOrigin("Magpie", "workbuddy")),
+            subagentNames(menus, ran, "p1", listOf(magpie)),
+        )
+        // On no provider, or on one without the model, it is one of the agent's own.
+        val account = AgentAccount("account", "Max")
+        assertEquals(SubagentNames("Sonnet 4.5"), subagentNames(menus, SubagentRan("sonnet"), "p1", listOf(magpie), account))
+        assertNull(subagentNames(menus, ran, null, listOf(magpie), account).origin)
+
+        val gateway: List<ConfigOption> = ModelJson.decodeFromString(
+            """[{"id":"model","name":"Model","category":"model","type":"select","value":"opencode/glm-5","choices":[
+                {"value":"opencode/glm-5","name":"GLM-5 · opencode","description":"via magpie"},
+                {"value":"workbuddy/glm-5","name":"GLM-5 · workbuddy","description":"via magpie"}]}]""",
+        )
+        assertEquals(
+            SubagentNames("GLM-5", origin = ModelOrigin("Magpie", "opencode")),
+            subagentNames(gateway, SubagentRan("opencode/glm-5")),
+        )
+    }
+
     private fun session(id: String, parent: String?, status: String, more: String = ""): SessionSummary =
         ModelJson.decodeFromString(
             """{"id":"$id","agentId":"a","projectPath":"/p","status":"$status","createdAt":1000
