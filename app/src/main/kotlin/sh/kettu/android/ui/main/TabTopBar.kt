@@ -888,7 +888,13 @@ internal fun GroupIcon(icon: KettuIcon, label: String, onClick: () -> Unit) {
             .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         Alignment.Center,
-    ) { KettuIconView(icon, size = BarSpec.GroupIcon, tint = Palette.colors.ink) }
+    ) {
+        KettuIconView(
+            icon,
+            size = if (icon == KettuIcon.Plus) 23.dp else BarSpec.GroupIcon,
+            tint = Palette.colors.ink,
+        )
+    }
 }
 
 /** A tab's name at the top of its page, with what the tab does most at the end. */

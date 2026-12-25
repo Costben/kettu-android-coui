@@ -167,6 +167,19 @@ val LocalKettuWindowBackdrop = compositionLocalOf<CouiBackdrop?> { null }
 val LocalInsideCouiTopAppBarSurface = compositionLocalOf { false }
 
 /**
+ * Remembers a [CouiBackdrop] that paints an opaque [surfaceColor] ground before recording
+ * content, preventing transparent pixels from turning light-mode COUI glass surfaces gray.
+ */
+@Composable
+fun rememberKettuCouiBackdrop(surfaceColor: Color = Palette.colors.app): CouiBackdrop {
+    val ground by androidx.compose.runtime.rememberUpdatedState(surfaceColor)
+    return rememberCouiBackdrop(drawSource = {
+        drawRect(ground)
+        drawContent()
+    })
+}
+
+/**
  * Wraps any primary or secondary top bar in COUI-Kit's progressive-blur [TopAppBarSurface].
  * When a sibling content [CouiBackdrop] is provided via [LocalCouiContentBackdrop], live scrolling
  * content blurs through the bar. On stacked layouts without a live content backdrop, records a
@@ -226,6 +239,7 @@ fun KettuBlurredTopBarContainer(
                     gradientColor = surfaceColor,
                     backgroundAlpha = backgroundAlpha,
                     dark = colors.isDark,
+                    useCouiBlur = true,
                     content = content,
                 )
             }

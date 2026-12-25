@@ -347,6 +347,7 @@ private fun FloatingComposerMenuDialog(
                     shape = FloatingMenuCardShape,
                     material = glassMat,
                     shadow = glassShadow,
+                    foregroundComposition = true,
                 )
             } else {
                 Modifier

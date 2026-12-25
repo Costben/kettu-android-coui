@@ -1728,8 +1728,8 @@ private fun TabletSidebarPane(
     val colors = Palette.colors
     val useCouiBlur = Build.VERSION.SDK_INT >= 34
     val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
-    val couiBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
-    val searchBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+    val couiBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app) else null
+    val searchBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app) else null
     val waiting = rememberWaitingTabs(app)
     val topBarOverlayPadding = rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1857,8 +1857,9 @@ private fun TabletPrimarySectionPane(
     val colors = Palette.colors
     val useCouiBlur = Build.VERSION.SDK_INT >= 34
     val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
-    val couiBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
-    val searchBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+    val paneGround = if (section == AppSection.Computers) colors.desk else colors.app
+    val couiBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(paneGround) else null
+    val searchBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(paneGround) else null
     val toggle = LocalTabletSidebarToggle.current
     val sidebarOpen = LocalTabletSidebarOpen.current
     val topBarOverlayPadding = rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp

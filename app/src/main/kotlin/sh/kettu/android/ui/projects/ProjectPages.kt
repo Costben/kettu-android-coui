@@ -458,7 +458,7 @@ fun ProjectPageScreen(
     }
 
     val hazeState = rememberKettuHazeState()
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
     val listState = rememberLazyListState()
     val listScrolled by rememberLazyListScrolledState(listState)
     val topBarVeilAlpha by animateFloatAsState(
@@ -1212,6 +1212,7 @@ private fun ProjectTopBar(
                                         shape = CouiShape(19.dp, 2f),
                                         material = circleMat,
                                         shadow = circleShadow,
+                                        foregroundComposition = true,
                                     )
                                     .indication(interactionSource = botInteraction, indication = indication)
                             } else {

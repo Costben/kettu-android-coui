@@ -309,6 +309,7 @@ private fun PlanListPopover(
             shape = popoverShape,
             material = glassMat,
             shadow = glassShadow,
+            foregroundComposition = true,
         )
     } else {
         Modifier.kettuRaised(

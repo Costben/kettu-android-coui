@@ -326,6 +326,7 @@ private fun DrawerCard(
             shape = shape,
             material = cardMat,
             shadow = cardShadow,
+            foregroundComposition = true,
         )
     } else {
         Modifier

@@ -451,7 +451,7 @@ fun OverviewScreen(
                 onShowToast = { msg, undoLabel, onUndo -> showOverviewSnackbar(msg, undoLabel, onUndo) },
             )
         } else {
-            val couiBackdrop = rememberCouiBackdrop()
+            val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.desk)
             val density = LocalDensity.current
             var topChromeHeightPx by remember { mutableIntStateOf(0) }
             val topChromeHeightDp = with(density) { topChromeHeightPx.toDp() }

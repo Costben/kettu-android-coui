@@ -1075,7 +1075,7 @@ fun SessionScreen(
     // Live Haze & COUI-Kit backdrop sources shared across floating TopAppBarSurface, PlanStrip,
     // JumpButton, WaitingBelowChip, RequestDock, and concentric Liquid Glass ComposerTray.
     val hazeState = rememberKettuHazeState()
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
     val statusBarTop = rememberTopSafeInsetDp()
     var topChromeHeightPx by remember(sessionRef) { mutableIntStateOf(0) }
     val topChromeHeightDp = if (topChromeHeightPx > 0) {

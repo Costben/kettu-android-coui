@@ -238,7 +238,7 @@ internal fun MarketBlurredPage(
     content: @Composable (topOverlayPadding: Dp) -> Unit,
 ) {
     val density = LocalDensity.current
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(surfaceColor)
     val statusTop = rememberTopSafeInsetDp()
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     val topBarHeightDp = if (topBarHeightPx > 0) {
@@ -374,6 +374,7 @@ internal fun MarketHostSwitchCapsule(
             shape = CouiShape(19.dp, 2f),
             material = capsuleMat,
             shadow = capsuleShadow,
+            foregroundComposition = true,
         )
     } else {
         Modifier.kettuGlass(

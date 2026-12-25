@@ -417,7 +417,7 @@ internal fun HostBlurredPage(
     content: @Composable (topOverlayPadding: Dp) -> Unit,
 ) {
     val density = LocalDensity.current
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(surfaceColor)
     val statusTop = rememberTopSafeInsetDp()
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     val topBarHeightDp = if (topBarHeightPx > 0) {

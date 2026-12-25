@@ -873,7 +873,7 @@ private fun PlusButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Plus() = KettuIconView(KettuIcon.Plus, size = 17.dp, tint = Palette.colors.ink3)
+private fun Plus() = KettuIconView(KettuIcon.Plus, size = 22.dp, tint = Palette.colors.ink3)
 
 /** Floating second-row glass capsule shell whose frosted background fades in smoothly with [progress]. */
 @Composable
@@ -1179,7 +1179,7 @@ internal fun HomeFirstBotRow(actions: HomeActions, host: HostModel) {
             LineText(KettuStrings.t("Create your first Bot"), listText(17f, FontWeight.SemiBold), colors.ink)
             LineText(KettuStrings.t("A role and a memory of its own"), listText(15f), colors.ink2)
         }
-        KettuIconView(KettuIcon.Plus, size = 17.dp, tint = colors.control)
+        KettuIconView(KettuIcon.Plus, size = 21.dp, tint = colors.control)
     }
 }
 
@@ -1193,7 +1193,7 @@ internal fun HomeFirstProjectRow(actions: HomeActions, host: HostModel) {
             KettuIconView(KettuIcon.FolderAdd, size = 20.dp, tint = colors.ink2)
         }
         LineText(KettuStrings.t("Open a project on this computer"), listText(17f), colors.ink, Modifier.weight(1f))
-        KettuIconView(KettuIcon.Plus, size = 17.dp, tint = colors.control)
+        KettuIconView(KettuIcon.Plus, size = 21.dp, tint = colors.control)
     }
 }
 

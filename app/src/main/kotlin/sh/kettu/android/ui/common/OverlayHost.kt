@@ -76,7 +76,7 @@ val LocalSplitLayout = staticCompositionLocalOf { false }
 /** Holds [content] and draws the drawers and menus opened inside it over it. Once, at the root. */
 @Composable
 fun KettuOverlayHost(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = rememberKettuCouiBackdrop(sh.kettu.android.theme.Palette.colors.app)
     val overlays = remember(couiBackdrop) { KettuOverlays(couiBackdrop) }
     val open = overlays.isOpen
     Box(modifier.fillMaxSize().onGloballyPositioned { overlays.origin = it.positionInRoot() }) {

@@ -381,6 +381,7 @@ private fun PopCard(anchor: PopAnchor, root: List<PopItem>) {
             shape = shape,
             material = popoverMaterial,
             shadow = cardShadow,
+            foregroundComposition = true,
         )
     } else {
         Modifier

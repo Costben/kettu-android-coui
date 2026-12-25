@@ -520,7 +520,7 @@ internal fun SettingsLazyPage(
 ) {
     val colors = Palette.colors
     val hazeState = rememberKettuHazeState()
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
     val listState = rememberLazyListState()
     val scrolled by rememberLazyListScrolledState(listState)
     val statusTop = rememberTopSafeInsetDp()

@@ -989,6 +989,7 @@ fun DropdownMenu(
             shape = CouiMenuDefaults.shape,
             material = glassMat,
             shadow = glassShadow,
+            foregroundComposition = true,
         )
     } else {
         Modifier

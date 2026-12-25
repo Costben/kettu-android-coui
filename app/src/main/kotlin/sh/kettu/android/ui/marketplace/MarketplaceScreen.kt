@@ -960,7 +960,7 @@ fun MarketplaceScreen(
         )
     }
 
-    val couiBackdrop = rememberCouiBackdrop()
+    val couiBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.desk)
     val statusBarTop = rememberTopSafeInsetDp()
     var topChromeHeightPx by remember { mutableIntStateOf(0) }
     val topChromeHeightDp = if (topChromeHeightPx > 0) {

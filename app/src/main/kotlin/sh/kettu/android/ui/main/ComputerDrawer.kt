@@ -329,7 +329,7 @@ private fun ComputerDrawer(app: AppModel, hosts: List<HostModel>, filter: String
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.width(20.dp), Alignment.Center) {
-                                KettuIconView(KettuIcon.Plus, size = 18.dp, tint = colors.control)
+                                KettuIconView(KettuIcon.Plus, size = 21.dp, tint = colors.control)
                             }
                             Text(KettuStrings.t("Add a computer"), style = listText(16f), color = colors.control)
                         }
