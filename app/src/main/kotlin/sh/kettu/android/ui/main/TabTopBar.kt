@@ -2,7 +2,11 @@ package sh.kettu.android.ui.main
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,11 +29,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +76,7 @@ import com.itos.coui.topappbar.rememberCouiTopAppBarSearchState
 import kotlinx.coroutines.delay
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
+import sh.kettu.android.app.AppSection
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -75,13 +84,16 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.AccountAvatar
 import sh.kettu.android.ui.common.BarSpec
+import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.GlassGroup
+import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.Motion
 import sh.kettu.android.ui.common.PlainTextField
 import sh.kettu.android.ui.common.clearsField
+import sh.kettu.android.ui.common.collectKeyedHostStates
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.kettuPressScale
@@ -92,8 +104,141 @@ import sh.kettu.android.ui.home.listText
 import kotlin.math.roundToInt
 
 /**
+ * Bridge connecting the active Routines tab page to its top-bar Refresh circular icon button.
+ */
+@Stable
+internal class RoutinesTabBridge {
+    var refreshing by mutableStateOf(false)
+    var refresh: (() -> Unit)? by mutableStateOf(null)
+}
+
+internal val LocalRoutinesTabBridge = staticCompositionLocalOf<RoutinesTabBridge?> { null }
+
+/**
+ * Smooth crossfade for section-specific root top-bar controls so switching between Home, Library,
+ * Routines, and Computers never flashes or pops icons in/out. Drops the offscreen graphicsLayer
+ * completely at rest so COUI glass shadows and backdrop sampling remain unclipped.
+ */
+@Composable
+internal fun TabTopBarSectionCrossfade(
+    section: AppSection,
+    modifier: Modifier = Modifier,
+    content: @Composable (activeSection: AppSection, interactive: Boolean) -> Unit,
+) {
+    val transition = updateTransition(targetState = section, label = "tabTopBarSection")
+    val visibleSections = remember { mutableStateListOf(section) }
+    if (section !in visibleSections) {
+        visibleSections.add(section)
+    }
+    LaunchedEffect(transition.currentState, transition.targetState) {
+        if (transition.currentState == transition.targetState) {
+            visibleSections.removeAll { it != transition.targetState }
+        }
+    }
+    Box(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+        visibleSections.forEach { itemSection ->
+            key(itemSection) {
+                val progress by transition.animateFloat(
+                    transitionSpec = {
+                        if (targetState == itemSection) {
+                            tween(durationMillis = 200, delayMillis = 30, easing = FastOutSlowInEasing)
+                        } else {
+                            tween(durationMillis = 150, easing = FastOutSlowInEasing)
+                        }
+                    },
+                    label = "tabTopBarSectionAlpha_${itemSection.name}",
+                ) { state ->
+                    if (state == itemSection) 1f else 0f
+                }
+                val isTarget = itemSection == transition.targetState
+                val scale = 0.94f + 0.06f * progress
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (progress < 0.999f) {
+                                Modifier.graphicsLayer {
+                                    alpha = progress.coerceIn(0f, 1f)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    clip = false
+                                    outsets = LayerOutsets(28.dp)
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    content(itemSection, isTarget)
+                }
+            }
+        }
+    }
+}
+
+private fun defaultTopBarIconSize(icon: KettuIcon): Dp = when (icon) {
+    // KettuIcon.Plus spans 14/24 of its 24x24 viewport (vs 19-22/24 for Refresh/Usage/Search).
+    KettuIcon.Plus -> 26.dp
+    else -> 19.dp
+}
+
+/**
+ * Circular glass icon actions placed in the root top bar (immediately to the left of Search) for
+ * the Computers and Routines tabs.
+ */
+@Composable
+internal fun RowScope.TabSectionTopBarActions(
+    app: AppModel,
+    section: AppSection,
+    enabled: Boolean,
+    onNavigate: (AppRoute) -> Unit,
+) {
+    when (section) {
+        AppSection.Computers -> {
+            val ui by app.state.collectAsState()
+            val fleetState by app.fleetUpdates.state.collectAsState()
+            val hasOnlineHost = collectKeyedHostStates(ui.hosts).any { (_, state) ->
+                state.linkVisual != HostLinkVisual.Offline && state.linkVisual != HostLinkVisual.Failed
+            }
+            if (hasOnlineHost) {
+                TopBarCircleGlassButton(
+                    icon = KettuIcon.Refresh,
+                    label = KettuStrings.t("Check all updates"),
+                    enabled = enabled,
+                    loading = fleetState.checkingAll,
+                ) { app.fleetUpdates.checkAll(ui.hosts) }
+            }
+            TopBarCircleGlassButton(
+                icon = KettuIcon.Plus,
+                label = KettuStrings.t("Add a computer"),
+                enabled = enabled,
+            ) { onNavigate(AppRoute.AddComputer) }
+        }
+        AppSection.Routines -> {
+            val ui by app.state.collectAsState()
+            val routinesBridge = LocalRoutinesTabBridge.current
+            TopBarCircleGlassButton(
+                icon = KettuIcon.Refresh,
+                label = KettuStrings.t("Refresh"),
+                enabled = enabled && routinesBridge?.refresh != null,
+                loading = routinesBridge?.refreshing == true,
+            ) { routinesBridge?.refresh?.invoke() }
+            if (ui.hosts.isNotEmpty()) {
+                TopBarCircleGlassButton(
+                    icon = KettuIcon.Plus,
+                    label = KettuStrings.t("New routine"),
+                    enabled = enabled,
+                ) { onNavigate(AppRoute.NewRoutine(hostId = ui.hostFilter)) }
+            }
+        }
+        AppSection.Home, AppSection.Library -> Unit
+    }
+}
+
+/**
  * A tab root's own top bar: the account at the left, which opens You, the computer switcher beside
- * it on Home, and at the right independent circular glass buttons for usage and search. When
+ * it on Home, and at the right independent circular glass buttons for tab actions and search. When
  * [onSearchOpenChange] is provided, tapping Search morphs the button into an in-place glass input
  * field + Cancel capsule across the bar without pushing a secondary route.
  *
@@ -103,10 +248,10 @@ import kotlin.math.roundToInt
 @Composable
 internal fun TabTopBar(
     app: AppModel,
-    /** The computer switcher and usage, which only Home carries. */
-    home: Boolean,
+    section: AppSection,
     onNavigate: (AppRoute) -> Unit,
     modifier: Modifier = Modifier,
+    surfaceColor: Color = Palette.colors.app,
     searchOpen: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -118,9 +263,10 @@ internal fun TabTopBar(
     if (Build.VERSION.SDK_INT >= 34 && onSearchOpenChange != null) {
         CouiTabTopBar(
             app = app,
-            home = home,
+            section = section,
             onNavigate = onNavigate,
             modifier = modifier,
+            surfaceColor = surfaceColor,
             searchOpen = searchOpen,
             searchQuery = searchQuery,
             onSearchQueryChange = onSearchQueryChange,
@@ -132,7 +278,7 @@ internal fun TabTopBar(
     } else {
         LegacyTabTopBar(
             app = app,
-            home = home,
+            section = section,
             onNavigate = onNavigate,
             modifier = modifier,
             searchOpen = searchOpen,
@@ -150,9 +296,10 @@ internal fun TabTopBar(
 @Composable
 private fun CouiTabTopBar(
     app: AppModel,
-    home: Boolean,
+    section: AppSection,
     onNavigate: (AppRoute) -> Unit,
     modifier: Modifier,
+    surfaceColor: Color,
     searchOpen: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -191,22 +338,40 @@ private fun CouiTabTopBar(
         ) {
             leading()
             YouButton(app, enabled = !searchOpen) { onNavigate(AppRoute.You) }
-            if (home) {
-                BoxWithConstraints(Modifier.weight(1f), Alignment.CenterStart) {
-                    ComputerScope(
-                        app = app,
-                        onNavigate = onNavigate,
-                        room = computerRoom(maxWidth / LocalDensity.current.fontScale),
-                        enabled = !searchOpen,
-                    )
+            TabTopBarSectionCrossfade(
+                section = section,
+                modifier = Modifier.weight(1f),
+            ) { activeSection, interactive ->
+                val controlsEnabled = !searchOpen && interactive
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (activeSection == AppSection.Home) {
+                        BoxWithConstraints(Modifier.weight(1f), Alignment.CenterStart) {
+                            ComputerScope(
+                                app = app,
+                                onNavigate = onNavigate,
+                                room = computerRoom(maxWidth / LocalDensity.current.fontScale),
+                                enabled = controlsEnabled,
+                            )
+                        }
+                        TopBarCircleGlassButton(
+                            icon = KettuIcon.Usage,
+                            label = KettuStrings.t("Usage"),
+                            enabled = controlsEnabled,
+                        ) { onNavigate(AppRoute.Usage()) }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                        TabSectionTopBarActions(
+                            app = app,
+                            section = activeSection,
+                            enabled = controlsEnabled,
+                            onNavigate = onNavigate,
+                        )
+                    }
                 }
-                TopBarCircleGlassButton(
-                    icon = KettuIcon.Usage,
-                    label = KettuStrings.t("Usage"),
-                    enabled = !searchOpen,
-                ) { onNavigate(AppRoute.Usage()) }
-            } else {
-                Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -214,12 +379,9 @@ private fun CouiTabTopBar(
     TopAppBarSurface(
         modifier = modifier.fillMaxWidth(),
         backdrop = backdrop,
-        gradientColor = Color.Transparent,
+        gradientColor = surfaceColor,
         dark = dark,
-        // Keep all three COUI blur layers strong through the first row; fade to zero at the bar's
-        // bottom edge (no bottom extension) so the second-row capsules stay crisp.
-        fadeHeight = 14.dp,
-        bottomExtension = 0.dp,
+        useCouiBlur = true,
     ) {
         CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
             Row(
@@ -294,7 +456,7 @@ private fun CouiTabTopBar(
 @Composable
 private fun LegacyTabTopBar(
     app: AppModel,
-    home: Boolean,
+    section: AppSection,
     onNavigate: (AppRoute) -> Unit,
     modifier: Modifier,
     searchOpen: Boolean,
@@ -369,22 +531,40 @@ private fun LegacyTabTopBar(
                 YouButton(app, enabled = !searchOpen) { onNavigate(AppRoute.You) }
                 // Measured after the buttons at the end, so what they leave is known.
                 Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    if (home) {
-                        BoxWithConstraints(Modifier.weight(1f), Alignment.CenterStart) {
-                            ComputerScope(
-                                app = app,
-                                onNavigate = onNavigate,
-                                room = computerRoom(maxWidth / LocalDensity.current.fontScale),
-                                enabled = !searchOpen,
-                            )
+                    TabTopBarSectionCrossfade(
+                        section = section,
+                        modifier = Modifier.weight(1f),
+                    ) { activeSection, interactive ->
+                        val controlsEnabled = !searchOpen && interactive
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (activeSection == AppSection.Home) {
+                                BoxWithConstraints(Modifier.weight(1f), Alignment.CenterStart) {
+                                    ComputerScope(
+                                        app = app,
+                                        onNavigate = onNavigate,
+                                        room = computerRoom(maxWidth / LocalDensity.current.fontScale),
+                                        enabled = controlsEnabled,
+                                    )
+                                }
+                                TopBarCircleGlassButton(
+                                    icon = KettuIcon.Usage,
+                                    label = KettuStrings.t("Usage"),
+                                    enabled = controlsEnabled,
+                                ) { onNavigate(AppRoute.Usage()) }
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                                TabSectionTopBarActions(
+                                    app = app,
+                                    section = activeSection,
+                                    enabled = controlsEnabled,
+                                    onNavigate = onNavigate,
+                                )
+                            }
                         }
-                        TopBarCircleGlassButton(
-                            icon = KettuIcon.Usage,
-                            label = KettuStrings.t("Usage"),
-                            enabled = !searchOpen,
-                        ) { onNavigate(AppRoute.Usage()) }
-                    } else {
-                        Spacer(Modifier.weight(1f))
                     }
                     TopBarCircleGlassButton(
                         icon = KettuIcon.Search,
@@ -482,6 +662,8 @@ internal fun TopBarCircleGlassButton(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
+    iconSize: Dp = defaultTopBarIconSize(icon),
     tint: Color = Color.Unspecified,
     onClick: () -> Unit,
 ) {
@@ -493,9 +675,10 @@ internal fun TopBarCircleGlassButton(
             onClick = onClick,
             modifier = modifier.visualFootprintWithTouchOutset(visual = pillHeight, touch = 48.dp),
             enabled = enabled,
+            loading = loading,
             visualSize = pillHeight,
             touchSize = 48.dp,
-            iconSize = 18.dp,
+            iconSize = iconSize,
             tint = tint,
         )
         return
@@ -506,14 +689,14 @@ internal fun TopBarCircleGlassButton(
     Box(
         modifier
             .visualFootprintWithTouchOutset(visual = pillHeight, touch = BarSpec.GroupCell)
-            .clickable(press, null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(press, null, enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(pillHeight)
-                .kettuCouiPressMotion(enabled = enabled)
+                .kettuCouiPressMotion(enabled = enabled && !loading)
                 .kettuCouiGlassCapsule(
                     shadowElevation = 4.dp,
                     cornerRadius = pillHeight / 2,
@@ -521,7 +704,11 @@ internal fun TopBarCircleGlassButton(
                 ),
             Alignment.Center,
         ) {
-            KettuIconView(icon, size = 18.dp, tint = resolvedTint)
+            if (loading) {
+                DotMatrix(size = 14.dp, color = colors.fox, animated = true)
+            } else {
+                KettuIconView(icon, size = iconSize, tint = if (enabled) resolvedTint else resolvedTint.copy(alpha = 0.45f))
+            }
         }
     }
 }

@@ -73,7 +73,6 @@ import sh.kettu.android.ui.home.RemoveUnreadComputersDialog
 import sh.kettu.android.ui.home.UnreadComputersNotice
 import sh.kettu.android.ui.home.unreadComputersNote
 import sh.kettu.android.ui.main.TabTitle
-import sh.kettu.android.ui.main.TitlePill
 import sh.kettu.android.ui.main.rememberBottomBarRoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -306,7 +305,7 @@ internal fun HostTopBarIconButton(
         modifier = modifier,
         enabled = enabled,
         touchSize = 40.dp,
-        iconSize = 18.dp,
+        iconSize = if (icon == KettuIcon.Plus) 26.dp else 19.dp,
         tint = tint,
     )
 }
@@ -845,25 +844,7 @@ fun HostsListScreen(
         ) {
             if (onBack == null) {
                 item(key = "tab_title") {
-                    TabTitle(KettuStrings.t("Computers")) {
-                        if (onlineHosts.isNotEmpty()) {
-                            HostTopBarIconButton(
-                                icon = KettuIcon.Refresh,
-                                onClick = { app.fleetUpdates.checkAll(ui.hosts) },
-                                contentDescription = KettuStrings.t("Check all updates"),
-                            )
-                        }
-                        TitlePill(
-                            title = KettuStrings.t("Add"),
-                            icon = KettuIcon.Plus,
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = KettuStrings.t("Add a computer"),
-                            ) { onNavigate(AppRoute.AddComputer) },
-                        )
-                    }
+                    TabTitle(KettuStrings.t("Computers"))
                 }
             }
             if (pairingState.dismissedCards.isNotEmpty()) {

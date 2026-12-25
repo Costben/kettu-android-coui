@@ -2,7 +2,6 @@ package sh.kettu.android.ui.main
 
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -45,10 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,8 +53,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -67,6 +64,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -78,20 +76,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.drawCouiBackdrop
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingShadow
+import com.itos.coui.effect.CouiFloatingSurface
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
-import com.itos.coui.effect.SpotlightPreset
-import com.itos.coui.effect.couiFabFeedback
-import com.itos.coui.effect.couiGlassPanel
-import com.itos.coui.effect.couiNavigationFeedback
-import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.effect.couiFloatingSurface
 import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.motion.CouiPressMotion
 import com.itos.coui.motion.CouiTouchMotion
@@ -126,7 +123,6 @@ import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberKettuHaptics
-import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.requests.FloatingRequestBar
 import sh.kettu.android.ui.requests.rememberGlobalWaitingEntries
 
@@ -486,19 +482,24 @@ internal fun RootTabs(
                         val navAlpha = (1f - small * 2.2f).coerceIn(0f, 1f)
                         val navScaleX = lerp(1f, 0.72f, (small * 2f).coerceIn(0f, 1f))
                         val navScaleY = lerp(1f, 0.78f, (small * 2f).coerceIn(0f, 1f))
+                        val isCollapsing = small > 0.001f
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    alpha = navAlpha
-                                    scaleX = navScaleX
-                                    scaleY = navScaleY
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                    clip = false
-                                    if (navAlpha < 1f || navScaleX != 1f || navScaleY != 1f) {
-                                        outsets = LayerOutsets(36.dp)
-                                    }
-                                },
+                                .then(
+                                    if (isCollapsing) {
+                                        Modifier.graphicsLayer {
+                                            alpha = navAlpha
+                                            scaleX = navScaleX
+                                            scaleY = navScaleY
+                                            transformOrigin = TransformOrigin(0f, 0.5f)
+                                            clip = false
+                                            outsets = LayerOutsets(56.dp)
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) {
                             if (Build.VERSION.SDK_INT >= 34 && backdrop != null && navRenderer != null) {
                                 // Official 17.0.2 NavigationBar reserves tappableElement insets + 16dp outer padding on
@@ -540,10 +541,11 @@ internal fun RootTabs(
                                         dark = dark,
                                         material = baseMaterial,
                                         lightColor = neutralLightColor,
+                                        themeTint = Color.Transparent,
                                         selectedColor = selectedTint,
                                         unselectedColor = unselectedTint,
                                         hapticFeedbackEnabled = true,
-                                        showSelectionIndicator = true,
+                                        showSelectionIndicator = false,
                                         pagerState = null,
                                         showLabels = showTabBarLabels,
                                         onSelection = { idx ->
@@ -571,7 +573,6 @@ internal fun RootTabs(
                                         app = app,
                                         section = section,
                                         showLabels = showTabBarLabels,
-                                        dark = dark,
                                         selectedTint = selectedTint,
                                         unselectedTint = unselectedTint,
                                         onSelect = onSelect,
@@ -585,23 +586,17 @@ internal fun RootTabs(
                     if (showSmallTab) {
                         val t = ((small - 0.25f) / 0.45f).coerceIn(0f, 1f)
                         IndependentCouiFloatingNode(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .unclippedAlphaLayer(
-                                    alpha = t,
-                                    scale = lerp(0.84f, 1f, t),
-                                    outsetDp = 28.dp,
-                                ),
+                            modifier = Modifier.fillMaxSize(),
                             motion = smallTabMotion,
                             press = smallTabPress,
                             backdrop = backdrop,
                             renderer = smallTabRenderer,
-                            dark = dark,
+                            contourGlowEnabled = contour,
                             shape = CouiShape(BarSpec.SmallBar / 2, 2f),
                             material = baseMaterial,
                             shadow = softButtonShadow,
-                            spotlightColor = neutralLightColor,
-                            spotlight = SpotlightPreset.OpaqueSmall2,
+                            alpha = t,
+                            baseScale = lerp(0.84f, 1f, t),
                             fallbackSurfaceModifier = Modifier.kettuGlass(
                                 shape = CircleShape,
                                 style = KettuGlassStyle.Surface,
@@ -619,18 +614,15 @@ internal fun RootTabs(
                         press = fabPress,
                         backdrop = backdrop,
                         renderer = fabRenderer,
-                        dark = dark,
+                        contourGlowEnabled = contour,
                         shape = rightStyle.shape,
                         material = rightStyle.material,
                         shadow = softButtonShadow,
-                        spotlightColor = neutralLightColor,
-                        spotlight = rightStyle.spotlight,
                         fallbackSurfaceModifier = Modifier
                             .kettuShadow(elevation = 8.dp, shape = CircleShape)
                             .background(colors.control, CircleShape),
                     ) {
                         NewSessionContent(
-                            dark = dark,
                             tint = if (useCouiFab) rightStyle.contentColor else Color.White,
                             onClick = onNewSession,
                         )
@@ -778,47 +770,16 @@ private fun TabsContent(
     app: AppModel,
     section: AppSection,
     showLabels: Boolean,
-    dark: Boolean,
     selectedTint: Color,
     unselectedTint: Color,
     onSelect: (AppSection) -> Unit,
 ) {
     val waiting = rememberWaitingTabs(app)
     val haptics = rememberKettuHaptics()
-    val chosen = AppSection.entries.indexOf(section)
-    val place = remember { Animatable(chosen.toFloat()) }
-    LaunchedEffect(chosen) { place.animateTo(chosen.toFloat(), Motion.snappy(0.26f)) }
-    val wash = Palette.colors.selected
     Row(
         Modifier
             .fillMaxSize()
-            .padding(BarSpec.TabBarInset)
-            .drawBehind {
-                val cell = size.width / AppSection.entries.size
-                val left = cell * place.value
-                val pillSize = Size(cell, size.height)
-                val radius = CornerRadius(size.height / 2)
-                val rimBrush = if (dark) {
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.40f),
-                        1f to Color.White.copy(alpha = 0.10f),
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.82f),
-                        1f to Color.Black.copy(alpha = 0.08f),
-                    )
-                }
-                val strokePx = 0.8.dp.toPx()
-                drawRoundRect(wash, Offset(left, 0f), pillSize, radius)
-                drawRoundRect(
-                    brush = rimBrush,
-                    topLeft = Offset(left + strokePx / 2f, strokePx / 2f),
-                    size = Size((pillSize.width - strokePx).coerceAtLeast(0f), (pillSize.height - strokePx).coerceAtLeast(0f)),
-                    cornerRadius = radius,
-                    style = Stroke(strokePx),
-                )
-            },
+            .padding(BarSpec.TabBarInset),
     ) {
         AppSection.entries.forEach { tab ->
             val label = tab.label
@@ -835,7 +796,6 @@ private fun TabsContent(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .couiNavigationFeedback(dark, source)
                     .clickable(source, null, role = Role.Tab) {
                         if (!isSelected) haptics.segmentTick()
                         onSelect(tab)
@@ -911,13 +871,12 @@ internal fun MarkedIcon(
 }
 
 @Composable
-private fun NewSessionContent(dark: Boolean, tint: Color, onClick: () -> Unit) {
+private fun NewSessionContent(tint: Color, onClick: () -> Unit) {
     val label = KettuStrings.t("New session")
     val press = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxSize()
-            .couiFabFeedback(dark, press)
             .clickable(press, null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         Alignment.Center,
@@ -933,8 +892,9 @@ private fun NewSessionContent(dark: Boolean, tint: Color, onClick: () -> Unit) {
 
 /**
  * Independently rendered COUI-Kit floating glass node (never shares a `couiFloatingPair` surface,
- * so adjacent controls never blob-merge): applies rubber-band touch deformation, press scale,
- * drag-slop consumption, AGSL spotlight glow, and `couiGlassPanel` on API 34+ with clean fallback.
+ * so adjacent controls never blob-merge): places `couiFloatingSurface` on the unscaled outer box
+ * (so shadows feather freely without any square `graphicsLayer` clipping on press) and records the
+ * transformed foreground into `contentLayer`, matching COUI-Kit's official `NavigationBar` pipeline.
  */
 @Composable
 private fun IndependentCouiFloatingNode(
@@ -943,51 +903,86 @@ private fun IndependentCouiFloatingNode(
     press: CouiPressMotion,
     backdrop: CouiBackdrop?,
     renderer: CouiFloatingRenderer?,
-    dark: Boolean,
+    contourGlowEnabled: Boolean,
     shape: CouiShape,
     material: CouiFloatingMaterial,
     shadow: CouiFloatingShadow,
-    spotlightColor: Color,
-    spotlight: SpotlightPreset,
+    alpha: Float = 1f,
+    baseScale: Float = 1f,
     fallbackSurfaceModifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    val (lightInput, drawLight) = rememberCouiSpotlight(
-        interactive = true,
-        preset = spotlight,
-        dark = dark,
-        color = spotlightColor,
-    )
     val useCouiSurface = Build.VERSION.SDK_INT >= 34 && backdrop != null && renderer != null
-    val surfaceModifier = if (useCouiSurface) {
-        Modifier.couiGlassPanel(
-            backdrop = backdrop,
-            renderer = renderer,
-            dark = dark,
-            shape = shape,
-            material = material,
-            shadow = shadow,
-        )
-    } else {
-        fallbackSurfaceModifier
-    }
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                translationX = motion.translationX.value
-                translationY = motion.translationY.value
-                scaleX = motion.scaleX.value + press.scale.value - 1f
-                scaleY = motion.scaleY.value + press.scale.value - 1f
+    if (useCouiSurface) {
+        val contentLayer = rememberGraphicsLayer()
+        var nodeSize by remember { mutableStateOf(IntSize.Zero) }
+        Box(
+            modifier = modifier
+                .onSizeChanged { nodeSize = it }
+                .couiFloatingSurface(
+                    backdrop = backdrop,
+                    renderer = renderer,
+                    material = material,
+                    shadow = shadow,
+                    shape = shape,
+                    contentLayer = contentLayer,
+                    contourGlowEnabled = contourGlowEnabled,
+                    foregroundComposition = true,
+                    surface = {
+                        val tx = motion.translationX.value
+                        val ty = motion.translationY.value
+                        val sx = (motion.scaleX.value + press.scale.value - 1f) * baseScale
+                        val sy = (motion.scaleY.value + press.scale.value - 1f) * baseScale
+                        CouiFloatingSurface(
+                            bounds = Rect(Offset(tx, ty), nodeSize.toSize()),
+                            scaleX = sx,
+                            scaleY = sy,
+                            cornerWeight = shape.cornerWeight,
+                            alpha = alpha,
+                            visible = alpha > 0f && nodeSize.width > 0 && nodeSize.height > 0,
+                        )
+                    },
+                ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        this.alpha = alpha
+                        translationX = motion.translationX.value
+                        translationY = motion.translationY.value
+                        scaleX = (motion.scaleX.value + press.scale.value - 1f) * baseScale
+                        scaleY = (motion.scaleY.value + press.scale.value - 1f) * baseScale
+                    }
+                    .couiTouchMotion(motion, true)
+                    .couiConsumeDragPastSlop()
+                    .couiPressMotion(press, true)
+                    .drawWithContent {
+                        contentLayer.record { this@drawWithContent.drawContent() }
+                    }
+                    .clip(shape),
+            ) {
+                content()
             }
-            .couiTouchMotion(motion, true)
-            .couiConsumeDragPastSlop()
-            .couiPressMotion(press, true)
-            .then(lightInput)
-            .then(surfaceModifier)
-            .clip(if (useCouiSurface) shape else CircleShape)
-            .drawBehind { drawLight?.invoke(this) },
-    ) {
-        content()
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .graphicsLayer {
+                    this.alpha = alpha
+                    translationX = motion.translationX.value
+                    translationY = motion.translationY.value
+                    scaleX = (motion.scaleX.value + press.scale.value - 1f) * baseScale
+                    scaleY = (motion.scaleY.value + press.scale.value - 1f) * baseScale
+                }
+                .couiTouchMotion(motion, true)
+                .couiConsumeDragPastSlop()
+                .couiPressMotion(press, true)
+                .then(fallbackSurfaceModifier)
+                .clip(CircleShape),
+        ) {
+            content()
+        }
     }
 }
 

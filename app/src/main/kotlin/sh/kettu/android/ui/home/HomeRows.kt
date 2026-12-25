@@ -903,7 +903,7 @@ private fun StickyGlassPill(
                 .kettuCouiGlassCapsule(
                     shadowElevation = 4.dp,
                     cornerRadius = pillHeight / 2,
-                    continuousCorners = true,
+                    continuousCorners = false,
                 ),
         )
         Row(
@@ -953,7 +953,10 @@ internal fun StickyPartHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StickyGlassPill(progress = progress, modifier = Modifier.weight(1f, fill = false)) {
+        StickyGlassPill(
+            progress = progress,
+            modifier = Modifier.weight(1f, fill = false).then(if (hosts.isNotEmpty()) Modifier.padding(end = 8.dp) else Modifier),
+        ) {
             Text(
                 title,
                 Modifier.padding(horizontal = 13.dp).semantics { heading() },
@@ -963,7 +966,6 @@ internal fun StickyPartHeader(
             )
         }
         if (hosts.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
             StickyGlassPill(progress = progress) {
                 if (hosts.size == 1) {
                     Box(
@@ -1025,10 +1027,10 @@ private fun ComputerHeaderPill(
     val showAdd = !folded && state.isLive && LocalHomeHeaderInteractive.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = HomeSize.Edge),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StickyGlassPill(progress = progress, modifier = Modifier.weight(1f, fill = false)) {
+        StickyGlassPill(progress = progress, modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
             Row(
                 Modifier
                     .heightIn(min = HomeSize.Row)

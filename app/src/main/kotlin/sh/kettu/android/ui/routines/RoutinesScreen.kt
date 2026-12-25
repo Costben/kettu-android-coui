@@ -35,8 +35,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
+import sh.kettu.android.ui.main.LocalRoutinesTabBridge
 import sh.kettu.android.ui.main.TabTitle
-import sh.kettu.android.ui.main.TitlePill
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -605,43 +606,33 @@ fun RoutinesTabScreen(
         reportTopBarScrolled?.invoke(activeScrolled)
     }
 
-    val refreshButton: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(colors.subtle)
-                .clickable(enabled = !refreshing) {
-                    scope.launch { reloadAll(targetHosts) }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (refreshing) {
-                DotMatrix(size = 13.dp, color = colors.fox, animated = true)
-            } else {
-                KettuIconView(KettuIcon.Refresh, size = 17.dp, tint = colors.ink2)
+    val routinesBridge = if (onBack == null) LocalRoutinesTabBridge.current else null
+    val latestReload by rememberUpdatedState {
+        scope.launch { reloadAll(targetHosts) }
+    }
+    LaunchedEffect(routinesBridge, refreshing) {
+        routinesBridge?.refreshing = refreshing
+    }
+    DisposableEffect(routinesBridge) {
+        if (routinesBridge != null) {
+            val handler: () -> Unit = { latestReload() }
+            routinesBridge.refresh = handler
+            onDispose {
+                if (routinesBridge.refresh === handler) {
+                    routinesBridge.refresh = null
+                    routinesBridge.refreshing = false
+                }
             }
+        } else {
+            onDispose {}
         }
     }
+
     val headerBg = if (onBack != null) colors.app else Color.Transparent
     val headerBlock: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (onBack == null) {
-                TabTitle(KettuStrings.t("Routines")) {
-                    refreshButton()
-                    if (allHosts.isNotEmpty()) {
-                        TitlePill(
-                            title = KettuStrings.t("New"),
-                            icon = KettuIcon.Plus,
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = KettuStrings.t("New routine"),
-                            ) { onNavigate(AppRoute.NewRoutine(hostId = effectiveHostId)) },
-                        )
-                    }
-                }
+                TabTitle(KettuStrings.t("Routines"))
             } else {
                 Row(
                     modifier = Modifier
@@ -671,17 +662,20 @@ fun RoutinesTabScreen(
                             )
                         }
                     }
-                }
-
-                // Create button: only show inline when pushed as a secondary screen;
-                // manual refresh is handled via pull-to-refresh.
-                if (onBack != null) {
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = KettuIcon.Refresh,
+                        contentDescription = KettuStrings.t("Refresh"),
+                        onClick = { scope.launch { reloadAll(targetHosts) } },
+                        enabled = !refreshing,
+                        loading = refreshing,
+                        iconSize = 19.dp,
+                    )
                     sh.kettu.android.ui.common.KettuTopBarIconButton(
                         icon = KettuIcon.Plus,
                         contentDescription = KettuStrings.t("New routine"),
                         onClick = { onNavigate(AppRoute.NewRoutine(hostId = effectiveHostId)) },
                         enabled = allHosts.isNotEmpty(),
-                        iconSize = 18.dp,
+                        iconSize = 26.dp,
                         tint = if (anyOnline) colors.ink else colors.disabled,
                     )
                 }

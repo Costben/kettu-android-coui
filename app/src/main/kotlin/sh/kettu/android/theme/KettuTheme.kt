@@ -42,6 +42,7 @@ import com.itos.coui.theme.CouiColorScheme
 import com.itos.coui.theme.CouiPresets
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.CouiTypography
+import com.itos.coui.topappbar.ProvideCouiTopAppBarBlur
 import sh.kettu.android.R
 import sh.kettu.android.system.KettuAppIcon
 import sh.kettu.android.ui.common.KettuPressIndication
@@ -557,13 +558,16 @@ fun KettuTheme(
                 typography = couiTypography,
             ) {
                 // Provided inside MaterialTheme + CouiTheme so M3's default ripple does not override
-                // KettuPressIndication and contour glow stays enabled globally.
-                CompositionLocalProvider(
-                    LocalCouiContourGlowEnabled provides true,
-                    LocalIndication provides pressIndication,
-                    LocalRippleConfiguration provides rippleConfig,
-                    content = content,
-                )
+                // KettuPressIndication, contour glow stays enabled, and TopAppBarSurface uses
+                // COUI's native multi-pass progressive blur (`useCouiBlur = true`) globally.
+                ProvideCouiTopAppBarBlur(useComposeBlur = false) {
+                    CompositionLocalProvider(
+                        LocalCouiContourGlowEnabled provides true,
+                        LocalIndication provides pressIndication,
+                        LocalRippleConfiguration provides rippleConfig,
+                        content = content,
+                    )
+                }
             }
         }
     }
@@ -607,12 +611,14 @@ fun KettuProtectedSurface(
                 colorScheme = couiScheme,
                 typography = couiTypography,
             ) {
-                CompositionLocalProvider(
-                    LocalCouiContourGlowEnabled provides true,
-                    LocalIndication provides pressIndication,
-                    LocalRippleConfiguration provides rippleConfig,
-                    content = content,
-                )
+                ProvideCouiTopAppBarBlur(useComposeBlur = false) {
+                    CompositionLocalProvider(
+                        LocalCouiContourGlowEnabled provides true,
+                        LocalIndication provides pressIndication,
+                        LocalRippleConfiguration provides rippleConfig,
+                        content = content,
+                    )
+                }
             }
         }
     }

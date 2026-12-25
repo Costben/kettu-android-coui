@@ -1081,6 +1081,7 @@ fun Modifier.kettuCouiGlassCapsule(
                 shape = capsuleShape,
                 material = mat,
                 shadow = shadow,
+                foregroundComposition = true,
             )
         }
     }

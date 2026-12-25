@@ -35,6 +35,7 @@ class PlainStateTest {
         "PlainTextField.kt" to "field",
         "KeptState.kt" to "times",
         "LockAwareWindows.kt" to "opened visibleState dismissing",
+        "TabTopBar.kt" to "visibleSections",
     )
 
     /** Pages of later phases, kept when their phase comes. */

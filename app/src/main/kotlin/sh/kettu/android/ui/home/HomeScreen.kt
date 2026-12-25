@@ -308,7 +308,17 @@ fun HomeScreen(
             CompositionLocalProvider(LocalHomeStates provides states, LocalHomeHosts provides hostsById) {
                 val useCouiBlur = Build.VERSION.SDK_INT >= 34
                 val listHazeState = if (useCouiBlur) null else rememberKettuHazeState()
-                val listBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+                val backdropGround by rememberUpdatedState(colors.app)
+                // Always fill the recorded list backdrop with the opaque page ground before list rows
+                // so light-mode ColorDodge/Luminosity glass pills in HeldHead never sample alpha-0 black.
+                val listBackdrop = if (useCouiBlur) {
+                    rememberCouiBackdrop(drawSource = {
+                        drawRect(backdropGround)
+                        drawContent()
+                    })
+                } else {
+                    null
+                }
                 val latestEntries by rememberUpdatedState(entries)
                 val heldKey by remember(listState) {
                     derivedStateOf { resolveHeldHeaderKey(listState, latestEntries) }
@@ -319,6 +329,7 @@ fun HomeScreen(
                         Modifier
                             .fillMaxSize()
                             .then(if (listBackdrop != null) Modifier.couiBackdrop(listBackdrop) else Modifier)
+                            .then(if (transparentBackground) Modifier else Modifier.background(colors.app))
                             .then(if (listHazeState != null) Modifier.kettuHazeSource(listHazeState) else Modifier),
                     ) {
                         CompositionLocalProvider(

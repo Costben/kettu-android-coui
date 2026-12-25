@@ -152,7 +152,7 @@ internal fun ComputerScope(
                 .kettuCouiGlassCapsule(
                     shadowElevation = 4.dp,
                     cornerRadius = pillHeight / 2,
-                    continuousCorners = room != ComputerRoom.Mark,
+                    continuousCorners = false,
                 )
                 .height(pillHeight)
                 .then(if (room == ComputerRoom.Mark) Modifier.width(pillHeight) else Modifier.padding(start = 13.dp, end = 11.dp)),

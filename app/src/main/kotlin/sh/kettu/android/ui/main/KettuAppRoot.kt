@@ -70,6 +70,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -145,6 +146,7 @@ import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalDustCoordinator
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -954,14 +956,29 @@ private fun PhoneTabRootContent(
     val colors = Palette.colors
     val useCouiBlur = Build.VERSION.SDK_INT >= 34
     val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
-    val couiBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
-    val searchBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+    val ground = if (section == AppSection.Computers) colors.desk else colors.app
+    val backdropGround by rememberUpdatedState(ground)
+    val couiBackdrop = if (useCouiBlur) {
+        rememberCouiBackdrop(drawSource = {
+            drawRect(backdropGround)
+            drawContent()
+        })
+    } else {
+        null
+    }
+    val searchBackdrop = if (useCouiBlur) {
+        rememberCouiBackdrop(drawSource = {
+            drawRect(backdropGround)
+            drawContent()
+        })
+    } else {
+        null
+    }
     val onNewSession = remember(onNavigate, hostFilter) {
         { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = hostFilter))) }
     }
 
     val barScroll = rememberBarScroll(section)
-    val ground = if (section == AppSection.Computers) colors.desk else colors.app
     val context = androidx.compose.ui.platform.LocalContext.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -989,10 +1006,12 @@ private fun PhoneTabRootContent(
         label = "rootTabsSearchHide",
     )
     val density = LocalDensity.current
+    val routinesBridge = remember { RoutinesTabBridge() }
 
     CompositionLocalProvider(
         LocalTopBarOverlayPadding provides topBarOverlayPadding,
         LocalTabBarShown provides true,
+        LocalRoutinesTabBridge provides routinesBridge,
     ) {
         Box(
             modifier = Modifier
@@ -1061,17 +1080,18 @@ private fun PhoneTabRootContent(
                         couiBackdrop = searchBackdrop,
                     )
 
-                    // The top bar itself is COUI-Kit's TopAppBarSurface with pure transparent progressive blur
-                    // (no solid or tinted bar strip). While inline search is open it samples the search overlay's
-                    // own backdrop so hidden tab content never bleeds through.
+                    // The top bar uses COUI-Kit's official TopAppBarSurface with native multi-pass
+                    // progressive blur and background gradient fade. While inline search is open it
+                    // samples the search overlay's own backdrop so hidden tab content never bleeds through.
                     ProvideKettuCouiBackdrop(if (searchOpen) searchBackdrop else couiBackdrop) {
                         CompositionLocalProvider(LocalKettuHazeState provides if (searchOpen) null else hazeState) {
                             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
                                 KeptPage(BAR_PAGE) {
                                     TabTopBar(
                                         app = app,
-                                        home = section == AppSection.Home,
+                                        section = section,
                                         onNavigate = onNavigate,
+                                        surfaceColor = ground,
                                         searchOpen = searchOpen,
                                         searchQuery = searchQuery,
                                         onSearchQueryChange = { searchQuery = it },
@@ -1093,10 +1113,16 @@ private fun PhoneTabRootContent(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .unclippedAlphaLayer(
-                                alpha = (1f - tabsHideProgress).coerceIn(0f, 1f),
-                                translationY = with(density) { 24.dp.toPx() } * tabsHideProgress,
-                                outsetDp = 36.dp,
+                            .then(
+                                if (tabsHideProgress > 0.001f) {
+                                    Modifier.unclippedAlphaLayer(
+                                        alpha = (1f - tabsHideProgress).coerceIn(0f, 1f),
+                                        translationY = with(density) { 24.dp.toPx() } * tabsHideProgress,
+                                        outsetDp = 56.dp,
+                                    )
+                                } else {
+                                    Modifier
+                                },
                             )
                             .then(
                                 if (searchOpen) {
@@ -1786,7 +1812,7 @@ private fun TabletSidebarPane(
                         KeptPage(if (docked) BAR_PAGE else DRAWER_PAGE) {
                             TabTopBar(
                                 app = app,
-                                home = true,
+                                section = AppSection.Home,
                                 onNavigate = onNavigate,
                                 searchOpen = searchOpen,
                                 searchQuery = searchQuery,
@@ -1865,8 +1891,12 @@ private fun TabletPrimarySectionPane(
         searchScope = SearchScope.All
     }
 
+    val routinesBridge = remember { RoutinesTabBridge() }
+    val paneSurfaceColor = if (section == AppSection.Computers) colors.desk else colors.app
+
     CompositionLocalProvider(
         LocalTopBarOverlayPadding provides topBarOverlayPadding,
+        LocalRoutinesTabBridge provides routinesBridge,
     ) {
         Box(Modifier.fillMaxSize().background(colors.app)) {
             Box(
@@ -1914,21 +1944,42 @@ private fun TabletPrimarySectionPane(
                                         .topSafeInsetPadding()
                                         .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
                                         .padding(horizontal = 11.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (toggle != null) TabletSidebarToggleButton(isOpen = sidebarOpen, onClick = toggle)
+                                    TabTopBarSectionCrossfade(
+                                        section = section,
+                                        modifier = Modifier.weight(1f),
+                                    ) { activeSection, interactive ->
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Spacer(Modifier.weight(1f))
+                                            TabSectionTopBarActions(
+                                                app = app,
+                                                section = activeSection,
+                                                enabled = interactive,
+                                                onNavigate = onNavigate,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             if (couiBackdrop != null) {
                                 TopAppBarSurface(
                                     modifier = Modifier.fillMaxWidth(),
                                     backdrop = couiBackdrop,
-                                    gradientColor = Color.Transparent,
+                                    gradientColor = paneSurfaceColor,
                                     dark = colors.isDark,
-                                    fadeHeight = 14.dp,
-                                    bottomExtension = 0.dp,
-                                    content = sidebarRow,
-                                )
+                                    useCouiBlur = true,
+                                ) {
+                                    CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
+                                        sidebarRow()
+                                    }
+                                }
                             } else {
                                 if (hazeState != null) {
                                     Spacer(
@@ -1946,8 +1997,9 @@ private fun TabletPrimarySectionPane(
                             KeptPage(BAR_PAGE) {
                                 TabTopBar(
                                     app = app,
-                                    home = section == AppSection.Home,
+                                    section = section,
                                     onNavigate = onNavigate,
+                                    surfaceColor = paneSurfaceColor,
                                     searchOpen = searchOpen,
                                     searchQuery = searchQuery,
                                     onSearchQueryChange = { searchQuery = it },
