@@ -1,6 +1,7 @@
 package sh.kettu.android.ui.overview
 
 import android.net.Uri
+import com.itos.coui.backdrop.couiBackdrop
 import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
@@ -337,6 +338,9 @@ internal fun OverviewDecisionStage(
     }
 
     val connected = item.hostState.linkVisual == HostLinkVisual.Online
+    val stageBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
+    val stageStatusTop = sh.kettu.android.ui.common.rememberTopSafeInsetDp()
+    val stageTopPad = (if (!embeddedInSplit) stageStatusTop else 0.dp) + 50.dp
 
     Column(
         modifier = modifier
@@ -344,27 +348,20 @@ internal fun OverviewDecisionStage(
             .background(colors.app)
             .imePadding(),
     ) {
-        // Stage top bar with progress counter, ↑/↓ continuous step buttons, and Open session link
-        StageTopBar(
-            embeddedInSplit = embeddedInSplit,
-            currentIndex = currentIndex,
-            totalCount = totalCount,
-            openSourceLabel = openSourceLabelAndAction.first,
-            onBack = onBack,
-            onPrev = { onStep(-1) },
-            onNext = { onStep(1) },
-            onOpenSource = openSourceLabelAndAction.second,
-        )
-
-        // Single flat scrollable reading surface
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .kettuCouiVerticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .fillMaxWidth(),
         ) {
+            // Single flat scrollable reading surface running beneath the progressive-blur top bar
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .couiBackdrop(stageBackdrop)
+                    .kettuCouiVerticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, top = stageTopPad + 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             // Unified Header
             StageItemHeader(
                 item = item,
@@ -443,6 +440,23 @@ internal fun OverviewDecisionStage(
             )
 
             Spacer(Modifier.height(8.dp))
+            }
+
+            // Stage top bar with progress counter, ↑/↓ continuous step buttons, and Open session link
+            sh.kettu.android.ui.common.ProvideKettuCouiBackdrop(stageBackdrop) {
+                Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                    StageTopBar(
+                        embeddedInSplit = embeddedInSplit,
+                        currentIndex = currentIndex,
+                        totalCount = totalCount,
+                        openSourceLabel = openSourceLabelAndAction.first,
+                        onBack = onBack,
+                        onPrev = { onStep(-1) },
+                        onNext = { onStep(1) },
+                        onOpenSource = openSourceLabelAndAction.second,
+                    )
+                }
+            }
         }
 
         // Sticky unified bottom action dock
@@ -806,11 +820,11 @@ private fun StageTopBar(
             horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
         ) {
             if (!embeddedInSplit) {
-                KettuGlassIconButton(
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
                     icon = KettuIcon.Back,
                     contentDescription = KettuStrings.t("Back"),
                     onClick = onBack,
-                    hazeState = null,
+                    iconSize = 19.dp,
                 )
             }
             if (totalCount > 0) {

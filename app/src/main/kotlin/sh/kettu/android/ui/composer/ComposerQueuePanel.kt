@@ -150,8 +150,7 @@ internal fun QueuedPromptsStrip(
             .padding(horizontal = 12.dp)
             .padding(top = 6.dp)
             .clip(shape)
-            .background(colors.card)
-            .border(0.5.dp, colors.line, shape),
+            .background(colors.card),
     ) {
         AnimatedContent(
             targetState = expanded,

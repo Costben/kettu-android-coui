@@ -168,7 +168,7 @@ fun BotPanelScreen(
                                         contentDescription = KettuStrings.t("Work record"),
                                         onClick = { onNavigate(AppRoute.BotWorkRecord(host.id, botId)) },
                                         touchSize = 40.dp,
-                                        iconSize = 18.dp,
+                                        iconSize = 19.dp,
                                         tint = colors.ink,
                                     )
                                 }
@@ -181,7 +181,7 @@ fun BotPanelScreen(
                                         enabled = canTapAdd,
                                         onClick = { addMemoryTrigger++ },
                                         touchSize = 40.dp,
-                                        iconSize = 18.dp,
+                                        iconSize = 26.dp,
                                         tint = if (canTapAdd) colors.ink else colors.disabled,
                                     )
                                 }
@@ -193,7 +193,7 @@ fun BotPanelScreen(
                                         enabled = isOnline,
                                         onClick = { uploadSpaceTrigger++ },
                                         touchSize = 40.dp,
-                                        iconSize = 18.dp,
+                                        iconSize = 26.dp,
                                         tint = if (isOnline) colors.ink else colors.disabled,
                                     )
                                 }
@@ -204,11 +204,10 @@ fun BotPanelScreen(
                                 contentDescription = KettuStrings.t("Settings"),
                                 onClick = { onNavigate(AppRoute.BotSettings(host.id, botId, BotSettingsTab.Brain)) },
                                 touchSize = 40.dp,
-                                iconSize = 18.dp,
+                                iconSize = 19.dp,
                                 tint = colors.ink,
                             )
                         }
-                        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
                     }
                 }
             }

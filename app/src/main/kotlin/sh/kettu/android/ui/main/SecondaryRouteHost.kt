@@ -1125,11 +1125,11 @@ internal fun SecondaryTopBar(
                         onClick = tabletSidebarToggle,
                     )
                 }
-                KettuGlassIconButton(
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
                     icon = KettuIcon.Back,
                     contentDescription = KettuStrings.t("Back"),
                     onClick = onBack,
-                    hazeState = null,
+                    iconSize = 19.dp,
                 )
             }
             Column(

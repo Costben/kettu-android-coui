@@ -994,8 +994,7 @@ private fun ImageAttachmentCard(
                 .align(Alignment.BottomStart)
                 .size(cardSize)
                 .clip(cardShape)
-                .background(colors.subtle)
-                .border(0.5.dp, colors.line, cardShape),
+                .background(colors.subtle),
             contentAlignment = Alignment.Center,
         ) {
             if (thumbBytes != null) {
@@ -1070,7 +1069,6 @@ private fun FileAttachmentCard(
                 .height(58.dp)
                 .clip(cardShape)
                 .background(colors.subtle)
-                .border(0.5.dp, colors.line, cardShape)
                 .padding(horizontal = 9.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1139,7 +1137,6 @@ private fun UploadingAttachmentCard(count: Int) {
                 .height(58.dp)
                 .clip(cardShape)
                 .background(colors.subtle)
-                .border(0.5.dp, colors.line, cardShape)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1204,7 +1201,6 @@ private fun AttachmentErrorNotice(
             .fillMaxWidth()
             .clip(shape)
             .background(colors.dangerTint)
-            .border(0.5.dp, colors.dangerStrong.copy(alpha = 0.28f), shape)
             .padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),

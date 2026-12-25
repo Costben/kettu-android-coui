@@ -1,4 +1,5 @@
 package sh.kettu.android.ui.bots
+import com.itos.coui.backdrop.couiBackdrop
 import sh.kettu.android.app.words
 import sh.kettu.android.ui.common.keepsClosingTap
 import sh.kettu.android.ui.common.topSafeInsetPadding
@@ -356,48 +357,34 @@ fun BotPageScreen(
             ?: bot.agentId
     }
 
-    val hazeState = rememberKettuHazeState()
+    val useCouiBlur = android.os.Build.VERSION.SDK_INT >= 34
+    val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
+    val botBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app) else null
+    val botTopPad = sh.kettu.android.ui.common.rememberTopSafeInsetDp() + 54.dp
 
-    CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.app),
+    ) {
+        // Scrollable content + window theme layer recorded for live COUI progressive blur.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.app),
+                .then(if (botBackdrop != null) Modifier.couiBackdrop(botBackdrop) else Modifier),
         ) {
-            // Its own haze source below the list, so the New chat bar blurs the theme image too.
             ThemeBackgroundLayer(
                 region = KettuThemeBackgroundRegion.WINDOW,
-                modifier = Modifier.kettuHazeSource(hazeState, zIndex = -1f),
+                modifier = if (hazeState != null) Modifier.kettuHazeSource(hazeState, zIndex = -1f) else Modifier,
             )
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Clean A·V top bar
-                BotPageTopBar(
-                    bot = bot,
-                    isOnline = isOnline,
-                    hasMemoryProposals = pendingMemoryProposals.isNotEmpty(),
-                    moreMenuOpen = moreMenuOpen,
-                    onMoreMenuChange = { moreMenuOpen = it },
-                    onBack = onBack,
-                    onOpenSettings = { onNavigate(AppRoute.BotSettings(host.id, bot.id, BotSettingsTab.Brain)) },
-                    onNewChat = ::startNewChat,
-                    onQuickDispatch = { showQuickDispatch = true },
-                    onOpenWorkRecord = { onNavigate(AppRoute.BotWorkRecord(host.id, bot.id)) },
-                    onTogglePause = { host.setBotPaused(bot.id, !bot.paused) },
-                )
-
-            Box(
+            LazyColumn(
+                overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .then(if (hazeState != null) Modifier.kettuHazeSource(hazeState) else Modifier),
+                contentPadding = PaddingValues(top = botTopPad + 12.dp, bottom = 104.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LazyColumn(
-                    overscrollEffect = rememberCouiOverscrollEffect(),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .kettuHazeSource(hazeState),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
                     // Centered Desktop A·V Profile Header
                     item(key = "bot_av_profile") {
                         BotAVProfileHeader(
@@ -714,9 +701,29 @@ fun BotPageScreen(
                             }
                         }
                     }
+        }
 
-                    // Unified floating Liquid Glass bottom capsule matching ProjectNewSessionBar
-                    val newChatEnabled = isOnline && !creatingChat
+        // Sibling floating chrome: COUI progressive-blur top bar + bottom New chat capsule
+        sh.kettu.android.ui.common.ProvideKettuCouiBackdrop(botBackdrop) {
+            CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
+                Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                    BotPageTopBar(
+                        bot = bot,
+                        isOnline = isOnline,
+                        hasMemoryProposals = pendingMemoryProposals.isNotEmpty(),
+                        moreMenuOpen = moreMenuOpen,
+                        onMoreMenuChange = { moreMenuOpen = it },
+                        onBack = onBack,
+                        onOpenSettings = { onNavigate(AppRoute.BotSettings(host.id, bot.id, BotSettingsTab.Brain)) },
+                        onNewChat = ::startNewChat,
+                        onQuickDispatch = { showQuickDispatch = true },
+                        onOpenWorkRecord = { onNavigate(AppRoute.BotWorkRecord(host.id, bot.id)) },
+                        onTogglePause = { host.setBotPaused(bot.id, !bot.paused) },
+                    )
+                }
+
+                // Unified floating Liquid Glass bottom capsule matching ProjectNewSessionBar
+                val newChatEnabled = isOnline && !creatingChat
                     val newChatInteraction = remember { MutableInteractionSource() }
                     val indication = LocalIndication.current
                     Box(
@@ -785,7 +792,6 @@ fun BotPageScreen(
                             }
                         }
                     }
-                }
             }
         }
     }

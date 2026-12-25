@@ -140,7 +140,7 @@ fun AddPanelSheetContent(
                                 color = colors.primaryInk,
                                 background = colors.primaryBg,
                             )
-                            else -> KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = colors.control)
+                            else -> KettuIconView(icon = KettuIcon.Plus, size = 21.dp, tint = colors.control)
                         }
                     }
                 }

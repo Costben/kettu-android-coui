@@ -167,8 +167,7 @@ internal fun SuggestionInlineOverlay(
                 modifier = Modifier
                     .size(width = pillVisualWidthDp, height = pillVisualHeightDp)
                     .clip(RoundedCornerShape(7.dp))
-                    .background(colors.subtle)
-                    .border(0.75.dp, colors.lineStrong, RoundedCornerShape(7.dp)),
+                    .background(colors.subtle),
                 contentAlignment = Alignment.Center,
             ) {
                 KettuIconView(

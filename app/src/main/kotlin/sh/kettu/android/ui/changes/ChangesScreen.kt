@@ -2501,7 +2501,7 @@ private fun SwitchBranchModalSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = colors.primaryInk)
+                        KettuIconView(icon = KettuIcon.Plus, size = 20.dp, tint = colors.primaryInk)
                         Text(
                             text = KettuStrings.tf("Create %@ from here", trimmed),
                             style = KettuType.rowTitle.copy(fontWeight = FontWeight.Medium),
@@ -2539,7 +2539,7 @@ private fun SwitchBranchModalSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    KettuIconView(icon = KettuIcon.Plus, size = 16.dp, tint = colors.control)
+                    KettuIconView(icon = KettuIcon.Plus, size = 20.dp, tint = colors.control)
                     Text(text = KettuStrings.t("New branch from here…"), style = KettuType.rowTitle, color = colors.control)
                 }
             }
