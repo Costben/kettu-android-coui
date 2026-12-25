@@ -352,7 +352,7 @@ fun KettuGlassComposerTray(
                     raise = KettuRaise.Card,
                     shape = innerShape,
                     fill = colors.composerCard,
-                    borderColor = colors.line,
+                    borderColor = Color.Transparent,
                 ),
         ) {
             ThemeBackgroundLayer(

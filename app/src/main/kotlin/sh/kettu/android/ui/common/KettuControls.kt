@@ -1606,7 +1606,7 @@ fun KettuFormTextField(
     maxLines: Int = if (singleLine) 1 else 6,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    showBorder: Boolean = true,
+    showBorder: Boolean = false,
     containerColor: Color = Palette.colors.subtle,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     textStyle: TextStyle? = null,

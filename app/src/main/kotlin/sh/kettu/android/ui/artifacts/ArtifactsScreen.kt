@@ -31,6 +31,8 @@ import com.itos.coui.chip.ChipTabButton
 import com.itos.coui.chip.ChipTabRow
 import com.itos.coui.chip.CouiChipTabItem
 import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1024,9 +1026,8 @@ fun ArtifactsTabScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 14.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(CouiShape(16.dp, 2.2f))
                                     .background(colors.card)
-                                    .border(0.5.dp, colors.line, RoundedCornerShape(14.dp))
                                     .clickable { showRecentlyDeleted = true }
                                     .padding(horizontal = 14.dp, vertical = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1092,9 +1093,8 @@ fun ArtifactsTabScreen(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, bottom = 92.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(CouiShape(18.dp, 2.2f))
                     .background(colors.card)
-                    .border(0.5.dp, colors.line, RoundedCornerShape(18.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1761,150 +1761,170 @@ fun SessionArtifactsPanelScreen(
     }
 
     val shownItems = if (onlyThisSession) sessionItems else projectItems
+    val panelBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
+    val panelTopPad = sh.kettu.android.ui.common.rememberTopSafeInsetDp() + 54.dp
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app),
     ) {
-        // 顶部导航栏（COUI 模糊 + 标题居左）
-        sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
-            modifier = Modifier.fillMaxWidth(),
-            surfaceColor = colors.app,
-            backgroundAlpha = 0.86f,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .couiBackdrop(panelBackdrop)
+                .padding(top = panelTopPad),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .topSafeInsetPadding()
-                    .height(54.dp)
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                sh.kettu.android.ui.common.KettuTopBarIconButton(
-                    icon = KettuIcon.Back,
-                    contentDescription = KettuStrings.t("Back"),
-                    onClick = onBack,
-                    touchSize = 40.dp,
-                    iconSize = 18.dp,
-                    tint = colors.ink,
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.Start,
+            // 会话 / 项目范围切换胶囊
+            if (projectPath.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    ArtifactFilterChip(
+                        label = "${KettuStrings.t("This session")} (${sessionItems.size})",
+                        selected = onlyThisSession,
+                        onClick = { onlyThisSession = true },
+                    )
+                    ArtifactFilterChip(
+                        label = "${KettuStrings.t("In this project")} (${projectItems.size})",
+                        selected = !onlyThisSession,
+                        onClick = { onlyThisSession = false },
+                    )
+                }
+            }
+
+            if (loading) {
+                ArtifactSkeletonGrid()
+            } else if (error != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SelectionContainer {
+                        Text(text = error.orEmpty(), style = KettuType.facts, color = colors.danger)
+                    }
+                    KettuButton(
+                        text = KettuStrings.t("Retry"),
+                        style = KettuButtonStyle.Subtle,
+                        compact = true,
+                        onClick = { reloadTick++ },
+                    )
+                }
+            } else if (shownItems.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KettuIconView(icon = KettuIcon.Artifacts, size = 32.dp, tint = colors.faint)
                     Text(
-                        text = KettuStrings.t("Artifacts"),
-                        style = KettuType.navTitle,
-                        color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = KettuStrings.t("No artifacts in this session yet"),
+                        style = KettuType.rowTitle,
+                        color = colors.ink2,
                     )
                     Text(
-                        text = summary?.title?.takeIf { it.isNotBlank() } ?: projectName,
+                        text = KettuStrings.t("Ask the agent for a report, a deck or a prototype."),
                         style = KettuType.facts,
                         color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                RoundToolIconButton(
-                    icon = KettuIcon.Refresh,
-                    active = loading,
-                    contentDescription = KettuStrings.t("Refresh"),
-                    onClick = { reloadTick++ },
-                )
-            }
-        }
-
-        // 会话 / 项目范围切换胶囊
-        if (projectPath.isNotBlank()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ArtifactFilterChip(
-                    label = "${KettuStrings.t("This session")} (${sessionItems.size})",
-                    selected = onlyThisSession,
-                    onClick = { onlyThisSession = true },
-                )
-                ArtifactFilterChip(
-                    label = "${KettuStrings.t("In this project")} (${projectItems.size})",
-                    selected = !onlyThisSession,
-                    onClick = { onlyThisSession = false },
-                )
-            }
-        }
-
-        if (loading) {
-            ArtifactSkeletonGrid()
-        } else if (error != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SelectionContainer {
-                    Text(text = error.orEmpty(), style = KettuType.facts, color = colors.danger)
+            } else {
+                LazyColumn(
+                    overscrollEffect = rememberCouiOverscrollEffect(),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 36.dp),
+                ) {
+                    val pairs = shownItems.chunked(2)
+                    items(pairs, key = { row -> "sess_art_" + row.joinToString("_") { it.key } }) { pair ->
+                        ArtifactTwoColumnRow(
+                            pair = pair,
+                            showHostName = false,
+                            inTrash = false,
+                            sessionTagId = sessionRef.sessionId,
+                            onClick = { item ->
+                                onNavigate(AppRoute.Artifact(host.id, item.artifact.id))
+                            },
+                            onLongClick = { item ->
+                                onNavigate(AppRoute.Artifact(host.id, item.artifact.id, initialSheet = "versions"))
+                            },
+                        )
+                    }
                 }
-                KettuButton(
-                    text = KettuStrings.t("Retry"),
-                    style = KettuButtonStyle.Subtle,
-                    compact = true,
-                    onClick = { reloadTick++ },
-                )
             }
-        } else if (shownItems.isEmpty()) {
-            Column(
+            // 保持 hostUi 订阅避免未使用告警
+            if (hostUi.id.isEmpty()) Spacer(Modifier.height(0.dp))
+        }
+
+        // Overlaid COUI progressive-blur top bar
+        sh.kettu.android.ui.common.ProvideKettuCouiBackdrop(panelBackdrop) {
+            TopAppBarSurface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                backdrop = panelBackdrop,
+                gradientColor = colors.app,
+                dark = colors.isDark,
+                useCouiBlur = true,
             ) {
-                KettuIconView(icon = KettuIcon.Artifacts, size = 32.dp, tint = colors.faint)
-                Text(
-                    text = KettuStrings.t("No artifacts in this session yet"),
-                    style = KettuType.rowTitle,
-                    color = colors.ink2,
-                )
-                Text(
-                    text = KettuStrings.t("Ask the agent for a report, a deck or a prototype."),
-                    style = KettuType.facts,
-                    color = colors.ink3,
-                )
-            }
-        } else {
-            LazyColumn(
-                overscrollEffect = rememberCouiOverscrollEffect(),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 36.dp),
-            ) {
-                val pairs = shownItems.chunked(2)
-                items(pairs, key = { row -> "sess_art_" + row.joinToString("_") { it.key } }) { pair ->
-                    ArtifactTwoColumnRow(
-                        pair = pair,
-                        showHostName = false,
-                        inTrash = false,
-                        sessionTagId = sessionRef.sessionId,
-                        onClick = { item ->
-                            onNavigate(AppRoute.Artifact(host.id, item.artifact.id))
-                        },
-                        onLongClick = { item ->
-                            onNavigate(AppRoute.Artifact(host.id, item.artifact.id, initialSheet = "versions"))
-                        },
-                    )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface provides true,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .topSafeInsetPadding()
+                            .height(54.dp)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Back,
+                            contentDescription = KettuStrings.t("Back"),
+                            onClick = onBack,
+                            iconSize = 19.dp,
+                            tint = colors.ink,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.Start,
+                        ) {
+                            Text(
+                                text = KettuStrings.t("Artifacts"),
+                                style = KettuType.navTitle,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = summary?.title?.takeIf { it.isNotBlank() } ?: projectName,
+                                style = KettuType.facts,
+                                color = colors.ink3,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Refresh,
+                            contentDescription = KettuStrings.t("Refresh"),
+                            onClick = { reloadTick++ },
+                            enabled = !loading,
+                            loading = loading,
+                            iconSize = 19.dp,
+                        )
+                    }
                 }
             }
         }
-        // 保持 hostUi 订阅避免未使用告警
-        if (hostUi.id.isEmpty()) Spacer(Modifier.height(0.dp))
     }
 }
 
@@ -1972,15 +1992,13 @@ private fun ArtifactGalleryCard(
     } else {
         "v${art.version}"
     }
-    val shape = RoundedCornerShape(16.dp)
-    val borderColor = if (selecting && selected) colors.control else colors.line
-    val borderWidth = if (selecting && selected) 1.5.dp else 0.5.dp
+    val shape = remember { CouiShape(16.dp, 2.2f) }
+    val cardBg = if (selecting && selected) colors.controlTint else colors.card
 
     Column(
         modifier = modifier
             .clip(shape)
-            .background(colors.card)
-            .border(borderWidth, borderColor, shape)
+            .background(cardBg)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
@@ -2371,7 +2389,6 @@ internal fun ArtifactCardPreviewPanel(
                     .padding(7.dp)
                     .clip(CircleShape)
                     .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
                     .padding(horizontal = 7.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -2390,7 +2407,6 @@ internal fun ArtifactCardPreviewPanel(
                     .padding(7.dp)
                     .clip(CircleShape)
                     .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape)
                     .padding(horizontal = 7.dp, vertical = 3.dp),
             ) {
                 Text(
@@ -2427,13 +2443,12 @@ private fun ArtifactSkeletonGrid() {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 pair.forEach { kind ->
-                    val shape = RoundedCornerShape(16.dp)
+                    val shape = remember { CouiShape(16.dp, 2.2f) }
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .clip(shape)
                             .background(colors.card)
-                            .border(0.5.dp, colors.line, shape)
                             .padding(11.dp),
                     ) {
                         Box(
@@ -2609,7 +2624,7 @@ private fun ArtifactFilterBar(
             onSelect(tab)
         }
     }
-    val backdrop = rememberCouiBackdrop()
+    val backdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
     val searchRenderer = remember(backdrop) {
         if (Build.VERSION.SDK_INT >= 34) runCatching { CouiFloatingRenderer.standalone() }.getOrNull() else null
     }

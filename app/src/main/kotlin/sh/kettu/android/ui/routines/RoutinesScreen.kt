@@ -628,7 +628,16 @@ fun RoutinesTabScreen(
         }
     }
 
-    val headerBg = if (onBack != null) colors.app else Color.Transparent
+    val pushedBackdrop = if (onBack != null) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app) else null
+    val pushedDensity = LocalDensity.current
+    val pushedStatusTop = rememberTopSafeInsetDp()
+    var pushedHeaderHeightPx by remember { mutableIntStateOf(0) }
+    val pushedHeaderHeightDp = if (pushedHeaderHeightPx > 0) {
+        with(pushedDensity) { pushedHeaderHeightPx.toDp() }
+    } else {
+        pushedStatusTop + 60.dp
+    }
+
     val headerBlock: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (onBack == null) {
@@ -637,17 +646,16 @@ fun RoutinesTabScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(headerBg)
                         .topSafeInsetPadding()
-                        .padding(start = 8.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                        .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    KettuGlassIconButton(
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
                         icon = KettuIcon.Back,
                         contentDescription = KettuStrings.t("Back"),
                         onClick = onBack,
-                        hazeState = null,
+                        iconSize = 19.dp,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = KettuStrings.t("Routines"), style = KettuType.navTitle, color = colors.ink)
@@ -687,7 +695,6 @@ fun RoutinesTabScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(headerBg)
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -712,23 +719,34 @@ fun RoutinesTabScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app),
     ) {
-        if (onBack != null || !showingList) {
-            if (onBack == null && topBarOverlayPad > 0.dp && !showingEmpty) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (pushedBackdrop != null) Modifier.couiBackdrop(pushedBackdrop) else Modifier),
+        ) {
+            if (onBack == null && !showingList) {
+                if (topBarOverlayPad > 0.dp && !showingEmpty) {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(topBarOverlayPad),
+                    )
+                }
+                if (!showingEmpty) {
+                    headerBlock()
+                }
+            } else if (onBack != null && !showingList && !showingEmpty) {
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(topBarOverlayPad),
+                        .height(pushedHeaderHeightDp),
                 )
             }
-            if (!showingEmpty || onBack != null) {
-                headerBlock()
-            }
-        }
 
         // Body content
         when {
@@ -779,7 +797,7 @@ fun RoutinesTabScreen(
                 KettuPullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = { scope.launch { reloadAll(targetHosts) } },
-                    indicatorTopPadding = if (onBack == null) topBarOverlayPad else 0.dp,
+                    indicatorTopPadding = if (onBack == null) topBarOverlayPad else pushedHeaderHeightDp,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     androidx.compose.foundation.layout.BoxWithConstraints(
@@ -803,6 +821,12 @@ fun RoutinesTabScreen(
                                 )
                             }
                             headerBlock()
+                        } else {
+                            Spacer(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(pushedHeaderHeightDp),
+                            )
                         }
                         RoutinesEmptyState(
                             isZh = isZh,
@@ -849,7 +873,7 @@ fun RoutinesTabScreen(
                 KettuPullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = { scope.launch { reloadAll(targetHosts) } },
-                    indicatorTopPadding = if (onBack == null) topBarOverlayPad else 0.dp,
+                    indicatorTopPadding = if (onBack == null) topBarOverlayPad else pushedHeaderHeightDp,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     LazyColumn(
@@ -857,7 +881,7 @@ fun RoutinesTabScreen(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            top = if (onBack == null) topBarOverlayPad else 12.dp,
+                            top = if (onBack == null) topBarOverlayPad else pushedHeaderHeightDp + 8.dp,
                             bottom = bottomClearance + minScrollExtraBottom,
                         ),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1024,6 +1048,26 @@ fun RoutinesTabScreen(
                             }
                         }
                     }
+                    }
+                }
+            }
+        }
+        }
+
+        if (pushedBackdrop != null) {
+            sh.kettu.android.ui.common.ProvideKettuCouiBackdrop(pushedBackdrop) {
+                com.itos.coui.topappbar.TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { pushedHeaderHeightPx = it.height },
+                    backdrop = pushedBackdrop,
+                    gradientColor = colors.app,
+                    dark = colors.isDark,
+                    useCouiBlur = true,
+                ) {
+                    CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
+                        headerBlock()
                     }
                 }
             }
@@ -1834,7 +1878,7 @@ fun RoutineDetailScreen(
     }
 
     val detailDensity = LocalDensity.current
-    val detailBackdrop = rememberCouiBackdrop()
+    val detailBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.desk)
     val detailStatusTop = rememberTopSafeInsetDp()
     var detailTopBarHeightPx by remember { mutableIntStateOf(0) }
     val detailTopBarHeightDp = if (detailTopBarHeightPx > 0) {
@@ -2824,7 +2868,7 @@ fun NewRoutineScreen(
     }
 
     val newRoutineDensity = LocalDensity.current
-    val newRoutineBackdrop = rememberCouiBackdrop()
+    val newRoutineBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.desk)
     val newRoutineStatusTop = rememberTopSafeInsetDp()
     var newRoutineTopBarHeightPx by remember { mutableIntStateOf(0) }
     val newRoutineTopBarHeightDp = if (newRoutineTopBarHeightPx > 0) {

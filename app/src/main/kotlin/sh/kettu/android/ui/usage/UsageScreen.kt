@@ -547,7 +547,7 @@ fun UsageTabScreen(
         isZh = isZh,
     )
 
-    val standaloneBackdrop = rememberCouiBackdrop()
+    val standaloneBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
     val density = LocalDensity.current
     val statusTop = rememberTopSafeInsetDp()
     var standaloneTopBarHeightPx by remember { mutableIntStateOf(0) }
@@ -3612,96 +3612,60 @@ fun PlanLimitsDetailScreen(
         }
     }
 
-    Column(
+    val limitsBackdrop = sh.kettu.android.ui.common.rememberKettuCouiBackdrop(colors.app)
+    val limitsStatusTop = rememberTopSafeInsetDp()
+    val limitsTopPad = limitsStatusTop + 56.dp
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.app)
-            .topSafeInsetPadding(),
+            .background(colors.app),
     ) {
-        // Top bar
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxSize()
+                .couiBackdrop(limitsBackdrop),
         ) {
-            KettuGlassIconButton(
-                icon = KettuIcon.Back,
-                contentDescription = KettuStrings.t("Back"),
-                onClick = onBack,
-                hazeState = null,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = card?.title ?: trU(isZh, "Plan limits", "套餐限额"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                card?.subtitle?.let { sub ->
-                    Text(
-                        text = sub,
-                        style = KettuType.facts,
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            KettuButton(
-                text = if (refreshing) trU(isZh, "Refreshing…", "刷新中…") else trU(isZh, "Refresh", "刷新"),
-                icon = KettuIcon.Refresh,
-                style = KettuButtonStyle.Primary,
-                compact = true,
-                loading = refreshing,
-                enabled = !refreshing && host.isOnline,
-                onClick = { refreshLimitsNow() },
-            )
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-
-        if (card == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        KettuIconView(KettuIcon.Info, size = 28.dp, tint = colors.ink3)
-                        Text(
-                            text = trU(isZh, "No limit readings available for this account.", "暂未读取到该账号的限额数据。"),
-                            style = KettuType.body,
-                            color = colors.ink2,
-                            textAlign = TextAlign.Center,
-                        )
-                        KettuButton(text = trU(isZh, "Go back", "返回"), onClick = onBack)
+            if (card == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = limitsTopPad)
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KettuCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            KettuIconView(KettuIcon.Info, size = 28.dp, tint = colors.ink3)
+                            Text(
+                                text = trU(isZh, "No limit readings available for this account.", "暂未读取到该账号的限额数据。"),
+                                style = KettuType.body,
+                                color = colors.ink2,
+                                textAlign = TextAlign.Center,
+                            )
+                            KettuButton(text = trU(isZh, "Go back", "返回"), onClick = onBack)
+                        }
                     }
                 }
-            }
-        } else {
-            val groups = remember(card.limits, nowMs) { card.limits.cardGroups(nowMs) }
-            val hasTimedBasePool = remember(groups) { groups.hasTimedBasePool() }
-            val heroRatios = remember(card.limits, groups, nowMs) {
-                planDetailHeroRatios(card.limits, groups, nowMs)
-            }
+            } else {
+                val groups = remember(card.limits, nowMs) { card.limits.cardGroups(nowMs) }
+                val hasTimedBasePool = remember(groups) { groups.hasTimedBasePool() }
+                val heroRatios = remember(card.limits, groups, nowMs) {
+                    planDetailHeroRatios(card.limits, groups, nowMs)
+                }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .kettuCouiVerticalScroll(rememberScrollState())
-                    .padding(vertical = 14.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .kettuCouiVerticalScroll(rememberScrollState())
+                        .padding(top = limitsTopPad + 14.dp, bottom = 14.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                 // 1. 账号总览头部卡片
                 KettuCard(
                     modifier = Modifier
@@ -4006,6 +3970,67 @@ fun PlanLimitsDetailScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+        }
+
+        // Overlaid COUI progressive-blur top bar with circular Back & Refresh buttons
+        sh.kettu.android.ui.common.ProvideKettuCouiBackdrop(limitsBackdrop) {
+            TopAppBarSurface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                backdrop = limitsBackdrop,
+                gradientColor = colors.app,
+                dark = colors.isDark,
+                useCouiBlur = true,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalInsideCouiTopAppBarSurface provides true,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .topSafeInsetPadding()
+                            .height(56.dp)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Back,
+                            contentDescription = KettuStrings.t("Back"),
+                            onClick = onBack,
+                            iconSize = 19.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = card?.title ?: trU(isZh, "Plan limits", "套餐限额"),
+                                style = KettuType.navTitle,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            card?.subtitle?.let { sub ->
+                                Text(
+                                    text = sub,
+                                    style = KettuType.facts,
+                                    color = colors.ink3,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Refresh,
+                            contentDescription = trU(isZh, "Refresh", "刷新"),
+                            onClick = { refreshLimitsNow() },
+                            enabled = !refreshing && host.isOnline,
+                            loading = refreshing,
+                            iconSize = 19.dp,
+                        )
                     }
                 }
             }
