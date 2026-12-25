@@ -3134,5 +3134,10 @@
   "API key prefilled (masked)": "已预填 API key（掩码保护）",
   "Preset “%@” is not in this catalog; using the custom address from the link instead.": "当前清单未收录预设「%@」，已改用链接中的自定义地址。",
   "Unencrypted HTTP endpoint": "未加密的 HTTP 地址",
-  "Requests and API keys sent to %@ are not encrypted in transit. Use https:// unless this is a trusted local network.": "发往 %@ 的 API key 与请求内容将明文传输。除非处于可信本地网络，否则请改用 https://。"
+  "Requests and API keys sent to %@ are not encrypted in transit. Use https:// unless this is a trusted local network.": "发往 %@ 的 API key 与请求内容将明文传输。除非处于可信本地网络，否则请改用 https://。",
+  "Open security settings": "打开系统安全设置",
+  "Screen lock or biometrics are turned off. Set up a screen lock in Android settings to unlock Kettu.": "系统锁屏密码或生物识别已关闭，请先在系统安全设置中重新设置后再解锁 Kettu。",
+  "Set up biometrics or a screen lock in Android settings first": "请先在系统设置中录入指纹、人脸或锁屏密码",
+  "Device verification is unavailable right now. Try again in a moment.": "当前无法使用设备身份验证，请稍后重试。",
+  "Verification failed. Try again.": "身份验证未通过，请重试。"
 }
