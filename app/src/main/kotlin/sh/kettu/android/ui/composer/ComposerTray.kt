@@ -145,6 +145,7 @@ import sh.kettu.android.ui.common.ModelWithOrigin
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.sheetProtectedBody
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.SiteIconBadge
 import sh.kettu.android.ui.common.kettuGlass
@@ -4478,6 +4479,7 @@ private fun MentionFilePickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 120.dp, max = 380.dp)
+                    .sheetProtectedBody()
                     .verticalScroll(rememberScrollState()),
             ) {
                 when {
@@ -4558,6 +4560,7 @@ internal fun SlashCommandsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
+                    .sheetProtectedBody()
                     .verticalScroll(rememberScrollState()),
             ) {
                 filtered.forEachIndexed { idx, cmd ->
@@ -4621,6 +4624,7 @@ private fun SentHistorySheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 380.dp)
+                    .sheetProtectedBody()
                     .verticalScroll(rememberScrollState()),
             ) {
                 items.forEachIndexed { idx, text ->
