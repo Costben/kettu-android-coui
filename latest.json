@@ -1,9 +1,9 @@
 {
-  "version": "0.0.39-coui",
-  "tag": "v0.0.39-coui",
-  "publishedAt": 1798182730804,
-  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.39-coui/Kettu-0.0.39-coui.apk",
-  "size": 73316149,
-  "sha256": "31de3129d7d1358070669e4a2ecc20f1eef10a3fda3b6833e25be066a2cb540a",
-  "notes": "## English\n- **Upstream v0.0.39 sync**: Synced upstream v0.0.39 with multi-pool quota rows, faster LAN online status detection, and fixes for bot work approvals and notification permissions.\n- **COUI-Kit 17.0.2 & elastic scroll**: Upgraded to COUI-Kit 17.0.2 with native theme integration, unified dialogs, single-engine real-time blur, and global vertical/horizontal elastic overscroll.\n- **Progressive blur & borderless surfaces**: Enabled progressive-blur top bars and borderless squircle cards across primary and secondary screens, refining session header capsules and scrolling worktree cards.\n- **New session & top-bar polish**: Added horizontal swipe paging in New Session, unified circular top-bar icon sizing and placement, and smoothed cross-tab transitions.\n- **Controls & glass docks**: Completed COUI migration for remaining cards, checkboxes, radio buttons, progress bars, segmented controls, search bars, floating glass docks, menu anchors, and hairline dividers.\n\n## 简体中文\n- **同步上游 v0.0.39**：同步上游 v0.0.39 更新，支持多池用量配额展示、局域网快速在线状态显示，并修复 Bot 工作会话审批加载与通知权限判断。\n- **升级 COUI-Kit 17.0.2 与弹性滚动**：升级至 COUI-Kit 17.0.2，全面接入原生主题、统一弹窗、单引擎实时模糊及全应用横竖向弹性滚动。\n- **渐进模糊顶栏与无描边卡片**：全面开启主页面与二级页面顶栏渐进模糊及无描边超椭圆卡片层级，优化会话页顶部状态胶囊与随列表滚动的工作树卡片。\n- **新建会话与顶栏体验**：支持新建会话页左右滑动切换，统一顶栏圆形按钮尺寸与排布，并优化跨标签切换过渡。\n- **控件与玻璃底栏收官**：全面替换剩余旧版卡片、单选复选与进度分段控件、搜索栏、底部玻璃托盘、菜单锚点及分割线样式。"
+  "version": "0.0.42-coui",
+  "tag": "v0.0.42-coui",
+  "publishedAt": 1798193717268,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.42-coui/Kettu-0.0.42-coui.apk",
+  "size": 74000858,
+  "sha256": "722e1e0399345f0ccd81a660527aba7f2e85ea250b8fda793cb7c785a40cb007",
+  "notes": "## English\n- **Upstream v0.0.40–v0.0.42 sync**: Added cross-computer global pins, sub-agent model and running count indicators, four Curled Fox app icons, Bot chat terminal access, and worktree removal previews, fully styled with COUI-Kit 17.0.2.\n- **Upstream fixes**: Synced fixes for approval prompts, MCP external edit protection, notification reply preservation, Bot cross-session approvals, independent quota pools, and cross-device clock skew.\n- **COUI motion & blur polish**: Upgraded swipe-reveal actions to native COUI liquid-fusion motion, fixed bottom bar progressive blur clipping, and restored progressive blur on host detail headers.\n- **Layout & scroll fixes**: Unified settings row heights across toggles and sub-pages, enabled elastic overscroll on short Bot lists, and clipped tablet computer drawer overscroll beneath its header.\n\n## 简体中文\n- **同步上游 v0.0.40–v0.0.42**：新增跨电脑全局置顶、子智能体模型与运行数显示、四款卷尾狐应用图标、Bot 终端入口及工作树移除前变更预览，并完整适配 COUI-Kit 17.0.2 样式。\n- **同步上游修复**：同步请求批准、MCP 配置保护、通知回复保留、Bot 跨会话审批、独立限额池判断及跨设备时钟校正等多项修复。\n- **COUI 动效与模糊精修**：升级列表左滑操作为 COUI 原生液态融合动效，修复底栏渐进式模糊外圈裁切与电脑详情页顶栏模糊缺失问题。\n- **布局与滚动优化**：统一设置页各项与开关行高，补齐短列表 Bot 页面弹性滚动，并修复平板端电脑抽屉回弹遮挡顶栏问题。"
 }
