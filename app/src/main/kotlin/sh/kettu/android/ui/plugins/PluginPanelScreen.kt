@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -315,14 +315,13 @@ fun PluginPanelScreen(
         ),
     )
 
-    Column(
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        showTopBar = !embedded || (headerSlot == null && viewStack.size > 1),
         modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
             .navigationBarsPadding()
             .imePadding(),
-    ) {
-        if (!embedded || (headerSlot == null && viewStack.size > 1)) {
+        topBar = {
             SecondaryTopBar(
                 title = screenTitle,
                 subtitle = subtitle,
@@ -336,8 +335,8 @@ fun PluginPanelScreen(
                             icon = KettuIcon.Refresh,
                             contentDescription = KettuStrings.t("Refresh"),
                             onClick = { scope.launch { loadCurrent(silent = false) } },
-                            touchSize = 40.dp,
-                            iconSize = 16.dp,
+                            touchSize = 48.dp,
+                            iconSize = 19.dp,
                             tint = colors.ink,
                         )
                         Box {
@@ -346,8 +345,8 @@ fun PluginPanelScreen(
                                 icon = KettuIcon.More,
                                 contentDescription = KettuStrings.t("More"),
                                 onClick = { moreMenuOpen = true },
-                                touchSize = 40.dp,
-                                iconSize = 17.dp,
+                                touchSize = 48.dp,
+                                iconSize = 19.dp,
                                 tint = colors.ink,
                                 modifier = Modifier.couiMenuAnchor(moreAnchor),
                             )
@@ -383,9 +382,9 @@ fun PluginPanelScreen(
                     }
                 },
             )
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
             when {
                 loading && viewResult == null -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -503,7 +502,7 @@ private fun PluginListViewBody(
                     }
                     if (content.actions.isNotEmpty()) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             content.actions.forEach { act ->
@@ -640,7 +639,7 @@ private fun PluginListRowCard(
                 }
                 if (row.badges.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         row.badges.forEach { badge -> PluginBadgePill(badge) }
@@ -648,7 +647,7 @@ private fun PluginListRowCard(
                 }
                 if (row.actions.size > 1 || (row.actions.size == 1 && row.actions[0].open == null)) {
                     Row(
-                        modifier = Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.padding(top = 4.dp).kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         row.actions.forEach { act ->
@@ -705,7 +704,7 @@ private fun PluginDetailViewBody(
                     }
                     if (content.badges.isNotEmpty()) {
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             content.badges.forEach { PluginBadgePill(it) }
@@ -838,7 +837,7 @@ private fun PluginFormViewBody(
                         Text(text = field.label, style = KettuType.section, color = colors.ink3)
                         field.description?.let { Text(text = it, style = KettuType.facts, color = colors.ink3) }
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             field.options.forEach { opt ->

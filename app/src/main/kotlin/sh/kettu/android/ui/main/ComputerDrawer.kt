@@ -82,6 +82,7 @@ import sh.kettu.android.ui.common.PopItem
 import sh.kettu.android.ui.common.PopMenu
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 import sh.kettu.android.ui.common.popAnchor
 import sh.kettu.android.ui.common.rememberKept
 import sh.kettu.android.ui.common.rememberKeptOpen
@@ -267,10 +268,9 @@ private fun ComputerDrawer(app: AppModel, hosts: List<HostModel>, filter: String
             Modifier
                 .then(
                     if (several) {
-                        Modifier.verticalScroll(
+                        Modifier.kettuCouiVerticalScroll(
                             rememberScrollState(),
                             enabled = pulledUp,
-                            overscrollEffect = rememberCouiOverscrollEffect(),
                         )
                     } else {
                         Modifier

@@ -8,7 +8,7 @@ import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -536,7 +536,7 @@ fun PluginHomeScreen(
                                         "select" -> {
                                             val sel = ((current.setting(setting.key) ?: setting.defaultValue) as? PluginSettingValue.TextVal)?.value.orEmpty()
                                             Row(
-                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
                                                 setting.options.orEmpty().forEach { opt ->
@@ -706,7 +706,7 @@ fun PluginHomeScreen(
                         if (current.contents.actions.isNotEmpty()) {
                             KettuCard(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     current.contents.actions.forEach { act ->
@@ -1203,7 +1203,7 @@ private fun PluginPageViewCard(
                             Spacer(Modifier.height(8.dp))
                         }
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             content.actions.forEach { act ->

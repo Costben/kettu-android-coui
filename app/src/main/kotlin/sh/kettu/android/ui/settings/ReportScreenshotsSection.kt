@@ -170,6 +170,7 @@ internal fun ReportScreenshotsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            overscrollEffect = com.itos.coui.scroll.rememberCouiOverscrollEffect(),
         ) {
             itemsIndexed(
                 items = screenshots,

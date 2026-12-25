@@ -83,23 +83,10 @@ fun ActionButton(
         disabledSurface = disabledSurface,
         disabledContent = disabledInk,
     )
-    val borderModifier = when (kind) {
-        ActionKind.Danger -> Modifier.border(
-            BorderStroke(0.5.dp, colors.dangerBorder.copy(alpha = if (enabled) colors.dangerBorder.alpha else colors.dangerBorder.alpha * 0.45f)),
-            shape,
-        )
-        ActionKind.Secondary -> Modifier.border(
-            BorderStroke(0.5.dp, colors.line.copy(alpha = if (enabled) colors.line.alpha else colors.line.alpha * 0.45f)),
-            shape,
-        )
-        else -> Modifier
-    }
-
     CouiButton(
         modifier = modifier
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = size.height)
-            .then(borderModifier),
+            .heightIn(min = size.height),
         onClick = onClick,
         enabled = enabled,
         dark = colors.isDark,

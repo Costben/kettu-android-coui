@@ -27,7 +27,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1065,8 +1065,8 @@ private fun ArtifactViewerTopBar(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = onBack,
-                touchSize = 40.dp,
-                iconSize = 18.dp,
+                touchSize = 48.dp,
+                iconSize = 19.dp,
                 tint = colors.ink,
             )
 
@@ -2007,7 +2007,7 @@ private fun SlidesArtifactView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .kettuCouiHorizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -3035,7 +3035,7 @@ private fun InteractiveCanvasArtifactView(
                     .clip(CircleShape)
                     .background(colors.card.copy(alpha = 0.94f))
                     .border(0.5.dp, colors.line, CircleShape)
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -4052,14 +4052,15 @@ private fun CommentsBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val sessionPickerAnchor = rememberCouiMenuAnchor()
                     Box(modifier = Modifier.weight(1f)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .couiMenuAnchor(sessionPickerAnchor)
+                                .clip(com.itos.coui.shape.CouiShape(12.dp, 2.2f))
                                 .background(colors.subtle)
-                                .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
                                 .clickable { sessionPickerExpanded = true }
                                 .padding(horizontal = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4079,6 +4080,7 @@ private fun CommentsBottomSheet(
                         KettuCouiMoreMenu(
                             expanded = sessionPickerExpanded,
                             onDismissRequest = { sessionPickerExpanded = false },
+                            anchor = sessionPickerAnchor,
                             items = sendTargets.map { candidate ->
                                 KettuCouiMenuItem(
                                     id = candidate.id,

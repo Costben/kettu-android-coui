@@ -89,7 +89,9 @@ import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import sh.kettu.android.ui.common.KettuToast
 import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.LinkConfirmationDialog
+import com.itos.coui.menu.couiMenuAnchor
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.isSystemAnimationEnabled
@@ -1350,20 +1352,21 @@ fun MarketplaceScreen(
         }
 
         // Overlaid COUI progressive-blur top chrome (navigation bar + Discover/Installed segment)
-        CompositionLocalProvider(
-            LocalCouiContentBackdrop provides couiBackdrop,
-            LocalInsideCouiTopAppBarSurface provides true,
-        ) {
-            TopAppBarSurface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { topChromeHeightPx = it.height },
-                backdrop = couiBackdrop,
-                gradientColor = colors.desk,
-                backgroundAlpha = if (activeHeaderScrolled) 0.90f else 0.78f,
-                dark = colors.isDark,
+        ProvideKettuCouiBackdrop(couiBackdrop) {
+            CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides true,
             ) {
+                TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { topChromeHeightPx = it.height },
+                    backdrop = couiBackdrop,
+                    gradientColor = colors.desk,
+                    backgroundAlpha = if (activeHeaderScrolled) 0.90f else 0.78f,
+                    dark = colors.isDark,
+                    useCouiBlur = true,
+                ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     MarketTopBar(
                         title = KettuStrings.t("Marketplace"),
@@ -1447,6 +1450,7 @@ fun MarketplaceScreen(
                     }
                 }
             }
+            }
         }
 
         // Bottom toast bar after one-tap Skill/Workflow install
@@ -1515,14 +1519,18 @@ private fun MarketplaceTopAddMenu(
     onImportAgents: () -> Unit,
 ) {
     val colors = Palette.colors
+    val addAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
     Box {
         MarketIconButton(
             icon = KettuIcon.Plus,
             onClick = { onExpandedChange(true) },
+            iconSize = 26.dp,
+            modifier = Modifier.couiMenuAnchor(addAnchor),
         )
         KettuCouiMoreMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
+            anchor = addAnchor,
             items = listOf(
                 KettuCouiMenuItem(
                     id = "mcp",

@@ -17,7 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -484,15 +484,14 @@ fun FilesPanelScreen(
         ),
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .navigationBarsPadding(),
-    ) {
-        if (!embedded) {
-            SecondaryTopBar(
-                title = KettuStrings.t("Files"),
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (!embedded) {
+                    SecondaryTopBar(
+                        title = KettuStrings.t("Files"),
                 subtitle = projectName,
                 onBack = onBack,
                 trailing = {
@@ -587,74 +586,38 @@ fun FilesPanelScreen(
                     }
                 },
             )
-        }
+                }
 
-        // Search bar + Changes (N) / All files segmented control (collapses while filtering)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.subtle)
-                    .border(0.5.dp, colors.line, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KettuIconView(
-                    icon = if (isContentSearch) KettuIcon.FolderSearch else KettuIcon.Search,
-                    size = 16.dp,
-                    tint = colors.ink3,
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = KettuStrings.t("Filter, or ? to search in files"),
-                            style = KettuType.body,
-                            color = colors.faint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                // Search bar + Changes (N) / All files segmented control inside COUI progressive blur
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    sh.kettu.android.ui.common.KettuSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = KettuStrings.t("Filter, or ? to search in files"),
+                        surfaceColor = colors.app,
+                    )
+
+                    if (!isFiltering && changedPaths.isNotEmpty()) {
+                        KettuSegmentedControl(
+                            options = listOf(
+                                FilesScopeTab.Changes to "${KettuStrings.t("Changes")} (${changedPaths.size})",
+                                FilesScopeTab.All to KettuStrings.t("All files"),
+                            ),
+                            selected = scopeTab,
+                            onSelect = { scopeTab = it },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = KettuType.body.copy(color = colors.ink),
-                        cursorBrush = SolidColor(colors.control),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    KettuIconView(
-                        icon = KettuIcon.XCircle,
-                        size = 16.dp,
-                        tint = colors.ink3,
-                        modifier = Modifier.clickable { query = "" },
-                    )
                 }
             }
-
-            if (!isFiltering && changedPaths.isNotEmpty()) {
-                KettuSegmentedControl(
-                    options = listOf(
-                        FilesScopeTab.Changes to "${KettuStrings.t("Changes")} (${changedPaths.size})",
-                        FilesScopeTab.All to KettuStrings.t("All files"),
-                    ),
-                    selected = scopeTab,
-                    onSelect = { scopeTab = it },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
         when {
             loading -> {
@@ -1017,6 +980,7 @@ fun FilesPanelScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -1830,111 +1794,110 @@ fun FileViewerScreen(
 
     val canEdit = textContent?.editable == true
     val showBottomCapsule = !loading && errorText == null && (canEdit || hasGitDiff)
+    val detectedLang = remember(effectiveFilePath) { CodeLanguage.fromPath(effectiveFilePath) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .navigationBarsPadding(),
-    ) {
-        SecondaryTopBar(
-            title = fileName,
-            subtitle = folderSubtitle,
-            onBack = onBack,
-            trailing = {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SecondaryTopBar(
+                    title = fileName,
+                    subtitle = folderSubtitle,
+                    onBack = onBack,
+                    trailing = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (previewKind != null && effectiveSourceText != null) {
+                                Text(
+                                    text = if (isPreviewRendered) KettuStrings.t("Source (code)") else KettuStrings.t("Preview"),
+                                    style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.primaryInk,
+                                    modifier = Modifier
+                                        .clip(com.itos.coui.shape.CouiCapsuleShape)
+                                        .background(colors.primaryBg)
+                                        .clickable {
+                                            if (!isPreviewRendered && previewLimitMessage != null) {
+                                                app.showToast(previewLimitMessage)
+                                            } else {
+                                                val nextPreview = !isPreviewRendered
+                                                if (nextPreview) previewFailureReason = null
+                                                showPreview = nextPreview
+                                                app.setPreferFilePreview(previewKind, nextPreview)
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                icon = KettuIcon.Share,
+                                contentDescription = KettuStrings.t("Share"),
+                                enabled = !downloadingFile,
+                                loading = downloadingFile,
+                                onClick = { downloadAndShareFile(preferOpen = false) },
+                                touchSize = 48.dp,
+                                iconSize = 19.dp,
+                                tint = colors.ink,
+                            )
+                        }
+                    },
+                )
+
+                // Compact metadata bar inside COUI progressive blur header
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (previewKind != null && effectiveSourceText != null) {
+                    Text(
+                        text = detectedLang?.id?.uppercase(Locale.ROOT) ?: FilePath.name(effectiveFilePath.replace('\\', '/')).substringAfterLast('.', "FILE").uppercase(Locale.ROOT),
+                        style = KettuType.tag,
+                        color = colors.ink3,
+                    )
+                    if (effectiveSizeBytes != null) {
                         Text(
-                            text = if (isPreviewRendered) KettuStrings.t("Source (code)") else KettuStrings.t("Preview"),
-                            style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.primaryInk,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(colors.primaryBg)
-                                .clickable {
-                                    if (!isPreviewRendered && previewLimitMessage != null) {
-                                        app.showToast(previewLimitMessage)
-                                    } else {
-                                        val nextPreview = !isPreviewRendered
-                                        if (nextPreview) previewFailureReason = null
-                                        showPreview = nextPreview
-                                        app.setPreferFilePreview(previewKind, nextPreview)
-                                    }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            text = formatByteSize(effectiveSizeBytes),
+                            style = KettuType.tag,
+                            color = colors.faint,
                         )
                     }
-                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                        icon = KettuIcon.Share,
-                        contentDescription = KettuStrings.t("Share"),
-                        enabled = !downloadingFile,
-                        loading = downloadingFile,
-                        onClick = { downloadAndShareFile(preferOpen = false) },
-                        touchSize = 40.dp,
-                        iconSize = 17.dp,
-                        tint = colors.ink,
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = KettuStrings.t("Copy path"),
+                        style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
+                        color = colors.ink2,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                val fullPath = FilePath.joinHostPath(effectiveProjectPath, effectiveFilePath)
+                                clipboard.setText(AnnotatedString(fullPath))
+                                app.showToast(KettuStrings.t("Path copied"))
+                            }
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
                     )
-                }
-            },
-        )
-
-        // Compact metadata bar
-        val detectedLang = remember(effectiveFilePath) { CodeLanguage.fromPath(effectiveFilePath) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.subtle)
-                .padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = detectedLang?.id?.uppercase(Locale.ROOT) ?: FilePath.name(effectiveFilePath.replace('\\', '/')).substringAfterLast('.', "FILE").uppercase(Locale.ROOT),
-                style = KettuType.tag,
-                color = colors.ink3,
-            )
-            if (effectiveSizeBytes != null) {
-                Text(
-                    text = formatByteSize(effectiveSizeBytes),
-                    style = KettuType.tag,
-                    color = colors.faint,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = KettuStrings.t("Copy path"),
-                style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
-                color = colors.ink2,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable {
-                        val fullPath = FilePath.joinHostPath(effectiveProjectPath, effectiveFilePath)
-                        clipboard.setText(AnnotatedString(fullPath))
-                        app.showToast(KettuStrings.t("Path copied"))
+                    if (effectiveSourceText != null) {
+                        Text(
+                            text = KettuStrings.t("Copy all"),
+                            style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
+                            color = colors.control,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(effectiveSourceText))
+                                    app.showToast(KettuStrings.t("Copied"))
+                                }
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                        )
                     }
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-            )
-            if (effectiveSourceText != null) {
-                Text(
-                    text = KettuStrings.t("Copy all"),
-                    style = KettuType.tag.copy(fontWeight = FontWeight.Medium),
-                    color = colors.control,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            clipboard.setText(AnnotatedString(effectiveSourceText))
-                            app.showToast(KettuStrings.t("Copied"))
-                        }
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                )
+                }
             }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
             when {
                 loading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2428,7 +2391,7 @@ private fun HighlightedCodeScroller(
             state = listState,
             modifier = modifier
                 .background(colors.codeBlock)
-                .horizontalScroll(hScroll),
+                .kettuCouiHorizontalScroll(hScroll),
             contentPadding = PaddingValues(top = 10.dp, bottom = bottomPadding),
         ) {
             itemsIndexed(highlightedLines, key = { idx, _ -> idx }) { idx, lineText ->

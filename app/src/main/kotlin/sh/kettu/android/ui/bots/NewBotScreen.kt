@@ -57,6 +57,9 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import com.itos.coui.menu.couiMenuAnchor
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuFormTextField
@@ -174,21 +177,13 @@ fun NewBotScreen(
         hostState?.selectableModelChoices(agentId).orEmpty()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        // Top bar with Examples menu
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -201,13 +196,16 @@ fun NewBotScreen(
                     color = colors.ink,
                     modifier = Modifier.weight(1f),
                 )
+                val examplesAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
                 Box {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.subtle)
+                            .couiMenuAnchor(examplesAnchor)
+                            .kettuCouiPressMotion()
+                            .kettuCouiGlassCapsule(shadowElevation = 4.dp)
+                            .clip(com.itos.coui.shape.CouiCapsuleShape)
                             .clickable { examplesMenuOpen = true }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -221,6 +219,7 @@ fun NewBotScreen(
                     KettuCouiMoreMenu(
                         expanded = examplesMenuOpen,
                         onDismissRequest = { examplesMenuOpen = false },
+                        anchor = examplesAnchor,
                         items = BotExampleSpec.ALL.map { spec ->
                             KettuCouiMenuItem(
                                 id = spec.defaultHandle,
@@ -239,15 +238,12 @@ fun NewBotScreen(
                     )
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
-
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Identity header (Avatar + Name + Handle + Summary)

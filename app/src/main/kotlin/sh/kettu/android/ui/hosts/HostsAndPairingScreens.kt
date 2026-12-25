@@ -108,6 +108,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import androidx.compose.ui.semantics.contentDescription
@@ -238,8 +239,8 @@ internal fun HostPageTopBar(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = onBack,
-                touchSize = 40.dp,
-                iconSize = 18.dp,
+                touchSize = 48.dp,
+                iconSize = 19.dp,
                 tint = colors.ink,
             )
             Column(
@@ -440,31 +441,32 @@ internal fun HostBlurredPage(
         ) {
             content(topBarHeightDp)
         }
-        CompositionLocalProvider(
-            LocalCouiContentBackdrop provides couiBackdrop,
-            LocalInsideCouiTopAppBarSurface provides true,
-        ) {
-            HostPageTopBar(
-                title = title,
-                subtitle = subtitle,
-                titlePlatform = titlePlatform,
-                subtitlePlatform = subtitlePlatform,
-                onBack = onBack,
-                trailing = trailing,
-                surfaceColor = surfaceColor,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .onSizeChanged { topBarHeightPx = it.height },
-            )
+        ProvideKettuCouiBackdrop(couiBackdrop) {
+            CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
+                HostPageTopBar(
+                    title = title,
+                    subtitle = subtitle,
+                    titlePlatform = titlePlatform,
+                    subtitlePlatform = subtitlePlatform,
+                    onBack = onBack,
+                    trailing = trailing,
+                    surfaceColor = surfaceColor,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .onSizeChanged { topBarHeightPx = it.height },
+                )
+            }
         }
     }
 }
 
 @Composable
 internal fun HostCardDivider(startIndent: Dp = 14.dp) {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = startIndent),
-        thickness = 0.5.dp,
+    com.itos.coui.layout.Divider(
+        startIndent = startIndent,
+        endIndent = 14.dp,
         color = Palette.colors.lineSubtle,
     )
 }
@@ -510,20 +512,19 @@ internal fun HostBanner(
     onDismiss: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
-    val (bg, border, fg) = when (tone) {
-        "warn" -> Triple(colors.warningTint, colors.warning.copy(alpha = 0.25f), colors.warning)
-        "info" -> Triple(colors.primaryBg, colors.control.copy(alpha = 0.22f), colors.primaryInk)
-        "ok" -> Triple(colors.successTint, colors.successEdge, colors.success)
-        "fox" -> Triple(colors.attTint, colors.attRing, colors.att)
-        "neutral" -> Triple(colors.subtle, colors.line, colors.ink2)
-        else -> Triple(colors.dangerTint, colors.dangerBorder, colors.dangerStrong)
+    val (bg, fg) = when (tone) {
+        "warn" -> colors.warningTint to colors.warning
+        "info" -> colors.primaryBg to colors.primaryInk
+        "ok" -> colors.successTint to colors.success
+        "fox" -> colors.attTint to colors.att
+        "neutral" -> colors.subtle to colors.ink2
+        else -> colors.dangerTint to colors.dangerStrong
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(com.itos.coui.shape.CouiShape(14.dp, 2.2f))
             .background(bg)
-            .border(0.5.dp, border, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

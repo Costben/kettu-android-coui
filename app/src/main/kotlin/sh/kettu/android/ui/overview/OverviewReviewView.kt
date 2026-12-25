@@ -343,6 +343,7 @@ private fun ReviewFilterPillRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
+        overscrollEffect = com.itos.coui.scroll.rememberCouiOverscrollEffect(),
     ) {
         items(chips, key = { it.first.name }) { (filter, label) ->
             val selected = filter == activeFilter

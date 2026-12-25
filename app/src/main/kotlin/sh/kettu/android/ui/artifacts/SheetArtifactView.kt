@@ -3,7 +3,7 @@ package sh.kettu.android.ui.artifacts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,7 +162,7 @@ internal fun SheetArtifactView(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .horizontalScroll(hScroll),
+                    .kettuCouiHorizontalScroll(hScroll),
             ) {
                 for (col in 0 until colCount) {
                     val isSelectedCol = selectedCell?.col == col
@@ -245,7 +245,7 @@ internal fun SheetArtifactView(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .horizontalScroll(hScroll),
+                            .kettuCouiHorizontalScroll(hScroll),
                     ) {
                         var col = 0
                         while (col < colCount) {
@@ -318,7 +318,7 @@ internal fun SheetArtifactView(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.subtle)
-                .horizontalScroll(rememberScrollState())
+                .kettuCouiHorizontalScroll(rememberScrollState())
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),

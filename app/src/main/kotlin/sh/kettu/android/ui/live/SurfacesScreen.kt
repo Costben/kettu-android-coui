@@ -22,7 +22,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -993,13 +993,15 @@ fun SurfacesPanelScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // `+` Add surface menu: New terminal + Devices on <Host>
+                        val addAnchor = rememberCouiMenuAnchor()
                         Box {
                             KettuTopBarIconButton(
                                 icon = KettuIcon.Plus,
                                 contentDescription = KettuStrings.t("New terminal"),
                                 onClick = { addMenuOpen = true },
-                                touchSize = 40.dp,
-                                iconSize = 17.dp,
+                                modifier = Modifier.couiMenuAnchor(addAnchor),
+                                touchSize = 48.dp,
+                                iconSize = 26.dp,
                                 tint = colors.ink,
                             )
                             val addMenuItems = buildList {
@@ -1078,6 +1080,7 @@ fun SurfacesPanelScreen(
                                 expanded = addMenuOpen,
                                 onDismissRequest = { addMenuOpen = false },
                                 items = addMenuItems,
+                                anchor = addAnchor,
                             )
                         }
 
@@ -1090,8 +1093,8 @@ fun SurfacesPanelScreen(
                                     contentDescription = KettuStrings.t("More"),
                                     onClick = { moreMenuOpen = true },
                                     modifier = Modifier.couiMenuAnchor(moreAnchor),
-                                    touchSize = 40.dp,
-                                    iconSize = 17.dp,
+                                    touchSize = 48.dp,
+                                    iconSize = 19.dp,
                                     tint = colors.ink,
                                 )
                                 val moreItems = buildList {
@@ -1244,7 +1247,7 @@ fun SurfacesPanelScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.app)
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1587,7 +1590,7 @@ fun SurfacesPanelScreen(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
+                                .kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

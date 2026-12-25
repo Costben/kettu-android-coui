@@ -8,7 +8,7 @@ import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1542,7 +1542,7 @@ private fun McpToolDiffSheet(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                                     ) {
                                         KettuTag(
                                             text = when (diff.kind) {
@@ -1706,7 +1706,7 @@ private fun McpActivitySheet(
                 placeholder = KettuStrings.t("Filter by tool name…"),
             )
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MarketFilterChip(
@@ -2044,7 +2044,7 @@ private fun McpAdvancedSettingsSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 listOf(
@@ -2109,7 +2109,7 @@ private fun McpAdvancedSettingsSheet(
                     ) {
                         val currentMode = server.runMode
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             listOf(

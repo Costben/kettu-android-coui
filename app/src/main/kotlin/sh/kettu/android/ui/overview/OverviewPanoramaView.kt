@@ -1118,7 +1118,10 @@ private fun PanoramaLiveWorkSection(
                 if (OverviewLiveJobKind.Session in distinctKinds) add(OverviewLiveJobKind.Session to KettuStrings.t("Sessions"))
                 if (OverviewLiveJobKind.Routine in distinctKinds) add(OverviewLiveJobKind.Routine to KettuStrings.t("Routines"))
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                overscrollEffect = com.itos.coui.scroll.rememberCouiOverscrollEffect(),
+            ) {
                 items(chips, key = { it.first?.name ?: "all" }) { (kind, label) ->
                     val active = selectedFilter == kind
                     Box(
@@ -1437,6 +1440,7 @@ private fun PanoramaDeliveriesSection(
         if (artifacts.isNotEmpty()) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                overscrollEffect = com.itos.coui.scroll.rememberCouiOverscrollEffect(),
             ) {
                 items(artifacts, key = { "${it.first}/${it.second.id}" }) { (hostId, art) ->
                     val kindLabel = when (art.kind) {

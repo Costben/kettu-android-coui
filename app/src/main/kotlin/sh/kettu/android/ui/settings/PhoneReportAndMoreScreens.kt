@@ -205,18 +205,22 @@ internal fun HelpSettingsSubScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        SettingsTopBar(title = KettuStrings.t("Help"), onBack = onBack)
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            SettingsTopBar(
+                title = KettuStrings.t("Help"),
+                onBack = onBack,
+                overlaid = true,
+                surfaceColor = colors.desk,
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // 1. 常见问题折叠手风琴卡片
@@ -436,18 +440,22 @@ internal fun WhatsNewSettingsSubScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        SettingsTopBar(title = KettuStrings.t("What's new"), onBack = onBack)
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            SettingsTopBar(
+                title = KettuStrings.t("What's new"),
+                onBack = onBack,
+                overlaid = true,
+                surfaceColor = colors.desk,
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(key = "whatsnew_current") {
@@ -566,18 +574,22 @@ internal fun AboutSettingsSubScreen(
         appendLine("Paired computers: ${ui.hosts.size}" + if (hostVersions.isNotEmpty()) " (host versions: ${hostVersions.joinToString(", ")})" else "")
     }.trim()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        SettingsTopBar(title = KettuStrings.t("About"), onBack = onBack)
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            SettingsTopBar(
+                title = KettuStrings.t("About"),
+                onBack = onBack,
+                overlaid = true,
+                surfaceColor = colors.desk,
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // 1. Official Kettu brand icon hero and version / build info
@@ -844,18 +856,22 @@ internal fun AcknowledgementsSettingsSubScreen(
         append("© 2026 Kettu")
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        SettingsTopBar(title = KettuStrings.t("Acknowledgements"), onBack = onBack)
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            SettingsTopBar(
+                title = KettuStrings.t("Acknowledgements"),
+                onBack = onBack,
+                overlaid = true,
+                surfaceColor = colors.desk,
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(key = "ack_licenses") {
@@ -932,18 +948,22 @@ fun LanguageScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        SettingsTopBar(title = KettuStrings.t("Language"), onBack = onBack)
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            SettingsTopBar(
+                title = KettuStrings.t("Language"),
+                onBack = onBack,
+                overlaid = true,
+                surfaceColor = colors.desk,
+            )
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "lang_cards") {
@@ -1288,35 +1308,38 @@ fun PhoneReportScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        SettingsTopBar(
-            title = KettuStrings.t("Report a problem"),
-            onBack = onBack,
-        )
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            SettingsTopBar(
+                title = KettuStrings.t("Report a problem"),
+                onBack = onBack,
+                overlaid = true,
+                surfaceColor = colors.desk,
+            )
+        },
+    ) { topOverlayPadding ->
         if (submittedReportId != null) {
             // 发送成功回执页（展示 KR-XXXXXX 编号与一键复制）
-            ReportSubmittedSuccessView(
-                reportId = submittedReportId!!,
-                hostReportId = submittedHostReportId.takeIf { it != submittedReportId },
-                onCopyId = { id ->
-                    clipboard.setText(AnnotatedString(id))
-                    app.showToast(KettuStrings.t("Copied"))
-                },
-                onDone = onBack,
-            )
-            return@Column
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
+                ReportSubmittedSuccessView(
+                    reportId = submittedReportId!!,
+                    hostReportId = submittedHostReportId.takeIf { it != submittedReportId },
+                    onCopyId = { id ->
+                        clipboard.setText(AnnotatedString(id))
+                        app.showToast(KettuStrings.t("Copied"))
+                    },
+                    onDone = onBack,
+                )
+            }
+            return@KettuBlurredOverlayScaffold
         }
 
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // 1. 问题描述输入卡片

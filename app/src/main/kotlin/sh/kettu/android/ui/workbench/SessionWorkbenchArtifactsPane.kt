@@ -123,41 +123,40 @@ fun SessionWorkbenchArtifactsPane(
         subtitle = projectName.takeIf { it.isNotBlank() },
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .navigationBarsPadding(),
-    ) {
-        if (!embedded) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        showTopBar = !embedded,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Artifacts"),
                 subtitle = projectName,
                 onBack = onBack,
             )
-        }
-
-        // Filter chips: This session (N) | In this project (N) (defaulting to In this project)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ArtifactScopeChip(
-                label = KettuStrings.t("This session"),
-                count = sessionArtifacts.size,
-                selected = scopeFilter == WorkbenchArtifactScope.ThisSession,
-                onClick = { scopeFilter = WorkbenchArtifactScope.ThisSession },
-            )
-            ArtifactScopeChip(
-                label = KettuStrings.t("In this project"),
-                count = projectArtifacts.size,
-                selected = scopeFilter == WorkbenchArtifactScope.InProject,
-                onClick = { scopeFilter = WorkbenchArtifactScope.InProject },
-            )
-        }
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Filter chips: This session (N) | In this project (N)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = topOverlayPadding + 10.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ArtifactScopeChip(
+                    label = KettuStrings.t("This session"),
+                    count = sessionArtifacts.size,
+                    selected = scopeFilter == WorkbenchArtifactScope.ThisSession,
+                    onClick = { scopeFilter = WorkbenchArtifactScope.ThisSession },
+                )
+                ArtifactScopeChip(
+                    label = KettuStrings.t("In this project"),
+                    count = projectArtifacts.size,
+                    selected = scopeFilter == WorkbenchArtifactScope.InProject,
+                    onClick = { scopeFilter = WorkbenchArtifactScope.InProject },
+                )
+            }
 
         when {
             loading -> {
@@ -213,6 +212,7 @@ fun SessionWorkbenchArtifactsPane(
                     }
                 }
             }
+        }
         }
     }
 }

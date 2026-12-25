@@ -264,24 +264,22 @@ fun OverviewDetailScreen(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (!embedded) {
-                SecondaryTopBar(
-                    title = if (node.isTask) KettuStrings.t("Task overview") else KettuStrings.t("Session overview"),
-                    subtitle = hostState.name,
-                    onBack = onBack,
-                )
-            }
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        showTopBar = !embedded,
+        topBar = {
+            SecondaryTopBar(
+                title = if (node.isTask) KettuStrings.t("Task overview") else KettuStrings.t("Session overview"),
+                subtitle = hostState.name,
+                onBack = onBack,
+            )
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 14.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "detail_hero") {
@@ -566,7 +564,6 @@ fun OverviewDetailScreen(
                     }
                 }
             }
-        }
 
         Column(
             modifier = Modifier
@@ -594,6 +591,7 @@ fun OverviewDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+        }
         }
     }
 

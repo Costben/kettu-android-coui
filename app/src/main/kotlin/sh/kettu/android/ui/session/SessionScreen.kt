@@ -23,7 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -174,17 +174,19 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LinkTapDecision
 import com.itos.coui.backdrop.couiBackdrop
-import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.topappbar.TopAppBarSurface
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
-import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.collectSessionProjectRoots
 import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -777,8 +779,10 @@ fun SessionScreen(
         remoteOutline.ifEmpty { localOutline }
     }
 
-    // Resolve LazyColumn index for an entry id, including top load-older header offset.
-    val topHeaderCount = if (sessionState.hasOlder) 1 else 0
+    // Resolve LazyColumn index for an entry id, including optional worktree and load-older headers.
+    val worktree = summary?.worktree
+    val showWorktreeStatusCard = worktree != null && worktree.state in setOf("setup", "setup-failed", "missing", "gone")
+    val topHeaderCount = (if (showWorktreeStatusCard) 1 else 0) + (if (sessionState.hasOlder) 1 else 0)
     fun findTimelineIndexForEntry(entryId: String): Int =
         findTranscriptIndexForEntry(
             items = timelineItems,
@@ -1155,7 +1159,6 @@ fun SessionScreen(
         if (pendingRequests.isEmpty()) botWorkDirectRestricted = false
     }
     val hasMultipleHosts = app.state.collectSliceAsState { it.hosts.size > 1 }.value
-    val worktree = summary?.worktree
 
     CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
     Box(
@@ -1212,16 +1215,49 @@ fun SessionScreen(
                         SessionOpenFailure(message = openFailure, onRetry = { sessionModel.open() })
                     }
                 } else if (timelineItems.isEmpty()) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = topChromeHeightDp, bottom = threadBottomPadding),
                     ) {
-                        EmptySessionPlaceholder(
-                            agentId = agentId,
-                            agentName = hostState.agents.firstOrNull { it.id == agentId }?.name ?: agentId,
-                            projectFolder = projectFolder,
-                        )
+                        if (showWorktreeStatusCard && worktree != null) {
+                            WorktreeStatusCard(
+                                worktree = worktree,
+                                busy = worktreeBusy,
+                                onRetry = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.retryWorktreeSetup(sessionRef.sessionId) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Retry failed")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                                onSkip = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.skipWorktreeSetup(sessionRef.sessionId) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Skip failed")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                                onViewLog = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.worktreeSetupLog(sessionRef.sessionId) }
+                                            .onSuccess { log -> worktreeLogText = log.ifBlank { KettuStrings.t("No setup log available.") } }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed to load log")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            EmptySessionPlaceholder(
+                                agentId = agentId,
+                                agentName = hostState.agents.firstOrNull { it.id == agentId }?.name ?: agentId,
+                                projectFolder = projectFolder,
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -1233,6 +1269,41 @@ fun SessionScreen(
                             bottom = threadBottomPadding,
                         ),
                     ) {
+                    // Worktree status scrolls naturally with the thread instead of blocking the viewport.
+                    if (showWorktreeStatusCard && worktree != null) {
+                        item(key = "worktree_status_header", contentType = "worktree_status") {
+                            WorktreeStatusCard(
+                                worktree = worktree,
+                                busy = worktreeBusy,
+                                onRetry = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.retryWorktreeSetup(sessionRef.sessionId) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Retry failed")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                                onSkip = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.skipWorktreeSetup(sessionRef.sessionId) }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Skip failed")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                                onViewLog = {
+                                    worktreeBusy = true
+                                    scope.launch {
+                                        runCatching { host.client.worktreeSetupLog(sessionRef.sessionId) }
+                                            .onSuccess { log -> worktreeLogText = log.ifBlank { KettuStrings.t("No setup log available.") } }
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed to load log")) }
+                                        worktreeBusy = false
+                                    }
+                                },
+                            )
+                        }
+                    }
+
                     // 顶部加载更早历史按钮
                     if (sessionState.hasOlder) {
                         item(key = "load_older_header", contentType = "load_older") {
@@ -1962,9 +2033,10 @@ fun SessionScreen(
                 }
             }
 
-            // Sibling 2: floating top chrome (COUI-Kit progressive-blur TopAppBarSurface + banners + PlanStrip)
+            // Sibling 2: floating top chrome (COUI-Kit progressive-blur TopAppBarSurface + floating glass pills + PlanStrip)
+            val titleMenuAnchor = rememberCouiMenuAnchor()
+            ProvideKettuCouiBackdrop(couiBackdrop) {
             CompositionLocalProvider(
-                LocalCouiContentBackdrop provides couiBackdrop,
                 LocalInsideCouiTopAppBarSurface provides true,
             ) {
                 Column(
@@ -1977,23 +2049,27 @@ fun SessionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onSizeChanged { topChromeHeightPx = it.height },
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         TopAppBarSurface(
                             modifier = Modifier.fillMaxWidth(),
                             backdrop = couiBackdrop,
                             gradientColor = colors.app,
-                            backgroundAlpha = topBarVeilAlpha.coerceAtLeast(0.92f),
+                            backgroundAlpha = topBarVeilAlpha,
                             dark = colors.isDark,
+                            useCouiBlur = true,
                         ) {
-                            SessionTopBar(
-                                app = app,
-                                currentHostId = host.id,
-                                currentSessionId = sessionRef.sessionId,
-                                title = title,
-                                subtitle = topBarSubtitle,
-                                isSubSession = !parentId.isNullOrBlank(),
-                                overlaid = true,
-                                titleMenu = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SessionTopBar(
+                                    app = app,
+                                    currentHostId = host.id,
+                                    currentSessionId = sessionRef.sessionId,
+                                    title = title,
+                                    subtitle = topBarSubtitle,
+                                    isSubSession = !parentId.isNullOrBlank(),
+                                    overlaid = true,
+                                    titleModifier = Modifier.couiMenuAnchor(titleMenuAnchor),
+                                    titleMenu = {
                                     val isUnread = summary?.isUnread == true
                                     val subSession = (summary?.parentId ?: view?.parentId) != null
                                     val branchCount = branchesResult?.branchCount ?: 0
@@ -2219,7 +2295,7 @@ fun SessionScreen(
                                         expanded = showTitleMenu,
                                         onDismissRequest = { showTitleMenu = false },
                                         items = menuItems,
-                                        anchor = null,
+                                        anchor = titleMenuAnchor,
                                         offset = androidx.compose.ui.unit.DpOffset(0.dp, 4.dp),
                                         maxHeight = titleMenuMaxHeight,
                                         headerText = title,
@@ -2260,9 +2336,26 @@ fun SessionScreen(
                                     null
                                 },
                             )
+                                AnimatedVisibility(
+                                    visible = sessionState.findOpen,
+                                    enter = expandVertically() + fadeIn(),
+                                    exit = shrinkVertically() + fadeOut(),
+                                ) {
+                                    SessionFindBar(
+                                        query = sessionState.findQuery,
+                                        matchIndex = findMatchIndex,
+                                        matchCount = findMatchIds.size,
+                                        searching = findingRemote,
+                                        onQueryChange = { sessionModel.updateFindQuery(it) },
+                                        onPrev = { jumpToFindMatch(findMatchIndex - 1) },
+                                        onNext = { jumpToFindMatch(findMatchIndex + 1) },
+                                        onClose = { sessionModel.toggleFind(false) },
+                                    )
+                                }
+                            }
                         }
 
-                        // Routine run context banner when opened from a scheduled routine's run
+                        // Routine run context capsule when opened from a scheduled routine's run
                         if (routineRun != null) {
                             RoutineRunBanner(
                                 runRef = routineRun,
@@ -2270,49 +2363,39 @@ fun SessionScreen(
                             )
                         }
 
-                        AnimatedVisibility(
-                            visible = sessionState.findOpen,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut(),
-                        ) {
-                            SessionFindBar(
-                                query = sessionState.findQuery,
-                                matchIndex = findMatchIndex,
-                                matchCount = findMatchIds.size,
-                                searching = findingRemote,
-                                onQueryChange = { sessionModel.updateFindQuery(it) },
-                                onPrev = { jumpToFindMatch(findMatchIndex - 1) },
-                                onNext = { jumpToFindMatch(findMatchIndex + 1) },
-                                onClose = { sessionModel.toggleFind(false) },
-                            )
-                        }
-
-                        // Bot attribution strip (clicking opens BotPage; actions live in BotWorkReadOnlyBar at bottom)
+                        // Floating COUI glass capsule for bot work attribution (actions live in bottom read-only bar)
                         if (isBotWorkSession && botSessionRef != null) {
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(colors.subtle)
-                                    .clickable { onNavigate(AppRoute.BotPage(botHomeHostId, botSessionRef.botId)) }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                BotWorkAttributionChip(
-                                    ref = botSessionRef,
-                                    sourceBadgeLabel = resolveBotSessionSourceLabel(botSessionRef, botHomeState.botRequests),
-                                )
-                                Text(
-                                    text = KettuStrings.t("Bot work session"),
-                                    style = KettuType.tag,
-                                    color = colors.ink3,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
+                                Row(
+                                    modifier = Modifier
+                                        .kettuCouiPressMotion()
+                                        .kettuCouiGlassCapsule(shadowElevation = 4.dp)
+                                        .clip(CouiCapsuleShape)
+                                        .clickable { onNavigate(AppRoute.BotPage(botHomeHostId, botSessionRef.botId)) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    BotWorkAttributionChip(
+                                        ref = botSessionRef,
+                                        sourceBadgeLabel = resolveBotSessionSourceLabel(botSessionRef, botHomeState.botRequests),
+                                    )
+                                    Text(
+                                        text = KettuStrings.t("Bot work session"),
+                                        style = KettuType.tag,
+                                        color = colors.ink2,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
+                                }
                             }
-                            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
                         }
 
                         if (!isOnline || elsewhereNames.isNotEmpty()) {
@@ -2370,38 +2453,6 @@ fun SessionScreen(
                                 }
                             }
                         }
-
-                        if (worktree != null && worktree.state in setOf("setup", "setup-failed", "missing", "gone")) {
-                            WorktreeStatusCard(
-                                worktree = worktree,
-                                busy = worktreeBusy,
-                                onRetry = {
-                                    worktreeBusy = true
-                                    scope.launch {
-                                        runCatching { host.client.retryWorktreeSetup(sessionRef.sessionId) }
-                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Retry failed")) }
-                                        worktreeBusy = false
-                                    }
-                                },
-                                onSkip = {
-                                    worktreeBusy = true
-                                    scope.launch {
-                                        runCatching { host.client.skipWorktreeSetup(sessionRef.sessionId) }
-                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Skip failed")) }
-                                        worktreeBusy = false
-                                    }
-                                },
-                                onViewLog = {
-                                    worktreeBusy = true
-                                    scope.launch {
-                                        runCatching { host.client.worktreeSetupLog(sessionRef.sessionId) }
-                                            .onSuccess { log -> worktreeLogText = log.ifBlank { KettuStrings.t("No setup log available.") } }
-                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Failed to load log")) }
-                                        worktreeBusy = false
-                                    }
-                                },
-                            )
-                        }
                     }
 
                     // Floating centered glass PlanStrip directly below the top bar chrome
@@ -2413,6 +2464,7 @@ fun SessionScreen(
                         )
                     }
                 }
+            }
             }
 
             // Sibling 3: floating bottom chrome overlay (centered JumpButton / WaitingBelowChip + glass tray)
@@ -3051,10 +3103,16 @@ private fun SessionFindBar(
     onClose: () -> Unit,
 ) {
     val colors = Palette.colors
-    Column(modifier = Modifier.fillMaxWidth().background(colors.subtle)) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .kettuCouiGlassCapsule(shadowElevation = 2.dp)
+                .clip(CouiCapsuleShape)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3112,7 +3170,6 @@ private fun SessionFindBar(
                     .padding(4.dp),
             )
         }
-        HorizontalDivider(color = colors.line, thickness = 0.5.dp)
     }
 }
 
@@ -3485,7 +3542,6 @@ private fun SessionTitleMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -3736,7 +3792,6 @@ private fun SessionPanelsGridSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -3818,7 +3873,6 @@ private fun WorktreeInspectRemoveSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -3986,7 +4040,6 @@ private fun SideChatSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -4036,7 +4089,7 @@ private fun SideChatSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .kettuCouiHorizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     agents.forEach { agent ->
@@ -4342,21 +4395,19 @@ private fun RoutineRunBanner(
     val runWhen = remember(runRef.runTime) {
         runRef.runTime?.let { formatRoutineBannerTime(it) }
     }
-    val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.app)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
-                .clip(shape)
-                .background(colors.card)
-                .border(0.5.dp, colors.line, shape)
+                .kettuCouiPressMotion()
+                .kettuCouiGlassCapsule(shadowElevation = 4.dp)
+                .clip(CouiCapsuleShape)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {

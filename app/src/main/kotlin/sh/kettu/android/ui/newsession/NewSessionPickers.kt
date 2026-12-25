@@ -1467,8 +1467,8 @@ private fun SheetHeaderRow(
             icon = KettuIcon.Close,
             contentDescription = KettuStrings.t("Close"),
             onClick = onClose,
-            touchSize = 40.dp,
-            iconSize = 16.dp,
+            touchSize = 48.dp,
+            iconSize = 19.dp,
             tint = colors.ink,
         )
     }

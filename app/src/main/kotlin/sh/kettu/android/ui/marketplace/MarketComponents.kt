@@ -84,7 +84,13 @@ import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.KettuTag
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonColors
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.layout.Divider as CouiDivider
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.SiteIconBadge
@@ -172,8 +178,8 @@ internal fun MarketTopBar(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = onBack,
-                touchSize = 40.dp,
-                iconSize = 18.dp,
+                touchSize = 48.dp,
+                iconSize = 19.dp,
                 tint = colors.ink,
             )
             Column(
@@ -261,24 +267,25 @@ internal fun MarketBlurredPage(
         ) {
             content(topBarHeightDp)
         }
-        CompositionLocalProvider(
-            LocalCouiContentBackdrop provides couiBackdrop,
-            LocalInsideCouiTopAppBarSurface provides true,
-        ) {
-            MarketTopBar(
-                title = title,
-                subtitle = subtitle,
-                onBack = onBack,
-                hostSwitcher = hostSwitcher,
-                trailing = trailing,
-                alignTitleStart = alignTitleStart,
-                showDivider = false,
-                useOwnBackdrop = true,
-                surfaceColor = surfaceColor,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .onSizeChanged { topBarHeightPx = it.height },
-            )
+        ProvideKettuCouiBackdrop(couiBackdrop) {
+            CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
+                MarketTopBar(
+                    title = title,
+                    subtitle = subtitle,
+                    onBack = onBack,
+                    hostSwitcher = hostSwitcher,
+                    trailing = trailing,
+                    alignTitleStart = alignTitleStart,
+                    showDivider = false,
+                    useOwnBackdrop = true,
+                    surfaceColor = surfaceColor,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .onSizeChanged { topBarHeightPx = it.height },
+                )
+            }
         }
     }
 }
@@ -320,8 +327,7 @@ internal fun MarketAvatarButton(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(colors.card)
-                    .border(0.5.dp, colors.line, CircleShape),
+                    .background(colors.card),
                 contentAlignment = Alignment.Center,
             ) {
                 KettuIconView(icon = KettuIcon.User, size = 18.dp, tint = colors.ink2)
@@ -385,7 +391,7 @@ internal fun MarketHostSwitchCapsule(
     }
     Box(
         modifier = Modifier
-            .kettuPressScale(pressedScale = 0.95f)
+            .kettuCouiPressMotion()
             .then(capsuleSurfaceModifier)
             .clickable(onClick = onClick),
     ) {
@@ -493,6 +499,7 @@ internal fun MarketIconButton(
     enabled: Boolean = true,
     tint: Color = Palette.colors.ink,
     size: Dp = 40.dp,
+    iconSize: Dp = 19.dp,
 ) {
     KettuTopBarIconButton(
         icon = icon,
@@ -501,8 +508,8 @@ internal fun MarketIconButton(
         modifier = modifier,
         enabled = enabled,
         visualSize = size,
-        touchSize = size.coerceAtLeast(40.dp),
-        iconSize = 18.dp,
+        touchSize = size.coerceAtLeast(48.dp),
+        iconSize = iconSize,
         tint = tint,
     )
 }
@@ -586,7 +593,7 @@ internal fun MarketIconTile(
     useInitialFallback: Boolean = false,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = CouiShape(cornerRadius, 2.2f)
     val bg = accentBackground ?: colors.subtle
     val tint = accentTint ?: colors.primaryInk
     val trimmedIcon = iconUrl?.trim()?.takeIf { it.isNotEmpty() }
@@ -609,8 +616,7 @@ internal fun MarketIconTile(
         modifier = Modifier
             .size(size)
             .clip(shape)
-            .background(bg)
-            .border(0.5.dp, colors.lineSubtle, shape),
+            .background(bg),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -695,12 +701,13 @@ internal fun MarketAttentionBar(
     onClick: () -> Unit,
 ) {
     val colors = Palette.colors
+    val barShape = CouiShape(14.dp, 2.2f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .kettuCouiPressMotion()
+            .clip(barShape)
             .background(colors.warningTint)
-            .border(0.5.dp, colors.warning.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -819,9 +826,9 @@ internal fun MarketRowItem(
 
 @Composable
 internal fun MarketCardDivider(startIndent: Dp = 14.dp) {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = startIndent),
-        thickness = 0.5.dp,
+    CouiDivider(
+        startIndent = startIndent,
+        endIndent = 14.dp,
         color = Palette.colors.lineSubtle,
     )
 }
@@ -830,17 +837,16 @@ internal fun MarketCardDivider(startIndent: Dp = 14.dp) {
 @Composable
 internal fun MarketBanner(text: String, tone: String = "danger") {
     val colors = Palette.colors
-    val (bg, border, fg) = when (tone) {
-        "warn" -> Triple(colors.warningTint, colors.warning.copy(alpha = 0.25f), colors.warning)
-        "info" -> Triple(colors.primaryBg, colors.control.copy(alpha = 0.25f), colors.primaryInk)
-        else -> Triple(colors.dangerTint, colors.dangerBorder, colors.dangerStrong)
+    val (bg, fg) = when (tone) {
+        "warn" -> colors.warningTint to colors.warning
+        "info" -> colors.primaryBg to colors.primaryInk
+        else -> colors.dangerTint to colors.dangerStrong
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CouiShape(14.dp, 2.2f))
             .background(bg)
-            .border(0.5.dp, border, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1110,32 +1116,30 @@ internal fun MarketTonalSmallButton(
     loading: Boolean = false,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(17.dp)
-    Surface(
-        modifier = Modifier
-            .kettuPressScale(pressedScale = 0.96f, enabled = enabled && !loading)
-            .height(34.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape)
-            .clickable(enabled = enabled && !loading, onClick = onClick),
-        shape = shape,
-        color = colors.control,
+    val interactive = enabled && !loading
+    CouiButton(
+        onClick = onClick,
+        modifier = Modifier.height(34.dp),
+        enabled = interactive,
+        dark = colors.isDark,
+        style = CouiButtonStyle.Primary,
+        colors = CouiButtonColors(
+            surface = colors.control,
+            content = Color.White,
+            disabledSurface = colors.control.copy(alpha = if (loading) 1f else 0.45f),
+            disabledContent = Color.White.copy(alpha = if (loading) 1f else 0.7f),
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (loading) {
-                DotMatrix(size = 13.dp, color = Color.White, animated = true)
-            } else {
-                Text(
-                    text = text,
-                    style = KettuType.buttonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
+        if (loading) {
+            DotMatrix(size = 13.dp, color = Color.White, animated = true)
+        } else {
+            Text(
+                text = text,
+                style = KettuType.buttonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = Color.White,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -1154,7 +1158,6 @@ internal fun MarketPillButton(
     loading: Boolean = false,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(24.dp)
     val bg = when (variant) {
         MarketPillButtonVariant.Primary -> colors.control
         MarketPillButtonVariant.Tonal -> colors.primaryBg
@@ -1165,37 +1168,40 @@ internal fun MarketPillButton(
         MarketPillButtonVariant.Tonal -> colors.primaryInk
         MarketPillButtonVariant.Plain -> colors.control
     }
+    val couiStyle = when (variant) {
+        MarketPillButtonVariant.Primary -> CouiButtonStyle.Primary
+        MarketPillButtonVariant.Tonal -> CouiButtonStyle.Secondary
+        MarketPillButtonVariant.Plain -> CouiButtonStyle.Transparent
+    }
     val interactive = enabled && !loading
-    Surface(
-        modifier = modifier
-            .kettuPressScale(pressedScale = 0.97f, enabled = interactive)
-            .height(48.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape)
-            .clickable(enabled = interactive, onClick = onClick),
-        shape = shape,
-        color = bg,
+    CouiButton(
+        onClick = onClick,
+        modifier = modifier.height(48.dp),
+        enabled = interactive,
+        dark = colors.isDark,
+        style = couiStyle,
+        colors = CouiButtonColors(
+            surface = bg,
+            content = fg,
+            disabledSurface = bg.copy(alpha = if (loading) bg.alpha else bg.alpha * 0.45f),
+            disabledContent = fg.copy(alpha = if (loading) fg.alpha else fg.alpha * 0.45f),
+        ),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (loading) {
-                DotMatrix(size = 16.dp, color = fg, animated = true)
-                Spacer(Modifier.width(8.dp))
-            } else if (icon != null) {
-                KettuIconView(icon = icon, size = 18.dp, tint = fg)
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                text = text,
-                style = KettuType.button.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (loading) {
+            DotMatrix(size = 16.dp, color = fg, animated = true)
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
+            KettuIconView(icon = icon, size = 18.dp, tint = fg)
+            Spacer(Modifier.width(6.dp))
         }
+        Text(
+            text = text,
+            style = KettuType.button.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1486,7 +1492,7 @@ internal fun MarketRadioRow(
     }
 }
 
-/** Android ModalBottomSheet header: leading circular X close button and centered title/subtitle. */
+/** COUI-styled ModalBottomSheet header: leading circular X close button and centered title/subtitle. */
 @Composable
 internal fun MarketSheetHeader(
     title: String,
@@ -1498,21 +1504,21 @@ internal fun MarketSheetHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
-            .height(if (subtitleContent != null) 54.dp else 44.dp),
+            .height(if (subtitleContent != null) 54.dp else 48.dp),
     ) {
         KettuTopBarIconButton(
             icon = KettuIcon.Close,
             contentDescription = KettuStrings.t("Close"),
             onClick = onClose,
-            touchSize = 40.dp,
-            iconSize = 16.dp,
+            touchSize = 48.dp,
+            iconSize = 19.dp,
             tint = colors.ink,
             modifier = Modifier.align(Alignment.CenterStart),
         )
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 44.dp),
+                .padding(horizontal = 52.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (title.isNotEmpty()) {

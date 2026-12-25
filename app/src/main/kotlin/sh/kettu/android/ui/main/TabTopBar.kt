@@ -89,6 +89,7 @@ import sh.kettu.android.ui.common.GlassGroup
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.rememberKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.Motion
 import sh.kettu.android.ui.common.PlainTextField
@@ -310,7 +311,7 @@ private fun CouiTabTopBar(
 ) {
     val colors = Palette.colors
     val dark = colors.isDark
-    val backdrop = LocalCouiContentBackdrop.current ?: rememberCouiBackdrop()
+    val backdrop = LocalCouiContentBackdrop.current ?: rememberKettuCouiBackdrop(surfaceColor)
     val searchState = rememberCouiTopAppBarSearchState(expanded = searchOpen)
     var focusPending by rememberKeptLive("topBar:searchFocus") { false }
     val focusManager = LocalFocusManager.current
@@ -638,12 +639,11 @@ private fun YouButton(app: AppModel, enabled: Boolean = true, onClick: () -> Uni
     val status by app.account.status.collectAsState()
     val profile = status.accountOrNull?.profile
     val label = KettuStrings.t("You")
-    val press = remember { MutableInteractionSource() }
     Box(
         Modifier
             .visualFootprintWithTouchOutset(visual = BarSpec.TopBarPillHeight, touch = BarSpec.GroupCell)
-            .clickable(press, null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .kettuPressScale(pressedScale = 0.94f, enabled = enabled, interactionSource = press)
+            .kettuCouiPressMotion(enabled = enabled)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         Alignment.Center,
     ) {

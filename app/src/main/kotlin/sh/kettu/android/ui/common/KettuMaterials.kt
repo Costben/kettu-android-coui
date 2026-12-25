@@ -19,6 +19,10 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -92,6 +96,7 @@ import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.rememberCouiPressMotion
+import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.topappbar.CouiToolbarStyle
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
@@ -195,6 +200,10 @@ fun KettuBlurredTopBarContainer(
     hazeState: HazeState? = null,
     content: @Composable () -> Unit,
 ) {
+    if (LocalInsideCouiTopAppBarSurface.current) {
+        Box(modifier = modifier) { content() }
+        return
+    }
     val colors = Palette.colors
     val liveBackdrop = LocalCouiContentBackdrop.current
     val fallbackBackdrop = rememberCouiBackdrop()
@@ -602,6 +611,7 @@ private fun KettuLegacyGlassIconButton(
                         shape = CouiShape(visualSize / 2, 2f),
                         material = circleMat,
                         shadow = circleShadow,
+                        foregroundComposition = true,
                     )
                     .indication(interactionSource = interactionSource, indication = indication)
             } else {
@@ -942,7 +952,7 @@ enum class KettuRaise {
 }
 
 private val DarkSurfaceGlassTint = Color(0xFF242428)
-private val BadgePillShape = RoundedCornerShape(999.dp)
+private val BadgePillShape = CouiCapsuleShape
 private val GlassBadgeTextStyle: androidx.compose.ui.text.TextStyle
     @Composable get() = KettuType.tag.copy(
         fontSize = 9.5.sp,
@@ -1065,6 +1075,77 @@ fun Modifier.kettuCouiPressMotion(enabled: Boolean = true): Modifier {
             scaleY = s
         }
         .couiPressMotion(press, enabled = enabled)
+}
+
+/**
+ * Shared ColorOS 17 / COUI-Kit overlaid progressive-blur page scaffold:
+ * renders [content] inside an opaque-grounded [CouiBackdrop] sibling and overlays [topBar]
+ * inside [ProvideKettuCouiBackdrop] + [LocalInsideCouiTopAppBarSurface] + [TopAppBarSurface]
+ * (`useCouiBlur = true`), passing the measured top chrome height to [content].
+ */
+@Composable
+fun KettuBlurredOverlayScaffold(
+    surfaceColor: Color = Palette.colors.app,
+    backgroundAlpha: Float = 0.86f,
+    showTopBar: Boolean = true,
+    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit,
+    overlayContent: (@Composable BoxScope.() -> Unit)? = null,
+    content: @Composable (topOverlayPadding: Dp) -> Unit,
+) {
+    if (!showTopBar) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(surfaceColor),
+        ) {
+            content(0.dp)
+            overlayContent?.invoke(this)
+        }
+        return
+    }
+    val colors = Palette.colors
+    val density = LocalDensity.current
+    val couiBackdrop = rememberKettuCouiBackdrop(surfaceColor)
+    val statusTop = rememberTopSafeInsetDp()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = if (topBarHeightPx > 0) {
+        with(density) { topBarHeightPx.toDp() }
+    } else {
+        statusTop + 54.dp
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(surfaceColor),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .couiBackdrop(couiBackdrop)
+                .background(surfaceColor),
+        ) {
+            content(topBarHeightDp)
+        }
+        ProvideKettuCouiBackdrop(couiBackdrop) {
+            CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
+                TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { topBarHeightPx = it.height },
+                    backdrop = couiBackdrop,
+                    gradientColor = surfaceColor,
+                    backgroundAlpha = backgroundAlpha,
+                    dark = colors.isDark,
+                    useCouiBlur = true,
+                ) {
+                    topBar()
+                }
+                overlayContent?.invoke(this@Box)
+            }
+        }
+    }
 }
 
 /**
@@ -1242,7 +1323,7 @@ fun Modifier.kettuGlass(
 @Composable
 fun Modifier.kettuRaised(
     raise: KettuRaise = KettuRaise.Card,
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = CouiShape(14.dp, 2.2f),
     fill: Color = Color.Unspecified,
     borderColor: Color = Color.Unspecified,
 ): Modifier {

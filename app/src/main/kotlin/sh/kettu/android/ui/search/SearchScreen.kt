@@ -5,7 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +60,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.topappbar.TopAppBarSurface
+import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
+import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
+import sh.kettu.android.ui.common.rememberKettuCouiBackdrop
+import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -268,21 +275,23 @@ internal fun SearchResultsBody(
     session: KettuSearchSession,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
 ) {
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
-    Column(modifier) {
+    LazyColumn(
+        modifier,
+        list,
+        overscrollEffect = rememberCouiOverscrollEffect(),
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 30.dp),
+    ) {
         if (session.trimmed.isNotEmpty()) {
-            ScopeChips(session.results, session.scope, session.onPickScope)
+            item("scope_chips") {
+                ScopeChips(session.results, session.scope, session.onPickScope)
+            }
         }
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            list,
-            overscrollEffect = rememberCouiOverscrollEffect(),
-            contentPadding = PaddingValues(bottom = bottomPadding + 30.dp),
-        ) {
-            if (session.trimmed.isEmpty()) {
+        if (session.trimmed.isEmpty()) {
                 val recent = recentItems(session.opened, session.hosts, session.artifacts, session.routines)
                 if (recent.isNotEmpty()) {
                     item("recent") { SectionTitle(KettuStrings.t("Recent"), top = FirstTitle) }
@@ -321,7 +330,6 @@ internal fun SearchResultsBody(
                 )
             }
         }
-    }
 }
 
 /**
@@ -417,32 +425,59 @@ fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Un
         runCatching { field.requestFocus() }
     }
     val bottom = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
-    Column(Modifier.fillMaxSize().background(Palette.colors.app).topSafeInsetPadding()) {
-        Row(
-            Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchField(
-                query,
-                { query = it },
-                KettuStrings.t("Search"),
-                Modifier.weight(1f),
-                Modifier.focusRequester(field),
-            ) {
-                session.onRememberQuery()
-                focus.clearFocus()
-            }
-            CancelButton {
-                focus.clearFocus()
-                onBack()
-            }
-        }
+    val colors = Palette.colors
+    val couiBackdrop = rememberKettuCouiBackdrop(colors.app)
+    val topOverlayPadding = rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp + 4.dp
+    Box(Modifier.fillMaxSize().background(colors.app)) {
         SearchResultsBody(
             session = session,
             bottomPadding = bottom,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            topPadding = topOverlayPadding,
+            modifier = Modifier
+                .fillMaxSize()
+                .couiBackdrop(couiBackdrop)
+                .background(colors.app),
         )
+        ProvideKettuCouiBackdrop(couiBackdrop) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides true,
+            ) {
+                TopAppBarSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(),
+                    backdrop = couiBackdrop,
+                    gradientColor = colors.app,
+                    dark = colors.isDark,
+                    useCouiBlur = true,
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .topSafeInsetPadding()
+                            .defaultMinSize(minHeight = PHONE_TOP_BAR_HEIGHT_DP.dp)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SearchField(
+                            query,
+                            { query = it },
+                            KettuStrings.t("Search"),
+                            Modifier.weight(1f),
+                            Modifier.focusRequester(field),
+                        ) {
+                            session.onRememberQuery()
+                            focus.clearFocus()
+                        }
+                        CancelButton {
+                            focus.clearFocus()
+                            onBack()
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -477,7 +512,7 @@ private fun ScopeChips(results: SearchResults, scope: SearchScope, onPick: (Sear
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .kettuCouiHorizontalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)
             .animateContentSize(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -704,14 +704,14 @@ fun BotFormSectionCard(
                 headerTrailing?.invoke()
             }
         }
-        Surface(
+        sh.kettu.android.ui.common.KettuCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.card,
-            border = BorderStroke(0.5.dp, colors.line),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth(), content = content)
-        }
+            backgroundColor = colors.card,
+            borderColor = Color.Transparent,
+            cornerRadius = 20.dp,
+            padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            content = content,
+        )
         if (!footer.isNullOrBlank()) {
             Text(
                 text = footer,

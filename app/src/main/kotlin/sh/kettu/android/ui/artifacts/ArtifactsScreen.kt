@@ -23,7 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import android.os.Build
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.ui.draw.drawWithContent
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
@@ -53,6 +53,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -690,8 +691,8 @@ fun ArtifactsTabScreen(
                                     icon = KettuIcon.Back,
                                     contentDescription = KettuStrings.t("Back"),
                                     onClick = { showRecentlyDeleted = false },
-                                    touchSize = 40.dp,
-                                    iconSize = 18.dp,
+                                    touchSize = 48.dp,
+                                    iconSize = 19.dp,
                                     tint = colors.ink,
                                 )
                                 Spacer(Modifier.width(10.dp))
@@ -1212,6 +1213,7 @@ fun ArtifactsTabScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -1350,6 +1352,7 @@ fun ArtifactsTabScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -2671,7 +2674,7 @@ private fun ArtifactFilterBar(
                                         drawRect(Brush.horizontalGradient(listOf(Color.Transparent, colors.app), startX = size.width - fade))
                                     }
                                 }
-                                .horizontalScroll(scroll)
+                                .kettuCouiHorizontalScroll(scroll)
                                 .padding(start = 16.dp, end = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {

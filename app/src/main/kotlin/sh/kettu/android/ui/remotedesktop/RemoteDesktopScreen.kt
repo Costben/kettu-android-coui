@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.itos.coui.switch.CouiSwitchDefaults
 import com.itos.coui.switch.Switch as CouiSwitch
 import sh.kettu.android.ui.common.KettuCouiMenuItem
+import com.itos.coui.menu.couiMenuAnchor
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -468,11 +469,13 @@ fun RemoteDesktopScreen(
 
                 // Multi-display switcher pill (shown when host has > 1 display).
                 if (session.displays.size > 1) {
+                    val displayMenuAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
                     Box {
                         val activeNumber = (session.displays.indexOfFirst { it.index == session.activeDisplayIndex }
                             .takeIf { it >= 0 } ?: 0) + 1
                         Row(
                             modifier = Modifier
+                                .couiMenuAnchor(displayMenuAnchor)
                                 .clip(CircleShape)
                                 .background(HudGlassBg)
                                 .border(0.75.dp, HudGlassBorder, CircleShape)
@@ -492,6 +495,7 @@ fun RemoteDesktopScreen(
                         KettuCouiMoreMenu(
                             expanded = showDisplayMenu,
                             onDismissRequest = { showDisplayMenu = false },
+                            anchor = displayMenuAnchor,
                             showSelectionCheckmark = true,
                             items = session.displays.mapIndexed { idx, display ->
                                 val isSelected = display.index == session.activeDisplayIndex

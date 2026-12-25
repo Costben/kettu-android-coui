@@ -15,7 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +87,7 @@ import sh.kettu.android.ui.common.DustPart
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.LocalDustCoordinator
@@ -249,157 +250,154 @@ fun ArchivedSessionsRedesignScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        ThemeBackgroundLayer(region = KettuThemeBackgroundRegion.WINDOW)
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar
-            Column(
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .topSafeInsetPadding(),
+                    .topSafeInsetPadding()
+                    .height(54.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
+                if (selecting) {
+                    TextButton(onClick = ::exitSelection) {
+                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
+                    }
+                } else {
+                    SessionBackButton(otherWaitingCount = 0, onClick = onBack)
+                }
+
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .weight(1f)
+                        .padding(horizontal = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (selecting) {
-                        TextButton(onClick = ::exitSelection) {
-                            Text(KettuStrings.t("Cancel"), color = colors.ink2)
-                        }
-                    } else {
-                        SessionBackButton(otherWaitingCount = 0, onClick = onBack)
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = if (selecting) {
-                                if (activeSelectedIds.isNotEmpty()) {
-                                    KettuStrings.tf("%d selected", activeSelectedIds.size)
-                                } else {
-                                    KettuStrings.t("Select sessions")
-                                }
+                    Text(
+                        text = if (selecting) {
+                            if (activeSelectedIds.isNotEmpty()) {
+                                KettuStrings.tf("%d selected", activeSelectedIds.size)
                             } else {
-                                KettuStrings.t("Archived sessions")
-                            },
-                            style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                            color = colors.ink,
-                            maxLines = 1,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            HostSystemIcon(system = hostState.platform, size = 11.dp, tint = colors.ink3)
-                            val countSuffix = when {
-                                selecting -> when (val pf = projectFilter) {
-                                    ArchivedProjectFilter.All -> null
-                                    ArchivedProjectFilter.NoProject -> KettuStrings.t("No project")
-                                    is ArchivedProjectFilter.Project -> hostState.projectName(pf.path)
-                                }
-                                hasActiveFilter -> KettuStrings.tf("%d matches", shown.size)
-                                else -> allArchived.size.toString()
+                                KettuStrings.t("Select sessions")
                             }
-                            Text(
-                                text = if (countSuffix != null) "${hostState.name} · $countSuffix" else hostState.name,
-                                style = KettuType.tag,
-                                color = colors.ink3,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        } else {
+                            KettuStrings.t("Archived sessions")
+                        },
+                        style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = colors.ink,
+                        maxLines = 1,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        HostSystemIcon(system = hostState.platform, size = 11.dp, tint = colors.ink3)
+                        val countSuffix = when {
+                            selecting -> when (val pf = projectFilter) {
+                                ArchivedProjectFilter.All -> null
+                                ArchivedProjectFilter.NoProject -> KettuStrings.t("No project")
+                                is ArchivedProjectFilter.Project -> hostState.projectName(pf.path)
+                            }
+                            hasActiveFilter -> KettuStrings.tf("%d matches", shown.size)
+                            else -> allArchived.size.toString()
                         }
-                    }
-
-                    if (selecting) {
-                        val allSelected = shown.isNotEmpty() && activeSelectedIds.size == shown.size
-                        TextButton(
-                            enabled = shown.isNotEmpty(),
-                            onClick = {
-                                selectedIds = if (allSelected) emptySet() else shown.map { it.id }.toSet()
-                            },
-                        ) {
-                            Text(
-                                text = if (allSelected) KettuStrings.t("None") else KettuStrings.t("All"),
-                                color = if (shown.isNotEmpty()) colors.primaryInk else colors.faint,
-                            )
-                        }
-                    } else if (allArchived.isNotEmpty()) {
-                        TextButton(
-                            onClick = {
-                                selectedIds = emptySet()
-                                selecting = true
-                            },
-                        ) {
-                            Text(KettuStrings.t("Select"), color = colors.primaryInk)
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.width(48.dp))
+                        Text(
+                            text = if (countSuffix != null) "${hostState.name} · $countSuffix" else hostState.name,
+                            style = KettuType.tag,
+                            color = colors.ink3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-            }
 
-            // Search bar
+                if (selecting) {
+                    val allSelected = shown.isNotEmpty() && activeSelectedIds.size == shown.size
+                    TextButton(
+                        enabled = shown.isNotEmpty(),
+                        onClick = {
+                            selectedIds = if (allSelected) emptySet() else shown.map { it.id }.toSet()
+                        },
+                    ) {
+                        Text(
+                            text = if (allSelected) KettuStrings.t("None") else KettuStrings.t("All"),
+                            color = if (shown.isNotEmpty()) colors.primaryInk else colors.faint,
+                        )
+                    }
+                } else if (allArchived.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            selectedIds = emptySet()
+                            selecting = true
+                        },
+                    ) {
+                        Text(KettuStrings.t("Select"), color = colors.primaryInk)
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(48.dp))
+                }
+            }
+        },
+        overlayContent = {
+            if (selecting) {
+                val count = activeSelectedIds.size
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .kettuCouiGlassCapsule(shadowElevation = 8.dp, cornerRadius = 24.dp, continuousCorners = true)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = KettuStrings.tf("%d selected", count),
+                        style = KettuType.buttonSmall,
+                        color = colors.ink2,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KettuButton(
+                        text = if (count > 0) KettuStrings.tf("Restore %d", count) else KettuStrings.t("Restore"),
+                        style = KettuButtonStyle.Subtle,
+                        compact = true,
+                        enabled = online && count > 0,
+                        onClick = {
+                            val ids = activeSelectedIds.toList()
+                            exitSelection()
+                            restoreSessions(ids)
+                        },
+                    )
+                    KettuButton(
+                        text = if (count > 0) KettuStrings.tf("Delete %d", count) else KettuStrings.t("Delete"),
+                        style = KettuButtonStyle.Danger,
+                        compact = true,
+                        enabled = online && count > 0,
+                        onClick = { confirmingBatchDelete = true },
+                    )
+                }
+            }
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+        ThemeBackgroundLayer(region = KettuThemeBackgroundRegion.WINDOW)
+        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
+            // Search bar (borderless COUI SearchBar)
             if (allArchived.isNotEmpty()) {
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.card,
-                    border = BorderStroke(0.5.dp, colors.line),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        KettuIconView(icon = KettuIcon.Search, size = 15.dp, tint = colors.ink3)
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = KettuStrings.tf("Search %d archived", allArchived.size),
-                                    style = KettuType.facts,
-                                    color = colors.faint,
-                                    maxLines = 1,
-                                )
-                            }
-                            PlainTextField(
-                                name = "search",
-                                value = query,
-                                onValueChange = { query = it },
-                                singleLine = true,
-                                textStyle = KettuType.facts.copy(color = colors.ink),
-                                cursorBrush = SolidColor(colors.control),
-                                modifier = Modifier.fillMaxWidth().focusRequester(typing),
-                            )
-                        }
-                        if (query.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.subtle)
-                                    .clearsField(typing) { query = "" },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                KettuIconView(icon = KettuIcon.Close, size = 11.dp, tint = colors.ink3)
-                            }
-                        }
-                    }
+                    sh.kettu.android.ui.common.KettuSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = KettuStrings.tf("Search %d archived", allArchived.size),
+                        surfaceColor = colors.app,
+                    )
                 }
             }
 
@@ -408,7 +406,7 @@ fun ArchivedSessionsRedesignScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .kettuCouiHorizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -680,54 +678,6 @@ fun ArchivedSessionsRedesignScreen(
                 }
             }
         }
-
-        // Batch floating bottom action bar in Select mode
-        if (selecting) {
-            val count = activeSelectedIds.size
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = colors.card.copy(alpha = 0.96f),
-                border = BorderStroke(0.5.dp, colors.line),
-                shadowElevation = 10.dp,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = KettuStrings.tf("%d selected", count),
-                        style = KettuType.buttonSmall,
-                        color = colors.ink2,
-                        modifier = Modifier.weight(1f),
-                    )
-                    KettuButton(
-                        text = if (count > 0) KettuStrings.tf("Restore %d", count) else KettuStrings.t("Restore"),
-                        style = KettuButtonStyle.Subtle,
-                        compact = true,
-                        enabled = online && count > 0,
-                        onClick = {
-                            val ids = activeSelectedIds.toList()
-                            exitSelection()
-                            restoreSessions(ids)
-                        },
-                    )
-                    KettuButton(
-                        text = if (count > 0) KettuStrings.tf("Delete %d", count) else KettuStrings.t("Delete"),
-                        style = KettuButtonStyle.Danger,
-                        compact = true,
-                        enabled = online && count > 0,
-                        onClick = { confirmingBatchDelete = true },
-                    )
-                }
-            }
         }
     }
 

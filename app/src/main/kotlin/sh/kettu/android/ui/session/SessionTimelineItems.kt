@@ -12,7 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1406,7 +1406,7 @@ internal fun ToolCallCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         tool.locations.forEach { loc ->
@@ -2270,7 +2270,7 @@ internal fun AgentReplyBlock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 entry.attachments.forEach { ref ->
@@ -3318,8 +3318,8 @@ internal fun WorktreeStatusCard(
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp),
         backgroundColor = bg,
-        borderColor = if (isFailed) colors.dangerBorder else colors.line,
-        cornerRadius = 14.dp,
+        borderColor = Color.Transparent,
+        cornerRadius = 16.dp,
         padding = PaddingValues(12.dp),
     ) {
         SelectionContainer {
@@ -3856,7 +3856,7 @@ internal fun TaskDeliveryCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -4728,16 +4728,9 @@ private fun RequestTimelineCardFrame(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp)
-            .then(
-                if (isWaiting) {
-                    Modifier.border(1.dp, colors.attRing, RoundedCornerShape(14.dp))
-                } else {
-                    Modifier
-                },
-            )
             .then(if (onFocusPending != null) Modifier.clickable(onClick = onFocusPending) else Modifier),
         backgroundColor = colors.card,
-        borderColor = if (isWaiting) colors.attRing else colors.line,
+        borderColor = if (isWaiting) colors.attRing else Color.Transparent,
         cornerRadius = 14.dp,
         padding = PaddingValues(12.dp),
     ) {

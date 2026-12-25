@@ -6,7 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -369,13 +369,11 @@ fun ChangesPanelScreen(
         ),
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .navigationBarsPadding(),
-    ) {
-        if (!embedded) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        showTopBar = !embedded,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Changes"),
                 subtitle = projectName,
@@ -386,15 +384,16 @@ fun ChangesPanelScreen(
                         contentDescription = KettuStrings.t("Refresh"),
                         onClick = { scope.launch { loadAll(silent = false) } },
                         loading = loading && currentStatus != null,
-                        touchSize = 40.dp,
-                        iconSize = 16.dp,
+                        touchSize = 48.dp,
+                        iconSize = 19.dp,
                         tint = colors.ink,
                     )
                 },
             )
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
                 loading && currentStatus == null -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -453,7 +452,7 @@ fun ChangesPanelScreen(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 10.dp,
+                            top = topOverlayPadding + 10.dp,
                             bottom = 24.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -665,6 +664,7 @@ fun ChangesPanelScreen(
                 copied = copiedContinue,
                 onPerform = ::performStepAction,
             )
+        }
         }
     }
 
@@ -987,72 +987,71 @@ fun DiffViewerScreen(
             .ifEmpty { projectPath.substringAfterLast('/') }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .navigationBarsPadding(),
-    ) {
-        SecondaryTopBar(
-            title = FilePath.name(currentPath),
-            subtitle = subtitle,
-            onBack = onBack,
-            trailing = {
-                if (allChangedFiles.size > 1 && currentIndex >= 0) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SecondaryTopBar(
+                    title = FilePath.name(currentPath),
+                    subtitle = subtitle,
+                    onBack = onBack,
+                    trailing = {
+                        if (allChangedFiles.size > 1 && currentIndex >= 0) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val canPrev = currentIndex > 0
+                                val canNext = currentIndex < allChangedFiles.lastIndex
+                                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                    icon = KettuIcon.ChevronUp,
+                                    contentDescription = KettuStrings.t("Previous"),
+                                    enabled = canPrev,
+                                    onClick = { currentPath = allChangedFiles[currentIndex - 1].path },
+                                    touchSize = 48.dp,
+                                    iconSize = 19.dp,
+                                    tint = if (canPrev) colors.ink else colors.disabled,
+                                )
+                                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                    icon = KettuIcon.ChevronDown,
+                                    contentDescription = KettuStrings.t("Next"),
+                                    enabled = canNext,
+                                    onClick = { currentPath = allChangedFiles[currentIndex + 1].path },
+                                    touchSize = 48.dp,
+                                    iconSize = 19.dp,
+                                    tint = if (canNext) colors.ink else colors.disabled,
+                                )
+                            }
+                        }
+                    },
+                )
+                // Compact status + line counts strip inside progressive-blur chrome
+                if (diff != null || currentFile != null) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(sh.kettu.android.ui.common.KETTU_TOP_BAR_ACTION_GAP),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        val canPrev = currentIndex > 0
-                        val canNext = currentIndex < allChangedFiles.lastIndex
-                        sh.kettu.android.ui.common.KettuTopBarIconButton(
-                            icon = KettuIcon.ChevronUp,
-                            contentDescription = KettuStrings.t("Previous"),
-                            enabled = canPrev,
-                            onClick = { currentPath = allChangedFiles[currentIndex - 1].path },
-                            touchSize = 40.dp,
-                            iconSize = 16.dp,
-                            tint = if (canPrev) colors.ink else colors.disabled,
-                        )
-                        sh.kettu.android.ui.common.KettuTopBarIconButton(
-                            icon = KettuIcon.ChevronDown,
-                            contentDescription = KettuStrings.t("Next"),
-                            enabled = canNext,
-                            onClick = { currentPath = allChangedFiles[currentIndex + 1].path },
-                            touchSize = 40.dp,
-                            iconSize = 16.dp,
-                            tint = if (canNext) colors.ink else colors.disabled,
-                        )
+                        currentFile?.let { f ->
+                            GitStatusBadge(status = f.status)
+                            Text(
+                                text = changeStatusLabel(f.status),
+                                style = KettuType.facts,
+                                color = colors.ink3,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (diff != null) {
+                            DiffCountsView(insertions = diff.insertions, deletions = diff.deletions)
+                        }
                     }
                 }
-            },
-        )
-
-        // Compact status + line counts header strip
-        if (diff != null || currentFile != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.subtle)
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                currentFile?.let { f ->
-                    GitStatusBadge(status = f.status)
-                    Text(
-                        text = changeStatusLabel(f.status),
-                        style = KettuType.facts,
-                        color = colors.ink3,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                if (diff != null) {
-                    DiffCountsView(insertions = diff.insertions, deletions = diff.deletions)
-                }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
+        },
+    ) { topOverlayPadding ->
 
         when {
             loading -> {
@@ -1104,8 +1103,8 @@ fun DiffViewerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(colors.codeBlock)
-                            .horizontalScroll(hScroll),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                            .kettuCouiHorizontalScroll(hScroll),
+                        contentPadding = PaddingValues(top = topOverlayPadding + 8.dp, bottom = 8.dp),
                     ) {
                         diff.hunks.forEachIndexed { hunkIdx, hunk ->
                             val gap = diff.gapBefore(hunkIdx)
@@ -2366,7 +2365,7 @@ private fun CreatePullRequestModalSheet(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = KettuStrings.t("Base"), style = KettuType.section, color = colors.ink3)
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     baseChoices.forEach { b ->

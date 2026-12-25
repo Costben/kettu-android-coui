@@ -132,6 +132,7 @@ import sh.kettu.android.ui.common.rememberKettuTopBarGlassMaterial
 import sh.kettu.android.ui.common.rememberKettuTopBarGlassShadow
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalDustCoordinator
 import sh.kettu.android.ui.common.LocalKettuHazeState
@@ -710,19 +711,20 @@ fun ProjectPageScreen(
                 }
 
                 // Overlaid COUI-Kit top bar with progressive blur & COUI-Kit TopAppBarButton actions
-                CompositionLocalProvider(
-                    LocalCouiContentBackdrop provides couiBackdrop,
-                    LocalInsideCouiTopAppBarSurface provides true,
-                ) {
-                    TopAppBarSurface(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(),
-                        backdrop = couiBackdrop,
-                        gradientColor = colors.app,
-                        backgroundAlpha = topBarVeilAlpha.coerceAtLeast(0.92f),
-                        dark = colors.isDark,
+                ProvideKettuCouiBackdrop(couiBackdrop) {
+                    CompositionLocalProvider(
+                        LocalInsideCouiTopAppBarSurface provides true,
                     ) {
+                        TopAppBarSurface(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(),
+                            backdrop = couiBackdrop,
+                            gradientColor = colors.app,
+                            backgroundAlpha = topBarVeilAlpha,
+                            dark = colors.isDark,
+                            useCouiBlur = true,
+                        ) {
                         ProjectTopBar(
                             app = app,
                             hostId = host.id,
@@ -813,6 +815,7 @@ fun ProjectPageScreen(
                                 .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         )
+                    }
                     }
                 }
             }
@@ -2345,82 +2348,78 @@ fun ProjectWorktreeSettingsScreen(
 
     val fieldsDisabled = loaded == null || !allowed || saving || !online
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .topSafeInsetPadding()
-            .navigationBarsPadding(),
-    ) {
-        // Top bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SessionBackButton(otherWaitingCount = 0, onClick = onBack)
-            Column(
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
+                    .topSafeInsetPadding()
+                    .height(54.dp)
                     .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = KettuStrings.t("Worktree settings"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                    maxLines = 1,
-                )
-                Text(
-                    text = project?.name ?: hostState.projectName(projectPath),
-                    style = KettuType.tag,
-                    color = colors.ink3,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (allowed && loaded != null) {
-                if (saving) {
-                    DotMatrix(size = 14.dp, color = colors.fox, modifier = Modifier.padding(end = 14.dp))
-                } else {
-                    TextButton(
-                        enabled = !fieldsDisabled,
-                        onClick = {
-                            saving = true
-                            saveError = null
-                            val next = ProjectWorktreeSettings(
-                                branchTemplate = branchTemplate.trim().ifEmpty { ProjectWorktreeSettings.DEFAULT_TEMPLATE },
-                                copy = copyText.lines().map { it.trim() }.filter { it.isNotEmpty() },
-                                setup = setupCmd.trim().ifEmpty { null },
-                                waitForSetup = waitForSetup,
-                            )
-                            scope.launch {
-                                runCatching { host.client.setWorktreeSettings(projectPath, next) }
-                                    .onSuccess {
-                                        saving = false
-                                        onBack()
-                                    }
-                                    .onFailure { err ->
-                                        saving = false
-                                        saveError = host.words(err) ?: KettuStrings.t("Could not save worktree settings")
-                                    }
-                            }
-                        },
-                    ) {
-                        Text(KettuStrings.t("Save"), color = if (fieldsDisabled) colors.faint else colors.control)
+                SessionBackButton(otherWaitingCount = 0, onClick = onBack)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                ) {
+                    Text(
+                        text = KettuStrings.t("Worktree settings"),
+                        style = KettuType.navTitle,
+                        color = colors.ink,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = project?.name ?: hostState.projectName(projectPath),
+                        style = KettuType.tag,
+                        color = colors.ink3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (allowed && loaded != null) {
+                    if (saving) {
+                        DotMatrix(size = 14.dp, color = colors.fox, modifier = Modifier.padding(end = 14.dp))
+                    } else {
+                        TextButton(
+                            enabled = !fieldsDisabled,
+                            onClick = {
+                                saving = true
+                                saveError = null
+                                val next = ProjectWorktreeSettings(
+                                    branchTemplate = branchTemplate.trim().ifEmpty { ProjectWorktreeSettings.DEFAULT_TEMPLATE },
+                                    copy = copyText.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                                    setup = setupCmd.trim().ifEmpty { null },
+                                    waitForSetup = waitForSetup,
+                                )
+                                scope.launch {
+                                    runCatching { host.client.setWorktreeSettings(projectPath, next) }
+                                        .onSuccess {
+                                            saving = false
+                                            onBack()
+                                        }
+                                        .onFailure { err ->
+                                            saving = false
+                                            saveError = host.words(err) ?: KettuStrings.t("Could not save worktree settings")
+                                        }
+                                }
+                            },
+                        ) {
+                            Text(KettuStrings.t("Save"), color = if (fieldsDisabled) colors.faint else colors.control)
+                        }
                     }
                 }
             }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-
+        },
+    ) { topOverlayPadding ->
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
                 .kettuCouiVerticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when {
@@ -2613,34 +2612,32 @@ fun ProjectWorktreesScreen(
             .groupBy { it.path }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .topSafeInsetPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SessionBackButton(otherWaitingCount = 0, onClick = onBack)
-            Text(
-                text = KettuStrings.t("Worktrees"),
-                style = KettuType.navTitle,
-                color = colors.ink,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
-
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .topSafeInsetPadding()
+                    .height(54.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SessionBackButton(otherWaitingCount = 0, onClick = onBack)
+                Text(
+                    text = KettuStrings.t("Worktrees"),
+                    style = KettuType.navTitle,
+                    color = colors.ink,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val sortedPaths = worktreesByPath.keys.sorted()

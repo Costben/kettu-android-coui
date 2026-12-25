@@ -21,7 +21,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1246,7 +1245,7 @@ fun MarkdownCodeCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(vertical = 3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -1338,7 +1337,7 @@ fun MarkdownCodeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (isCollapsed) Modifier.heightIn(max = 160.dp).clipToBounds() else Modifier)
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(
                         start = 12.dp,
                         end = if (isCompact) 38.dp else 12.dp,
@@ -1463,7 +1462,7 @@ private fun MarkdownTableView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .kettuCouiHorizontalScroll(rememberScrollState()),
         ) {
             Row(
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -1597,7 +1596,7 @@ private fun DiagramStreamingStrip(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 Text(
@@ -1724,7 +1723,7 @@ fun RichRenderCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
             ) {
                 Text(
@@ -1827,7 +1826,7 @@ private fun RichRenderedBlockBody(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
+                                .kettuCouiHorizontalScroll(rememberScrollState())
                                 .clickable(onClick = onExpand),
                         ) {
                             Box(
@@ -1963,7 +1962,7 @@ private fun RichRenderedBlockBody(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.codeBlock)
-                        .horizontalScroll(rememberScrollState())
+                        .kettuCouiHorizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(
@@ -2034,7 +2033,7 @@ private fun RichRenderedBlockBody(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
+                                .kettuCouiHorizontalScroll(rememberScrollState())
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Text(
@@ -2054,7 +2053,7 @@ private fun RichRenderedBlockBody(
                     modifier = modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .horizontalScroll(rememberScrollState())
+                        .kettuCouiHorizontalScroll(rememberScrollState())
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {

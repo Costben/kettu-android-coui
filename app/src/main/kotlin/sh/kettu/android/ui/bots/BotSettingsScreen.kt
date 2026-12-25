@@ -13,7 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -236,95 +236,88 @@ fun BotSettingsScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        // Top bar + sticky horizontal 8-section jump bar
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
-            Row(
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .topSafeInsetPadding(),
             ) {
-                SessionBackButton(otherWaitingCount = 0, onClick = onBack)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = KettuStrings.t("Bot settings"),
-                        style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = colors.ink,
-                    )
-                    if (bot != null) {
-                        Text(
-                            text = "${bot.name} · ${hostState.name}",
-                            style = KettuType.tag,
-                            color = colors.ink3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            if (bot != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .height(54.dp)
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    BotSettingsAnchor.entries.forEach { anchor ->
-                        val active = activeAnchor == anchor
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (active) colors.primaryBg else colors.card)
-                                .border(
-                                    width = 0.5.dp,
-                                    color = if (active) colors.control.copy(alpha = 0.35f) else colors.line,
-                                    shape = CircleShape,
-                                )
-                                .clickable {
-                                    manualAnchor = anchor
-                                    scope.launch {
-                                        listState.animateScrollToItem(anchor.ordinal + 1)
-                                    }
-                                }
-                                .padding(horizontal = 11.dp, vertical = 6.dp),
-                        ) {
+                    SessionBackButton(otherWaitingCount = 0, onClick = onBack)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = KettuStrings.t("Bot settings"),
+                            style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                            color = colors.ink,
+                        )
+                        if (bot != null) {
                             Text(
-                                text = anchor.localizedTitle(),
-                                style = KettuType.tag.copy(
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = if (active) colors.primaryInk else colors.ink2,
+                                text = "${bot.name} · ${hostState.name}",
+                                style = KettuType.tag,
+                                color = colors.ink3,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
 
+                if (bot != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .kettuCouiHorizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BotSettingsAnchor.entries.forEach { anchor ->
+                            val active = activeAnchor == anchor
+                            Box(
+                                modifier = Modifier
+                                    .clip(com.itos.coui.shape.CouiCapsuleShape)
+                                    .background(if (active) colors.primaryBg else colors.card.copy(alpha = 0.88f))
+                                    .clickable {
+                                        manualAnchor = anchor
+                                        scope.launch {
+                                            listState.animateScrollToItem(anchor.ordinal + 1)
+                                        }
+                                    }
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = anchor.localizedTitle(),
+                                    style = KettuType.tag.copy(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (active) colors.primaryInk else colors.ink2,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) { topOverlayPadding ->
         if (bot == null) {
-            BotDetailEmptyStage(
-                icon = KettuIcon.Bot,
-                title = KettuStrings.t("Bot not found"),
-            )
-            return
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
+                BotDetailEmptyStage(
+                    icon = KettuIcon.Bot,
+                    title = KettuStrings.t("Bot not found"),
+                )
+            }
+            return@KettuBlurredOverlayScaffold
         }
 
         fun instantUpdate(changes: BotChanges, successToast: String? = null) {
@@ -342,7 +335,7 @@ fun BotSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 14.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // Index 0: Top Identity Card
@@ -2506,7 +2499,7 @@ fun BotAddResourceSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                                .kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             targets.forEach { t ->

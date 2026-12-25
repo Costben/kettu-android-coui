@@ -7,7 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1127,7 +1127,7 @@ private fun SshServerEditorSheet(
             if (credentials.isNotEmpty()) {
                 Text(text = KettuStrings.t("Credential"), style = KettuType.section, color = colors.ink3)
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val options: List<Pair<String?, String>> = listOf(null to KettuStrings.t("None")) +
@@ -1152,7 +1152,7 @@ private fun SshServerEditorSheet(
             if (jumpCandidates.isNotEmpty()) {
                 Text(text = KettuStrings.t("Jump host (optional)"), style = KettuType.section, color = colors.ink3)
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val options: List<Pair<String?, String>> = listOf(null to KettuStrings.t("Direct")) +
@@ -1356,7 +1356,7 @@ private fun SshCredentialsSubPage(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HostTextField(value = name, onValueChange = { name = it }, placeholder = KettuStrings.t("Credential name"))
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             SshAuthType.entries.forEach { t ->
@@ -1586,7 +1586,7 @@ private fun SshAuditLogSubPage(
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth().kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         val chips: List<Pair<SshAuditAction?, String>> = listOf(null to KettuStrings.t("All")) +

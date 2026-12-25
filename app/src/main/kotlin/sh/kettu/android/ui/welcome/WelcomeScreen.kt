@@ -555,8 +555,8 @@ fun WelcomeScreen(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = ::pop,
-                touchSize = 40.dp,
-                iconSize = 18.dp,
+                touchSize = 48.dp,
+                iconSize = 19.dp,
                 tint = colors.ink,
                 modifier = Modifier
                     .align(Alignment.TopStart)

@@ -1789,9 +1789,9 @@ private fun TabletSidebarPane(
                     }
                 }
             }
+            ProvideKettuCouiBackdrop(couiBackdrop) {
             CompositionLocalProvider(
                 LocalKettuHazeState provides hazeState,
-                LocalCouiContentBackdrop provides couiBackdrop,
             ) {
                 InlineSearchHost(
                     app = app,
@@ -1804,9 +1804,9 @@ private fun TabletSidebarPane(
                     onNavigate = onNavigate,
                     couiBackdrop = searchBackdrop,
                 )
+                ProvideKettuCouiBackdrop(if (searchOpen) searchBackdrop else couiBackdrop) {
                 CompositionLocalProvider(
                     LocalKettuHazeState provides if (searchOpen) null else hazeState,
-                    LocalCouiContentBackdrop provides if (searchOpen) searchBackdrop else couiBackdrop,
                 ) {
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
                         KeptPage(if (docked) BAR_PAGE else DRAWER_PAGE) {
@@ -1829,6 +1829,8 @@ private fun TabletSidebarPane(
                         }
                     }
                 }
+                }
+            }
             }
         }
     }
@@ -1915,9 +1917,9 @@ private fun TabletPrimarySectionPane(
                     }
                 }
             }
+            ProvideKettuCouiBackdrop(couiBackdrop) {
             CompositionLocalProvider(
                 LocalKettuHazeState provides hazeState,
-                LocalCouiContentBackdrop provides couiBackdrop,
             ) {
                 if (!showsDockedSidebar) {
                     InlineSearchHost(
@@ -1932,9 +1934,9 @@ private fun TabletPrimarySectionPane(
                         couiBackdrop = searchBackdrop,
                     )
                 }
+                ProvideKettuCouiBackdrop(if (!showsDockedSidebar && searchOpen) searchBackdrop else couiBackdrop) {
                 CompositionLocalProvider(
                     LocalKettuHazeState provides if (!showsDockedSidebar && searchOpen) null else hazeState,
-                    LocalCouiContentBackdrop provides if (!showsDockedSidebar && searchOpen) searchBackdrop else couiBackdrop,
                 ) {
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
                         if (showsDockedSidebar) {
@@ -2020,6 +2022,7 @@ private fun TabletPrimarySectionPane(
                         }
                     }
                 }
+                }
                 if (showRequestBar && !searchOpen) {
                     Box(
                         Modifier
@@ -2037,6 +2040,7 @@ private fun TabletPrimarySectionPane(
                         )
                     }
                 }
+            }
             }
         }
     }

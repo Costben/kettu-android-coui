@@ -600,44 +600,44 @@ private fun PairingActionButton(
     modifier: Modifier = Modifier,
     icon: KettuIcon? = null,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val colors = Palette.colors
     val effectiveAlpha = if (enabled || submitting) 1f else 0.45f
-    Surface(
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .clip(shape)
-            .clickable(enabled = enabled && !submitting, onClick = onClick),
-        shape = shape,
-        color = backgroundColor.copy(alpha = backgroundColor.alpha * effectiveAlpha),
+    com.itos.coui.button.Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 44.dp),
+        enabled = enabled && !submitting,
+        dark = colors.isDark,
+        style = com.itos.coui.button.CouiButtonStyle.Primary,
+        colors = com.itos.coui.button.CouiButtonColors(
+            surface = backgroundColor,
+            content = contentColor,
+            disabledSurface = backgroundColor.copy(alpha = backgroundColor.alpha * effectiveAlpha),
+            disabledContent = contentColor.copy(alpha = effectiveAlpha),
+        ),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (submitting) {
-                DotMatrix(
-                    size = 15.dp,
-                    color = contentColor,
-                    animated = true,
-                )
-                Spacer(Modifier.width(8.dp))
-            } else if (icon != null) {
-                KettuIconView(
-                    icon = icon,
-                    size = 16.dp,
-                    tint = contentColor.copy(alpha = effectiveAlpha),
-                )
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                text = text,
-                style = KettuType.button,
-                color = contentColor.copy(alpha = effectiveAlpha),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (submitting) {
+            DotMatrix(
+                size = 15.dp,
+                color = contentColor,
+                animated = true,
             )
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
+            KettuIconView(
+                icon = icon,
+                size = 16.dp,
+                tint = contentColor.copy(alpha = effectiveAlpha),
+            )
+            Spacer(Modifier.width(6.dp))
         }
+        Text(
+            text = text,
+            style = KettuType.button,
+            color = contentColor.copy(alpha = effectiveAlpha),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

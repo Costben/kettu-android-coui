@@ -3,7 +3,7 @@ package sh.kettu.android.ui.marketplace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,7 +162,7 @@ internal fun LazyListScope.installedSectionItems(
                         fadeEnd = emptyChipScroll.value < emptyChipScroll.maxValue,
                         fadeWidth = 22.dp,
                     )
-                    .horizontalScroll(emptyChipScroll)
+                    .kettuCouiHorizontalScroll(emptyChipScroll)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -281,7 +281,7 @@ internal fun LazyListScope.installedSectionItems(
                     fadeEnd = filterChipScroll.value < filterChipScroll.maxValue,
                     fadeWidth = 22.dp,
                 )
-                .horizontalScroll(filterChipScroll)
+                .kettuCouiHorizontalScroll(filterChipScroll)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1385,7 +1385,7 @@ internal fun AddFromFolderSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(

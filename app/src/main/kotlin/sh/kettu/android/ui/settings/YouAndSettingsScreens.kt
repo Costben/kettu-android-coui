@@ -150,6 +150,7 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.ModalBottomSheet
@@ -562,28 +563,30 @@ internal fun SettingsLazyPage(
                 content = content,
             )
 
-            CompositionLocalProvider(
-                LocalCouiContentBackdrop provides couiBackdrop,
-                LocalInsideCouiTopAppBarSurface provides true,
-            ) {
-                TopAppBarSurface(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(),
-                    backdrop = couiBackdrop,
-                    gradientColor = colors.app,
-                    backgroundAlpha = veilAlpha,
-                    dark = colors.isDark,
+            ProvideKettuCouiBackdrop(couiBackdrop) {
+                CompositionLocalProvider(
+                    LocalInsideCouiTopAppBarSurface provides true,
                 ) {
-                    SettingsTopBar(
-                        title = title,
-                        subtitle = subtitle,
-                        onBack = onBack,
-                        trailing = trailing,
-                        scrolled = scrolled,
-                        overlaid = true,
-                        surfaceColor = colors.app,
-                    )
+                    TopAppBarSurface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(),
+                        backdrop = couiBackdrop,
+                        gradientColor = colors.app,
+                        backgroundAlpha = veilAlpha,
+                        dark = colors.isDark,
+                        useCouiBlur = true,
+                    ) {
+                        SettingsTopBar(
+                            title = title,
+                            subtitle = subtitle,
+                            onBack = onBack,
+                            trailing = trailing,
+                            scrolled = scrolled,
+                            overlaid = true,
+                            surfaceColor = colors.app,
+                        )
+                    }
                 }
             }
         }

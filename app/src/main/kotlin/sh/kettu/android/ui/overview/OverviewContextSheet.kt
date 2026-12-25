@@ -3,7 +3,7 @@ package sh.kettu.android.ui.overview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,7 +95,7 @@ internal fun ReviewContextChipsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .kettuCouiHorizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -461,7 +461,7 @@ private fun ContextDiffTabBody(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
+                                .kettuCouiHorizontalScroll(rememberScrollState())
                                 .padding(vertical = 4.dp),
                         ) {
                             file.lines.forEach { dl ->
@@ -540,7 +540,10 @@ private fun ContextArtifactTabBody(
     ) {
         if (artifacts.size > 1) {
             item(key = "art_pills") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    overscrollEffect = com.itos.coui.scroll.rememberCouiOverscrollEffect(),
+                ) {
                     items(LazyListKeyUtils.deduplicateByKey(artifacts) { it.id }, key = { "art:${it.id}" }) { art ->
                         val selected = art.id == activeArtifact.id
                         Box(

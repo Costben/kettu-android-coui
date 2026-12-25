@@ -87,6 +87,8 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuDialogTextField
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuTopBarIconButton
@@ -722,34 +724,28 @@ fun BotPageScreen(
                     )
                 }
 
-                // Unified floating Liquid Glass bottom capsule matching ProjectNewSessionBar
+                // Unified floating COUI glass bottom capsule matching ProjectNewSessionBar
                 val newChatEnabled = isOnline && !creatingChat
-                    val newChatInteraction = remember { MutableInteractionSource() }
-                    val indication = LocalIndication.current
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .fillMaxWidth()
-                            .alpha(if (isOnline) 1f else 0.5f)
-                            .kettuPressScale(
-                                pressedScale = 0.97f,
-                                enabled = newChatEnabled,
-                                interactionSource = newChatInteraction,
-                            )
-                            .kettuGlass(
-                                shape = CircleShape,
-                                style = KettuGlassStyle.Tray,
-                            )
-                            .indication(interactionSource = newChatInteraction, indication = indication)
-                            .clickable(
-                                interactionSource = newChatInteraction,
-                                indication = null,
-                                enabled = newChatEnabled,
-                                onClick = ::startNewChat,
-                            ),
-                    ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .fillMaxWidth()
+                        .alpha(if (isOnline) 1f else 0.5f)
+                        .kettuCouiPressMotion(enabled = newChatEnabled)
+                        .kettuCouiGlassCapsule(
+                            shadowElevation = 6.dp,
+                            cornerRadius = 27.dp,
+                            couiBackdrop = botBackdrop,
+                            hazeState = hazeState,
+                        )
+                        .clip(com.itos.coui.shape.CouiCapsuleShape)
+                        .clickable(
+                            enabled = newChatEnabled,
+                            onClick = ::startNewChat,
+                        ),
+                ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -374,7 +374,7 @@ private fun DrawerCard(
     ) {
         CompositionLocalProvider(LocalDrawerPulledUp provides true, LocalDrawerBottom provides 0.dp) {
             if (height == DrawerHeight.Fit) {
-                Column(Modifier.verticalScroll(rememberScrollState(), overscrollEffect = rememberCouiOverscrollEffect())) { content() }
+                Column(Modifier.kettuCouiVerticalScroll(rememberScrollState())) { content() }
             } else {
                 content()
             }
@@ -400,7 +400,7 @@ private fun DrawerSheet(
     val tall = (height as? DrawerHeight.Half)?.tall
     val hasMore = tall != null
     val fit = height == DrawerHeight.Fit
-    val shape = RoundedCornerShape(topStart = DrawerSpec.Radius, topEnd = DrawerSpec.Radius)
+    val shape = com.itos.coui.shape.CouiShape(DrawerSpec.Radius, 2.5f)
     val imeUp = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
     val bottom = if (imeUp) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -525,7 +525,6 @@ private fun DrawerSheet(
                 .then(if (Build.VERSION.SDK_INT < 34 && overlays != null) Modifier.hazeSource(overlays.haze, zIndex = depth.toFloat()) else Modifier)
                 .clip(shape)
                 .background(fill)
-                .then(if (colors.isDark) Modifier.border(0.5.dp, Color.White.copy(alpha = 0.1f), shape) else Modifier)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .nestedScroll(scroll)
                 .draggable(
@@ -547,7 +546,7 @@ private fun DrawerSheet(
                     if (fit) {
                         Column(
                             Modifier
-                                .verticalScroll(rememberScrollState(), overscrollEffect = rememberCouiOverscrollEffect())
+                                .kettuCouiVerticalScroll(rememberScrollState())
                                 .padding(bottom = bottom),
                         ) { content() }
                     } else {

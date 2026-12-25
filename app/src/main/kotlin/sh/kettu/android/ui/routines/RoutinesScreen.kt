@@ -7,7 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,6 +110,7 @@ import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.LocalTopBarScrollReporter
@@ -695,7 +696,7 @@ fun RoutinesTabScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .kettuCouiHorizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -806,10 +807,7 @@ fun RoutinesTabScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(
-                                    state = emptyScrollState,
-                                    overscrollEffect = rememberCouiOverscrollEffect(),
-                                )
+                                .kettuCouiVerticalScroll(state = emptyScrollState)
                                 .heightIn(min = maxHeight + 1.dp),
                         ) {
                         if (onBack == null) {
@@ -2168,7 +2166,7 @@ fun RoutineDetailScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
+                                                .kettuCouiHorizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
                                             agentConfig.choices.orEmpty().take(12).forEach { choice ->
@@ -2206,7 +2204,7 @@ fun RoutineDetailScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
+                                                .kettuCouiHorizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
                                             effortConfig.choices.orEmpty().forEach { choice ->
@@ -2423,36 +2421,36 @@ fun RoutineDetailScreen(
         }
 
         // Overlaid COUI-Kit progressive blur top bar with 3 uniform neutral/icon action buttons.
-        CompositionLocalProvider(
-            LocalCouiContentBackdrop provides detailBackdrop,
-            LocalInsideCouiTopAppBarSurface provides true,
-        ) {
-            KettuBlurredTopBarContainer(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { detailTopBarHeightPx = it.height },
-                surfaceColor = colors.desk,
-                backgroundAlpha = 0.84f,
+        ProvideKettuCouiBackdrop(detailBackdrop) {
+            CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides true,
             ) {
-                Row(
+                KettuBlurredTopBarContainer(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .topSafeInsetPadding()
-                        .height(54.dp)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(KETTU_TOP_BAR_ACTION_GAP),
+                        .onSizeChanged { detailTopBarHeightPx = it.height },
+                    surfaceColor = colors.desk,
+                    backgroundAlpha = 0.84f,
                 ) {
-                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                        icon = KettuIcon.Back,
-                        contentDescription = KettuStrings.t("Back"),
-                        onClick = onBack,
-                        touchSize = 40.dp,
-                        iconSize = 18.dp,
-                        tint = colors.ink,
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .topSafeInsetPadding()
+                            .height(54.dp)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KETTU_TOP_BAR_ACTION_GAP),
+                    ) {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Back,
+                            contentDescription = KettuStrings.t("Back"),
+                            onClick = onBack,
+                            touchSize = 48.dp,
+                            iconSize = 19.dp,
+                            tint = colors.ink,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = routine?.name?.ifBlank { KettuStrings.t("Routine") }
                                 ?: KettuStrings.t("Routine"),
@@ -2485,8 +2483,8 @@ fun RoutineDetailScreen(
                         enabled = host.isOnline && !reloading,
                         loading = reloading,
                         onClick = { scope.launch { reloadRoutineAndRuns() } },
-                        touchSize = 40.dp,
-                        iconSize = 16.dp,
+                        touchSize = 48.dp,
+                        iconSize = 19.dp,
                         tint = colors.ink,
                     )
 
@@ -2513,8 +2511,8 @@ fun RoutineDetailScreen(
                                 runningNow = false
                             }
                         },
-                        touchSize = 40.dp,
-                        iconSize = 16.dp,
+                        touchSize = 48.dp,
+                        iconSize = 19.dp,
                         tint = colors.ink,
                     )
 
@@ -2524,11 +2522,12 @@ fun RoutineDetailScreen(
                         contentDescription = KettuStrings.t("Delete"),
                         enabled = host.isOnline && routine != null,
                         onClick = { showDeleteConfirm = true },
-                        touchSize = 40.dp,
-                        iconSize = 16.dp,
+                        touchSize = 48.dp,
+                        iconSize = 19.dp,
                         tint = colors.dangerStrong,
                     )
                 }
+            }
             }
         }
     }
@@ -2986,7 +2985,7 @@ fun NewRoutineScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .kettuCouiHorizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 modelOpt.choices.orEmpty().take(12).forEach { c ->
@@ -3022,7 +3021,7 @@ fun NewRoutineScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .kettuCouiHorizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 newEffortOpt.choices.orEmpty().forEach { c ->
@@ -3123,41 +3122,41 @@ fun NewRoutineScreen(
             }
         }
 
-        CompositionLocalProvider(
-            LocalCouiContentBackdrop provides newRoutineBackdrop,
-            LocalInsideCouiTopAppBarSurface provides true,
-        ) {
-            KettuBlurredTopBarContainer(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { newRoutineTopBarHeightPx = it.height },
-                surfaceColor = colors.desk,
-                backgroundAlpha = 0.84f,
+        ProvideKettuCouiBackdrop(newRoutineBackdrop) {
+            CompositionLocalProvider(
+                LocalInsideCouiTopAppBarSurface provides true,
             ) {
-                Row(
+                KettuBlurredTopBarContainer(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .topSafeInsetPadding()
-                        .height(54.dp)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(KETTU_TOP_BAR_ACTION_GAP),
+                        .onSizeChanged { newRoutineTopBarHeightPx = it.height },
+                    surfaceColor = colors.desk,
+                    backgroundAlpha = 0.84f,
                 ) {
-                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                        icon = KettuIcon.Back,
-                        contentDescription = KettuStrings.t("Back"),
-                        onClick = onBack,
-                        touchSize = 40.dp,
-                        iconSize = 18.dp,
-                        tint = colors.ink,
-                    )
-                    Text(
-                        text = tr(isZh, "New routine", "新建定时任务"),
-                        style = KettuType.navTitle,
-                        color = colors.ink,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .topSafeInsetPadding()
+                            .height(54.dp)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KETTU_TOP_BAR_ACTION_GAP),
+                    ) {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Back,
+                            contentDescription = KettuStrings.t("Back"),
+                            onClick = onBack,
+                            touchSize = 48.dp,
+                            iconSize = 19.dp,
+                            tint = colors.ink,
+                        )
+                        Text(
+                            text = tr(isZh, "New routine", "新建定时任务"),
+                            style = KettuType.navTitle,
+                            color = colors.ink,
+                            modifier = Modifier.weight(1f),
+                        )
                     KettuButton(
                         text = if (creating) tr(isZh, "Creating…", "创建中…") else tr(isZh, "Create", "创建"),
                         style = KettuButtonStyle.InkFill,
@@ -3166,6 +3165,7 @@ fun NewRoutineScreen(
                         onClick = { createAndOpen() },
                     )
                 }
+            }
             }
         }
     }
@@ -3476,7 +3476,7 @@ private fun ScheduleEditorCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .kettuCouiHorizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 everyChoices.forEach { mins ->
@@ -3722,7 +3722,7 @@ private fun TimeOfDayPicker(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(8 to 0, 9 to 0, 12 to 0, 17 to 0, 22 to 0, 2 to 0).forEach { (h, m) ->
@@ -3794,7 +3794,7 @@ private fun TimeLimitSelector(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .kettuCouiHorizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Routine.TIME_LIMITS.forEach { limit ->

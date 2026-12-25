@@ -86,7 +86,8 @@ import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
-import sh.kettu.android.ui.common.kettuGlass
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiPressMotion
 import sh.kettu.kit.client.branches
 import sh.kettu.kit.client.delegate
 import sh.kettu.kit.client.delegateAgents
@@ -151,7 +152,6 @@ internal fun SessionOutlineSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -313,7 +313,6 @@ internal fun SessionBranchesSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -683,7 +682,6 @@ internal fun SessionExportSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -851,7 +849,6 @@ internal fun ForkChoiceSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1151,7 +1148,6 @@ internal fun SessionDelegateSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1504,7 +1500,6 @@ internal fun SessionViewersSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1589,11 +1584,11 @@ internal fun SessionGlassHeaderPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val shape = CircleShape
     Row(
         modifier = modifier
-            .kettuGlass(shape = shape, style = KettuGlassStyle.Surface)
-            .clip(shape)
+            .kettuCouiPressMotion(enabled = onClick != null)
+            .kettuCouiGlassCapsule(shadowElevation = 4.dp)
+            .clip(com.itos.coui.shape.CouiCapsuleShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1667,8 +1662,8 @@ private fun SheetHeaderRow(
             icon = KettuIcon.Close,
             contentDescription = KettuStrings.t("Close"),
             onClick = onClose,
-            touchSize = 40.dp,
-            iconSize = 16.dp,
+            touchSize = 48.dp,
+            iconSize = 19.dp,
             tint = colors.ink,
         )
     }

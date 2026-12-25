@@ -4,7 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -241,13 +241,11 @@ fun BoardPanelScreen(
         ),
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        if (!embedded) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        showTopBar = !embedded,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Board"),
                 subtitle = subtitle,
@@ -257,17 +255,17 @@ fun BoardPanelScreen(
                         icon = KettuIcon.Refresh,
                         contentDescription = KettuStrings.t("Refresh"),
                         onClick = refreshBoard,
-                        touchSize = 40.dp,
-                        iconSize = 16.dp,
+                        touchSize = 48.dp,
+                        iconSize = 19.dp,
                         tint = colors.ink,
                     )
                 },
             )
-        }
-
+        },
+    ) { topOverlayPadding ->
         val isEmpty = subAgents.isEmpty() && bgTasks.isEmpty() && artifacts.isEmpty()
         if (isEmpty) {
-            Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding).padding(28.dp), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -285,7 +283,7 @@ fun BoardPanelScreen(
             LazyColumn(
                 overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Now 分区
@@ -666,7 +664,7 @@ private fun BackgroundTaskBoardItem(
                                     .fillMaxWidth()
                                     .heightIn(max = 260.dp)
                                     .kettuCouiVerticalScroll(rememberScrollState())
-                                    .horizontalScroll(rememberScrollState()),
+                                    .kettuCouiHorizontalScroll(rememberScrollState()),
                             ) {
                                 Text(
                                     text = output.output,
@@ -751,13 +749,11 @@ fun SubSessionsPanelScreen(
         ),
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        if (!embedded) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        showTopBar = !embedded,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Sub-sessions"),
                 subtitle = subtitle,
@@ -767,16 +763,16 @@ fun SubSessionsPanelScreen(
                         icon = KettuIcon.Plus,
                         contentDescription = KettuStrings.t("New sub-session"),
                         onClick = { onNavigate(AppRoute.NewSubSession(sessionRef)) },
-                        touchSize = 40.dp,
-                        iconSize = 18.dp,
+                        touchSize = 48.dp,
+                        iconSize = 26.dp,
                         tint = colors.ink,
                     )
                 },
             )
-        }
-
+        },
+    ) { topOverlayPadding ->
         if (children.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding).padding(28.dp), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -799,7 +795,7 @@ fun SubSessionsPanelScreen(
             LazyColumn(
                 overscrollEffect = rememberCouiOverscrollEffect(),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (userSubs.isNotEmpty()) {
@@ -990,26 +986,27 @@ fun NewSubSessionScreen(
     }
     val currentModeVal = selectedModeValue ?: (modeOption?.value as? ConfigValue.Text)?.value
 
-    Column(
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
         modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
             .navigationBarsPadding()
             .imePadding(),
-    ) {
-        SecondaryTopBar(
-            title = KettuStrings.t("New sub-session"),
-            subtitle = parentSummary?.title?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Parent session"),
-            onBack = onBack,
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .kettuCouiVerticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        topBar = {
+            SecondaryTopBar(
+                title = KettuStrings.t("New sub-session"),
+                subtitle = parentSummary?.title?.takeIf { it.isNotBlank() } ?: KettuStrings.t("Parent session"),
+                onBack = onBack,
+            )
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .kettuCouiVerticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             // 1. 选择目标 Agent
             KettuCard(modifier = Modifier.fillMaxWidth()) {
                 Text(text = KettuStrings.t("Agent"), style = KettuType.section, color = colors.ink3)
@@ -1089,7 +1086,7 @@ fun NewSubSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         val isScratch = chosenProjectPath == null
@@ -1137,7 +1134,7 @@ fun NewSubSessionScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         modeOption.choices!!.forEach { choice ->
@@ -1258,6 +1255,7 @@ fun NewSubSessionScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        }
     }
 }
 
@@ -1377,13 +1375,11 @@ fun ModelRequestsPanelScreen(
         ),
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .navigationBarsPadding(),
-    ) {
-        if (!embedded) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        showTopBar = !embedded,
+        modifier = Modifier.navigationBarsPadding(),
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Requests"),
                 subtitle = subtitle,
@@ -1393,13 +1389,15 @@ fun ModelRequestsPanelScreen(
                         icon = KettuIcon.Refresh,
                         contentDescription = KettuStrings.t("Refresh"),
                         onClick = { scope.launch { loadInitial() } },
-                        touchSize = 40.dp,
-                        iconSize = 16.dp,
+                        touchSize = 48.dp,
+                        iconSize = 19.dp,
                         tint = colors.ink,
                     )
                 },
             )
-        }
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
         when {
             loading -> {
@@ -1553,6 +1551,7 @@ fun ModelRequestsPanelScreen(
                 }
             }
         }
+        }
     }
 
     // 原始请求/响应 JSON 弹窗
@@ -1633,7 +1632,7 @@ fun ModelRequestsPanelScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(colors.codeBlock)
-                                    .horizontalScroll(hScroll),
+                                    .kettuCouiHorizontalScroll(hScroll),
                                 contentPadding = PaddingValues(12.dp),
                             ) {
                                 items(highlightedJsonLines.size, key = { it }) { idx ->
@@ -1867,7 +1866,7 @@ private fun ModelRequestRowCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 request.actions.forEach { act ->

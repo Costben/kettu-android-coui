@@ -7,7 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -223,7 +223,7 @@ fun BotTasksView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         BotFilterChip(
@@ -1213,20 +1213,13 @@ fun BotDoneIssuesScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1244,8 +1237,9 @@ fun BotDoneIssuesScreen(
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
         Column(
             modifier = Modifier
@@ -1335,6 +1329,7 @@ fun BotDoneIssuesScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -1370,20 +1365,13 @@ fun BotTaskDetailScreen(
             .sortedByDescending { it.attempt ?: 1 }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1401,23 +1389,22 @@ fun BotTaskDetailScreen(
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
-
+        },
+    ) { topOverlayPadding ->
         if (req == null) {
-            BotDetailEmptyStage(
-                icon = KettuIcon.TaskDaily,
-                title = KettuStrings.t("Task not found"),
-            )
-            return
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
+                BotDetailEmptyStage(
+                    icon = KettuIcon.TaskDaily,
+                    title = KettuStrings.t("Task not found"),
+                )
+            }
+            return@KettuBlurredOverlayScaffold
         }
 
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Header card
@@ -1787,20 +1774,13 @@ fun BotWorkRecordScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1822,8 +1802,9 @@ fun BotWorkRecordScreen(
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
         Column(
             modifier = Modifier
@@ -1874,7 +1855,7 @@ fun BotWorkRecordScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BotFilterChip(KettuStrings.t("All"), statusFilter == "all") { statusFilter = "all" }
@@ -1886,7 +1867,7 @@ fun BotWorkRecordScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BotFilterChip(KettuStrings.t("All sources"), sourceFilter == "all") { sourceFilter = "all" }
@@ -1930,6 +1911,7 @@ fun BotWorkRecordScreen(
                     }
                 }
             }
+        }
         }
     }
 }

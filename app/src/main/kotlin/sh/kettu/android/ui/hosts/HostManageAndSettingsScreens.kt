@@ -11,7 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -624,7 +624,7 @@ private fun AddCustomAgentSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .kettuCouiHorizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 harnesses.forEach { item ->
@@ -4956,7 +4956,7 @@ private fun HostMemoryPage(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val globalChipLabel = if (globalStatus.isDegraded) {
@@ -8045,7 +8045,7 @@ fun AgentDetailScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .kettuCouiHorizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 val choices: List<Int?> = listOf(null) + ClaudeSettings.windowSteps
@@ -8580,7 +8580,7 @@ fun HostSettingsScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
+                                            .kettuCouiHorizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         lightAgents.forEach { la ->
@@ -8657,7 +8657,7 @@ fun HostSettingsScreen(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     HostSettings.IdleSessions.outOfViewMinutes.forEach { m ->
@@ -9054,7 +9054,7 @@ fun HostSettingsScreen(
                             )
                             Spacer(Modifier.height(6.dp))
                             Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                modifier = Modifier.kettuCouiHorizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 HostSettings.Workflow.workingStepLimits.forEach { n ->

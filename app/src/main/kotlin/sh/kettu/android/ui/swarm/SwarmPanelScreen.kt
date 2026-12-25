@@ -168,19 +168,19 @@ fun SwarmPanelScreen(
         subtitle = panelTitle.takeIf { it.isNotBlank() },
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.desk)
-            .then(if (embedded) Modifier else Modifier.navigationBarsPadding()),
-    ) {
-        if (!embedded) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.desk,
+        showTopBar = !embedded,
+        modifier = if (embedded) Modifier else Modifier.navigationBarsPadding(),
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Swarm"),
                 subtitle = panelTitle,
                 onBack = onBack,
             )
-        }
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
         when {
             snapshot == null && ctx.loading -> {
@@ -283,6 +283,7 @@ fun SwarmPanelScreen(
                     }
                 }
             }
+        }
         }
     }
 }

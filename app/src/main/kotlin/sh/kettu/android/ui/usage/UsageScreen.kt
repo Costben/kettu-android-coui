@@ -18,7 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +46,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -115,6 +114,8 @@ import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
+import sh.kettu.android.ui.common.rememberKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
 import sh.kettu.android.ui.common.LocalTopBarScrollReporter
@@ -581,7 +582,7 @@ fun UsageTabScreen(
                     icon = KettuIcon.Back,
                     contentDescription = KettuStrings.t("Back"),
                     onClick = onBack,
-                    iconSize = 18.dp,
+                    iconSize = 19.dp,
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -611,7 +612,7 @@ fun UsageTabScreen(
                     icon = KettuIcon.Filter,
                     contentDescription = KettuStrings.t("Filter"),
                     onClick = { showFilterSheet = true },
-                    iconSize = 18.dp,
+                    iconSize = 19.dp,
                     tint = if (activeFilterCount > 0) colors.control else colors.ink,
                     badgeCount = activeFilterCount,
                 )
@@ -623,7 +624,7 @@ fun UsageTabScreen(
                     onClick = { triggerManualSync() },
                     enabled = canManualSync,
                     loading = syncing,
-                    iconSize = 18.dp,
+                    iconSize = 19.dp,
                     tint = colors.ink,
                 )
             }
@@ -1031,21 +1032,23 @@ fun UsageTabScreen(
         }
 
         if (!isPrimaryPhoneTab) {
-            CompositionLocalProvider(
-                LocalCouiContentBackdrop provides standaloneBackdrop,
-                LocalInsideCouiTopAppBarSurface provides true,
-            ) {
-                TopAppBarSurface(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .onSizeChanged { standaloneTopBarHeightPx = it.height },
-                    backdrop = standaloneBackdrop,
-                    gradientColor = colors.app,
-                    backgroundAlpha = standaloneVeilAlpha,
-                    dark = colors.isDark,
+            ProvideKettuCouiBackdrop(standaloneBackdrop) {
+                CompositionLocalProvider(
+                    LocalInsideCouiTopAppBarSurface provides true,
                 ) {
-                    standaloneHeaderBlock()
+                    TopAppBarSurface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .onSizeChanged { standaloneTopBarHeightPx = it.height },
+                        backdrop = standaloneBackdrop,
+                        gradientColor = colors.app,
+                        backgroundAlpha = standaloneVeilAlpha,
+                        dark = colors.isDark,
+                        useCouiBlur = true,
+                    ) {
+                        standaloneHeaderBlock()
+                    }
                 }
             }
         }
@@ -1331,7 +1334,7 @@ private fun UsageSixSegmentRangeRow(
     val isOtherRange = selectedRange !in segments
 
     if (Build.VERSION.SDK_INT >= 34) {
-        val chipBackdrop = rememberCouiBackdrop()
+        val chipBackdrop = rememberKettuCouiBackdrop(colors.app)
         val calendarRenderer = remember(chipBackdrop) {
             runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
         }
@@ -1463,7 +1466,7 @@ private fun UsageSixSegmentRangeRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .horizontalScroll(rememberScrollState()),
+                .kettuCouiHorizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2486,7 +2489,7 @@ private fun InteractiveTrendChartCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                                .kettuCouiHorizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             breakdown.forEach { (id, v) ->
@@ -2741,7 +2744,7 @@ private fun InteractiveTrendChartCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         seriesAgents.forEach { aid ->
@@ -3462,7 +3465,7 @@ private fun YearActivityHeatmapCard(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(scrollState),
+                        .kettuCouiHorizontalScroll(scrollState),
                     horizontalArrangement = Arrangement.spacedBy(cellGap),
                 ) {
                     columns.forEachIndexed { colIdx, col ->
@@ -4377,7 +4380,7 @@ private fun UsageFilterSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SmallOptionPill(
@@ -4404,7 +4407,7 @@ private fun UsageFilterSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SmallOptionPill(

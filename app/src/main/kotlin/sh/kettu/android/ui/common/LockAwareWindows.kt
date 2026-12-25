@@ -370,8 +370,7 @@ fun ModalBottomSheet(
                             spotAlphaDark = 0.56f,
                         )
                         .clip(shape)
-                        .background(frostedBg, shape)
-                        .border(0.5.dp, cardBorder, shape),
+                        .background(frostedBg, shape),
                 ) {
                     Column(
                         modifier = Modifier
@@ -776,46 +775,6 @@ fun KettuCouiInputDialog(
     )
 }
 
-/** Kettu-styled [androidx.compose.material3.AlertDialog], hidden while something covers Kettu. */
-@Composable
-fun AlertDialog(
-    onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    dismissButton: @Composable (() -> Unit)? = null,
-    icon: @Composable (() -> Unit)? = null,
-    title: @Composable (() -> Unit)? = null,
-    text: @Composable (() -> Unit)? = null,
-    shape: Shape = DialogCardShape,
-    containerColor: Color = Palette.colors.card,
-    iconContentColor: Color = Palette.colors.ink2,
-    titleContentColor: Color = Palette.colors.ink,
-    textContentColor: Color = Palette.colors.ink2,
-    tonalElevation: Dp = 0.dp,
-    properties: DialogProperties = DialogProperties(),
-) {
-    if (!rememberWindowOpen()) return
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            HideWithCover()
-            confirmButton()
-        },
-        modifier = modifier.takesStrayKeys(),
-        dismissButton = dismissButton,
-        icon = icon,
-        title = title,
-        text = text,
-        shape = shape,
-        containerColor = containerColor,
-        iconContentColor = iconContentColor,
-        titleContentColor = titleContentColor,
-        textContentColor = textContentColor,
-        tonalElevation = tonalElevation,
-        properties = properties,
-    )
-}
-
 /** Compose's [androidx.compose.ui.window.Dialog], hidden while something covers Kettu. */
 @Composable
 fun Dialog(
@@ -845,28 +804,6 @@ fun Popup(
         offset = offset,
         onDismissRequest = onDismissRequest,
         properties = properties,
-    ) {
-        HideWithCover()
-        content()
-    }
-}
-
-/** Material's [androidx.compose.material3.DatePickerDialog], hidden while something covers Kettu. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DatePickerDialog(
-    onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    dismissButton: @Composable (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    if (!rememberWindowOpen()) return
-    androidx.compose.material3.DatePickerDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier.takesStrayKeys(),
-        dismissButton = dismissButton,
     ) {
         HideWithCover()
         content()

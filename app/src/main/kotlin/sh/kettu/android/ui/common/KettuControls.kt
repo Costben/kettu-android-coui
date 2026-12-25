@@ -18,6 +18,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -1794,7 +1795,7 @@ fun KettuChipTab(
 ) {
     val colors = Palette.colors
     if (Build.VERSION.SDK_INT >= 34) {
-        val chipBackdrop = rememberCouiBackdrop()
+        val chipBackdrop = rememberKettuCouiBackdrop(colors.app)
         val renderer = remember(chipBackdrop) {
             runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
         }
@@ -1808,7 +1809,7 @@ fun KettuChipTab(
                         .matchParentSize()
                         .clip(CircleShape)
                         .couiBackdrop(chipBackdrop)
-                        .background(colors.desk),
+                        .background(colors.app),
                 )
                 CouiChipTab(
                     selected = selected,
@@ -1963,3 +1964,15 @@ fun Modifier.kettuCouiVerticalScroll(
         reverseScrolling = true,
     )
 }
+
+@Composable
+fun Modifier.kettuCouiHorizontalScroll(
+    state: ScrollState,
+    enabled: Boolean = true,
+    reverseScrolling: Boolean = false,
+): Modifier = horizontalScroll(
+    state = state,
+    overscrollEffect = rememberCouiOverscrollEffect(),
+    enabled = enabled,
+    reverseScrolling = reverseScrolling,
+)

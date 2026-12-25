@@ -532,7 +532,7 @@ private fun ProjectCheckbox(selected: Boolean) {
     )
 }
 
-/** Full-width primary action button using Kettu's native 3x3 DotMatrix while busy. */
+/** Full-width COUI primary action button using Kettu's native 3x3 DotMatrix while busy. */
 @Composable
 internal fun BotPrimaryActionButton(
     text: String,
@@ -543,39 +543,35 @@ internal fun BotPrimaryActionButton(
     icon: KettuIcon? = null,
 ) {
     val colors = Palette.colors
-    val shape = RoundedCornerShape(12.dp)
     val interactive = enabled && !loading
-    val alpha = if (enabled) 1f else 0.45f
-
-    Surface(
-        modifier = modifier
-            .heightIn(min = 46.dp)
-            .clip(shape)
-            .clickable(enabled = interactive, onClick = onClick),
-        shape = shape,
-        color = colors.control.copy(alpha = alpha),
-        border = BorderStroke(0.5.dp, colors.control.copy(alpha = alpha * 0.6f)),
+    com.itos.coui.button.Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 46.dp),
+        enabled = interactive,
+        dark = colors.isDark,
+        style = com.itos.coui.button.CouiButtonStyle.Primary,
+        colors = com.itos.coui.button.CouiButtonColors(
+            surface = colors.control,
+            content = Color.White,
+            disabledSurface = colors.control.copy(alpha = if (loading) 1f else 0.45f),
+            disabledContent = Color.White.copy(alpha = if (loading) 1f else 0.7f),
+        ),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 11.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (loading) {
-                DotMatrix(size = 16.dp, color = Color.White)
-            } else {
-                if (icon != null) {
-                    KettuIconView(icon = icon, size = 17.dp, tint = Color.White)
-                    Spacer(Modifier.width(7.dp))
-                }
-                Text(
-                    text = text,
-                    style = KettuType.button.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        if (loading) {
+            DotMatrix(size = 16.dp, color = Color.White)
+        } else {
+            if (icon != null) {
+                KettuIconView(icon = icon, size = 17.dp, tint = Color.White)
+                Spacer(Modifier.width(7.dp))
             }
+            Text(
+                text = text,
+                style = KettuType.button.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -35,6 +35,7 @@ class PlainStateTest {
         "PlainTextField.kt" to "field",
         "KeptState.kt" to "times",
         "LockAwareWindows.kt" to "opened visibleState dismissing",
+        "KettuMaterials.kt" to "topBarHeightPx",
         "TabTopBar.kt" to "visibleSections",
     )
 

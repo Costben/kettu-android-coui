@@ -87,6 +87,7 @@ import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuPagerSegmentedControl
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
 import sh.kettu.android.ui.common.LocalInsideCouiTopAppBarSurface
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.topSafeInsetPadding
@@ -691,20 +692,21 @@ fun OverviewScreen(
                 }
 
                 // Sibling 2: overlaid COUI-Kit progressive-blur top bar + segmented control + alert strip
-                CompositionLocalProvider(
-                    LocalCouiContentBackdrop provides couiBackdrop,
-                    LocalInsideCouiTopAppBarSurface provides true,
-                ) {
-                    TopAppBarSurface(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .onSizeChanged { topChromeHeightPx = it.height },
-                        backdrop = couiBackdrop,
-                        gradientColor = colors.desk,
-                        backgroundAlpha = 0.86f,
-                        dark = colors.isDark,
+                ProvideKettuCouiBackdrop(couiBackdrop) {
+                    CompositionLocalProvider(
+                        LocalInsideCouiTopAppBarSurface provides true,
                     ) {
+                        TopAppBarSurface(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .onSizeChanged { topChromeHeightPx = it.height },
+                            backdrop = couiBackdrop,
+                            gradientColor = colors.desk,
+                            backgroundAlpha = 0.86f,
+                            dark = colors.isDark,
+                            useCouiBlur = true,
+                        ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             OverviewWorkbenchAppBar(
                                 subtitle = subtitleText,
@@ -815,6 +817,7 @@ fun OverviewScreen(
                             )
                         }
                     }
+                    }
                 }
             }
         }
@@ -893,6 +896,7 @@ private fun OverviewWorkbenchAppBar(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = onBack,
+                iconSize = 19.dp,
             )
 
             // Left-aligned title + subtitle status summary

@@ -887,7 +887,6 @@ fun SessionMcpServerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1440,7 +1439,6 @@ fun SessionMcpToolReviewSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.desk,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1939,7 +1937,6 @@ private fun SessionMcpSignInSheet(
     ModalBottomSheet(
         onDismissRequest = ::cancelAndDismiss,
         containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier

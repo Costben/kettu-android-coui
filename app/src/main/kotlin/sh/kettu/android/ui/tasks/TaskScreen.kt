@@ -872,72 +872,51 @@ fun TaskDocumentScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .bottomSafeWithImePadding(minBottomWhenNoNavBar = 14.dp),
-    ) {
-        SecondaryTopBar(
-            title = stepTitle,
-            subtitle = subtitle,
-            onBack = onBack,
-            trailing = {
-                if (currentDoc != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        // 40.dp circles inside 48.dp touch slots (4.dp inset/side): 0.dp yields 8.dp visual gap.
-                        horizontalArrangement = Arrangement.spacedBy(0.dp),
-                    ) {
-                        if (currentDoc.version > 1) {
-                            KettuGlassIconButton(
-                                icon = KettuIcon.History,
-                                contentDescription = KettuStrings.tf(
-                                    "Compare with version %lld",
-                                    currentDoc.version - 1,
-                                ),
-                                onClick = { showCompareSheet = true },
-                                iconSize = 16.dp,
-                                hazeState = null,
-                            )
-                        }
-                        Box {
-                            KettuGlassIconButton(
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier.bottomSafeWithImePadding(minBottomWhenNoNavBar = 14.dp),
+        topBar = {
+            SecondaryTopBar(
+                title = stepTitle,
+                subtitle = subtitle,
+                onBack = onBack,
+                trailing = {
+                    if (currentDoc != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        ) {
+                            if (currentDoc.version > 1) {
+                                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                    icon = KettuIcon.History,
+                                    contentDescription = KettuStrings.tf(
+                                        "Compare with version %lld",
+                                        currentDoc.version - 1,
+                                    ),
+                                    onClick = { showCompareSheet = true },
+                                    iconSize = 19.dp,
+                                )
+                            }
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
                                 icon = KettuIcon.Message,
                                 contentDescription = KettuStrings.t("Comments"),
                                 onClick = { showCommentsSheet = true },
-                                iconSize = 16.dp,
-                                hazeState = null,
+                                iconSize = 19.dp,
+                                badgeCount = openThreads.size,
                             )
-                            if (openThreads.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(top = 4.dp, end = 4.dp)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.control),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = openThreads.size.coerceAtMost(99).toString(),
-                                        style = KettuType.tag.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                                        color = colors.onFill,
-                                    )
-                                }
-                            }
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                icon = KettuIcon.External,
+                                contentDescription = KettuStrings.t("Open"),
+                                onClick = { onNavigate(AppRoute.Artifact(host.id, currentDoc.artifactId)) },
+                                iconSize = 19.dp,
+                            )
                         }
-                        KettuGlassIconButton(
-                            icon = KettuIcon.External,
-                            contentDescription = KettuStrings.t("Open"),
-                            onClick = { onNavigate(AppRoute.Artifact(host.id, currentDoc.artifactId)) },
-                            iconSize = 16.dp,
-                            hazeState = null,
-                        )
                     }
-                }
-            },
-        )
+                },
+            )
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
         when {
             loading -> {
@@ -1191,6 +1170,7 @@ fun TaskDocumentScreen(
                     }
                 }
             }
+        }
         }
     }
 

@@ -5,7 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -382,7 +382,7 @@ fun FileEditorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.card)
+                .background(colors.app)
                 .topSafeInsetPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -392,9 +392,9 @@ fun FileEditorScreen(
                 style = KettuType.button,
                 color = colors.ink2,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(com.itos.coui.shape.CouiCapsuleShape)
                     .clickable(enabled = !saving) { requestCancel() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             )
             Column(
                 modifier = Modifier
@@ -429,7 +429,7 @@ fun FileEditorScreen(
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(com.itos.coui.shape.CouiCapsuleShape)
                     .background(if (dirty && !overLimit && !saving) colors.control else colors.subtle)
                     .clickable(enabled = dirty && !overLimit && !saving) { performSave(forceOverwrite = false) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -446,7 +446,6 @@ fun FileEditorScreen(
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.line)
 
         // Floating Find & Replace card
         AnimatedVisibility(visible = showFindBar) {
@@ -705,7 +704,7 @@ fun FileEditorScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(hScroll)
+                        .kettuCouiHorizontalScroll(hScroll)
                         .padding(horizontal = 10.dp),
                 ) {
                     BasicTextField(

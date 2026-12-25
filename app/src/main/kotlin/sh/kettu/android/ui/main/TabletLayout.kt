@@ -1613,30 +1613,22 @@ private fun TabletWorkbenchHeader(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (headerModel.showBackButton) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = KettuStrings.t("Back")
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                icon = KettuIcon.Back,
+                contentDescription = KettuStrings.t("Back"),
+                onClick = {
+                    val backOverride = activeContribution?.onBackOverride
+                    if (backOverride != null) {
+                        backOverride()
+                    } else {
+                        state.backToGrid()
                     }
-                    .clickable {
-                        val backOverride = activeContribution?.onBackOverride
-                        if (backOverride != null) {
-                            backOverride()
-                        } else {
-                            state.backToGrid()
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                KettuIconView(
-                    icon = KettuIcon.Back,
-                    size = 18.dp,
-                    tint = colors.ink,
-                )
-            }
+                },
+                visualSize = 36.dp,
+                touchSize = 44.dp,
+                iconSize = 19.dp,
+                tint = colors.ink,
+            )
         }
 
         Column(
@@ -1664,27 +1656,17 @@ private fun TabletWorkbenchHeader(
         headerModel.visibleActions.forEach { action ->
             key(action.id) {
                 Box {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = action.contentDescription
-                            }
-                            .clickable(enabled = action.enabled, onClick = action.onClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (action.loading) {
-                            DotMatrix(size = 14.dp, color = colors.fox, animated = true)
-                        } else {
-                            KettuIconView(
-                                icon = action.icon,
-                                size = 18.dp,
-                                tint = if (action.enabled) colors.ink2 else colors.faint,
-                            )
-                        }
-                    }
+                    sh.kettu.android.ui.common.KettuTopBarIconButton(
+                        icon = action.icon,
+                        contentDescription = action.contentDescription,
+                        onClick = action.onClick,
+                        enabled = action.enabled,
+                        loading = action.loading,
+                        visualSize = 36.dp,
+                        touchSize = 44.dp,
+                        iconSize = if (action.icon == KettuIcon.Plus) 24.dp else 19.dp,
+                        tint = if (action.enabled) colors.ink2 else colors.faint,
+                    )
                     action.menuContent?.invoke()
                 }
             }
@@ -2393,6 +2375,7 @@ fun KeyboardShortcutsSheet(
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(horizontal = 2.dp),
+                            overscrollEffect = com.itos.coui.scroll.rememberCouiOverscrollEffect(),
                         ) {
                             item(key = "cat_all") {
                                 ShortcutCategoryChip(

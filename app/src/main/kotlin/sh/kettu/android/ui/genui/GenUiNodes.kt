@@ -10,7 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -367,7 +367,7 @@ private fun TabsNodeView(node: GenUiNode.Tabs, ctx: GenUiRenderContext) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .kettuCouiHorizontalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(9.dp))
                 .background(colors.subtle)
                 .padding(3.dp),
@@ -800,7 +800,7 @@ private fun TableNodeView(node: GenUiNode.Table, ctx: GenUiRenderContext) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .kettuCouiHorizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         GenUiFilterChip(
@@ -825,7 +825,7 @@ private fun TableNodeView(node: GenUiNode.Table, ctx: GenUiRenderContext) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(hScroll),
+                .kettuCouiHorizontalScroll(hScroll),
         ) {
             // Table header row
             Row(

@@ -259,8 +259,8 @@ fun BotsListScreen(
                     icon = KettuIcon.Refresh,
                     contentDescription = KettuStrings.t("Refresh"),
                     onClick = ::refreshVisibleHosts,
-                    touchSize = 40.dp,
-                    iconSize = 16.dp,
+                    touchSize = 48.dp,
+                    iconSize = 19.dp,
                     tint = colors.ink,
                 )
                 if (scopedHostPairs.isNotEmpty()) {
@@ -270,8 +270,8 @@ fun BotsListScreen(
                         contentDescription = newBotLabel,
                         onClick = { openNewBot(template = null) },
                         enabled = canCreate,
-                        touchSize = 40.dp,
-                        iconSize = 18.dp,
+                        touchSize = 48.dp,
+                        iconSize = 26.dp,
                         tint = colors.control,
                     )
                 }
@@ -297,8 +297,8 @@ fun BotsListScreen(
                             icon = KettuIcon.Refresh,
                             contentDescription = KettuStrings.t("Refresh"),
                             onClick = ::refreshVisibleHosts,
-                            touchSize = 40.dp,
-                            iconSize = 16.dp,
+                            touchSize = 48.dp,
+                            iconSize = 19.dp,
                             tint = colors.ink,
                         )
                         if (scopedHostPairs.isNotEmpty()) {
@@ -308,8 +308,8 @@ fun BotsListScreen(
                                 contentDescription = newBotLabel,
                                 onClick = { openNewBot(template = null) },
                                 enabled = canCreate,
-                                touchSize = 40.dp,
-                                iconSize = 18.dp,
+                                touchSize = 48.dp,
+                                iconSize = 26.dp,
                                 tint = colors.control,
                             )
                         }

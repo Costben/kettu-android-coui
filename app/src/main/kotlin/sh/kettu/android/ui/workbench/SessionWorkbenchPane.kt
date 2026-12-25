@@ -122,37 +122,33 @@ fun SessionWorkbenchPane(
             val resolvedSubtitle = contribution?.subtitle?.takeIf { it.isNotBlank() }
             val visibleActions = contribution?.actions.orEmpty().take(TABLET_WORKBENCH_HEADER_MAX_ACTIONS)
 
-            // Single-layer drill-in header matching TabletWorkbenchHeader contract: pure `<` icon,
-            // left-aligned title/subtitle, and up to 2 declarative trailing actions.
+            // Single-layer COUI drill-in header matching TabletWorkbenchHeader contract:
+            // circular COUI Back button, left-aligned title/subtitle, and up to 2 trailing actions.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.card)
+                    .background(colors.app)
                     .height(52.dp)
-                    .padding(start = 8.dp, end = 10.dp),
+                    .padding(start = 6.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = KettuStrings.t("Back")
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Back,
+                    contentDescription = KettuStrings.t("Back"),
+                    onClick = {
+                        val backOverride = contribution?.onBackOverride
+                        if (backOverride != null) {
+                            backOverride()
+                        } else {
+                            activePanel = null
                         }
-                        .clickable {
-                            val backOverride = contribution?.onBackOverride
-                            if (backOverride != null) {
-                                backOverride()
-                            } else {
-                                activePanel = null
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KettuIconView(icon = KettuIcon.Back, size = 18.dp, tint = colors.ink)
-                }
+                    },
+                    visualSize = 36.dp,
+                    touchSize = 44.dp,
+                    iconSize = 19.dp,
+                    tint = colors.ink,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -177,33 +173,22 @@ fun SessionWorkbenchPane(
                 visibleActions.forEach { action ->
                     key(action.id) {
                         Box {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .semantics {
-                                        role = Role.Button
-                                        contentDescription = action.contentDescription
-                                    }
-                                    .clickable(enabled = action.enabled, onClick = action.onClick),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (action.loading) {
-                                    DotMatrix(size = 14.dp, color = colors.fox, animated = true)
-                                } else {
-                                    KettuIconView(
-                                        icon = action.icon,
-                                        size = 18.dp,
-                                        tint = if (action.enabled) colors.ink2 else colors.faint,
-                                    )
-                                }
-                            }
+                            sh.kettu.android.ui.common.KettuTopBarIconButton(
+                                icon = action.icon,
+                                contentDescription = action.contentDescription,
+                                onClick = action.onClick,
+                                enabled = action.enabled,
+                                loading = action.loading,
+                                visualSize = 36.dp,
+                                touchSize = 44.dp,
+                                iconSize = if (action.icon == KettuIcon.Plus) 24.dp else 19.dp,
+                                tint = if (action.enabled) colors.ink2 else colors.faint,
+                            )
                             action.menuContent?.invoke()
                         }
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.line)
 
             CompositionLocalProvider(
                 LocalTabletSidebarToggle provides null,

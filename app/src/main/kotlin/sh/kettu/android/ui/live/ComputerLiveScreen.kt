@@ -156,21 +156,22 @@ fun ComputerLiveScreen(
         subtitle = hostUi.name.takeIf { it.isNotBlank() },
     )
 
-    Column(
+    val pageGround = if (isUsing) colors.app else colors.desk
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = pageGround,
+        showTopBar = !embedded,
         modifier = Modifier
-            .fillMaxSize()
-            .background(if (isUsing) colors.app else colors.desk)
             .navigationBarsPadding()
             .imePadding(),
-    ) {
-        if (!embedded) {
+        topBar = {
             SecondaryTopBar(
                 title = KettuStrings.t("Computer"),
                 subtitle = hostUi.name,
                 onBack = onBack,
             )
-        }
-
+        },
+    ) { topOverlayPadding ->
+        Column(modifier = Modifier.fillMaxSize()) {
         if (!isUsing) {
             // Idle state: Not in use + Last used + D2 owner-editable Computer use switch
             Column(
@@ -178,7 +179,7 @@ fun ComputerLiveScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .kettuCouiVerticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = topOverlayPadding + 24.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(48.dp))
@@ -307,7 +308,8 @@ fun ComputerLiveScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.card)
+                    .padding(top = topOverlayPadding)
+                    .background(colors.app)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -543,6 +545,7 @@ fun ComputerLiveScreen(
                     }
                 },
             )
+        }
         }
     }
 }

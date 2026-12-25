@@ -111,113 +111,102 @@ fun BotPanelScreen(
         actions = embeddedActions,
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        ThemeBackgroundLayer(region = KettuThemeBackgroundRegion.WINDOW)
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (!embedded) {
-                sh.kettu.android.ui.common.KettuBlurredTopBarContainer(
-                    modifier = Modifier.fillMaxWidth(),
-                    surfaceColor = colors.app,
-                    backgroundAlpha = 0.86f,
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        showTopBar = !embedded,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .topSafeInsetPadding()
+                    .height(54.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SessionBackButton(otherWaitingCount = 0, onClick = onBack)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .topSafeInsetPadding(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SessionBackButton(otherWaitingCount = 0, onClick = onBack)
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
-                            ) {
-                                Text(
-                                    text = section.localizedTitle(),
-                                    style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                                    color = colors.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (bot != null) {
-                                    Text(
-                                        text = "${bot.name} · ${hostState.name}",
-                                        style = KettuType.tag,
-                                        color = colors.ink3,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-
-                            when (section) {
-                                BotPanelSection.Tasks -> {
-                                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                                        icon = KettuIcon.History,
-                                        contentDescription = KettuStrings.t("Work record"),
-                                        onClick = { onNavigate(AppRoute.BotWorkRecord(host.id, botId)) },
-                                        touchSize = 40.dp,
-                                        iconSize = 19.dp,
-                                        tint = colors.ink,
-                                    )
-                                }
-
-                                BotPanelSection.Memory -> {
-                                    val canTapAdd = isOnline && canAddMemory
-                                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                                        icon = KettuIcon.Plus,
-                                        contentDescription = KettuStrings.t("Add"),
-                                        enabled = canTapAdd,
-                                        onClick = { addMemoryTrigger++ },
-                                        touchSize = 40.dp,
-                                        iconSize = 26.dp,
-                                        tint = if (canTapAdd) colors.ink else colors.disabled,
-                                    )
-                                }
-
-                                BotPanelSection.Space -> {
-                                    sh.kettu.android.ui.common.KettuTopBarIconButton(
-                                        icon = KettuIcon.Plus,
-                                        contentDescription = KettuStrings.t("Upload"),
-                                        enabled = isOnline,
-                                        onClick = { uploadSpaceTrigger++ },
-                                        touchSize = 40.dp,
-                                        iconSize = 26.dp,
-                                        tint = if (isOnline) colors.ink else colors.disabled,
-                                    )
-                                }
-                            }
-
-                            sh.kettu.android.ui.common.KettuTopBarIconButton(
-                                icon = KettuIcon.Settings,
-                                contentDescription = KettuStrings.t("Settings"),
-                                onClick = { onNavigate(AppRoute.BotSettings(host.id, botId, BotSettingsTab.Brain)) },
-                                touchSize = 40.dp,
-                                iconSize = 19.dp,
-                                tint = colors.ink,
-                            )
-                        }
+                    Text(
+                        text = section.localizedTitle(),
+                        style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (bot != null) {
+                        Text(
+                            text = "${bot.name} · ${hostState.name}",
+                            style = KettuType.tag,
+                            color = colors.ink3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
+
+                when (section) {
+                    BotPanelSection.Tasks -> {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.History,
+                            contentDescription = KettuStrings.t("Work record"),
+                            onClick = { onNavigate(AppRoute.BotWorkRecord(host.id, botId)) },
+                            touchSize = 48.dp,
+                            iconSize = 19.dp,
+                            tint = colors.ink,
+                        )
+                    }
+
+                    BotPanelSection.Memory -> {
+                        val canTapAdd = isOnline && canAddMemory
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Plus,
+                            contentDescription = KettuStrings.t("Add"),
+                            enabled = canTapAdd,
+                            onClick = { addMemoryTrigger++ },
+                            touchSize = 48.dp,
+                            iconSize = 26.dp,
+                            tint = if (canTapAdd) colors.ink else colors.disabled,
+                        )
+                    }
+
+                    BotPanelSection.Space -> {
+                        sh.kettu.android.ui.common.KettuTopBarIconButton(
+                            icon = KettuIcon.Plus,
+                            contentDescription = KettuStrings.t("Upload"),
+                            enabled = isOnline,
+                            onClick = { uploadSpaceTrigger++ },
+                            touchSize = 48.dp,
+                            iconSize = 26.dp,
+                            tint = if (isOnline) colors.ink else colors.disabled,
+                        )
+                    }
+                }
+
+                sh.kettu.android.ui.common.KettuTopBarIconButton(
+                    icon = KettuIcon.Settings,
+                    contentDescription = KettuStrings.t("Settings"),
+                    onClick = { onNavigate(AppRoute.BotSettings(host.id, botId, BotSettingsTab.Brain)) },
+                    touchSize = 48.dp,
+                    iconSize = 19.dp,
+                    tint = colors.ink,
+                )
             }
+        },
+    ) { topOverlayPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+        ThemeBackgroundLayer(region = KettuThemeBackgroundRegion.WINDOW)
+        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
 
             if (bot == null) {
                 BotDetailEmptyStage(
                     icon = KettuIcon.Bot,
                     title = KettuStrings.t("Bot not found"),
                 )
-                return
+                return@Column
             }
 
             when (section) {
@@ -244,6 +233,7 @@ fun BotPanelScreen(
                     uploadTrigger = uploadSpaceTrigger,
                 )
             }
+        }
         }
     }
 }

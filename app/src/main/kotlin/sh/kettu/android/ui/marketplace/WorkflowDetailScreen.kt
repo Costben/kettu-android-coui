@@ -9,7 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -965,7 +965,6 @@ private fun WorkflowFileSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1105,7 +1104,7 @@ private fun WorkflowFileSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .kettuCouiVerticalScroll(rememberScrollState())
-                                        .horizontalScroll(rememberScrollState())
+                                        .kettuCouiHorizontalScroll(rememberScrollState())
                                         .padding(vertical = 8.dp),
                                 ) {
                                     diff.hunks.forEachIndexed { hunkIdx, hunk ->
@@ -1162,7 +1161,7 @@ private fun WorkflowFileSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .kettuCouiVerticalScroll(rememberScrollState())
-                                    .horizontalScroll(rememberScrollState())
+                                    .kettuCouiHorizontalScroll(rememberScrollState())
                                     .padding(12.dp),
                             )
                         }

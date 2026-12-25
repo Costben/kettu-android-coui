@@ -1440,107 +1440,106 @@ fun BotChatScreen(
     }
 
     CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        // 1. Desktop A·V top bar: tappable chat title switcher + top-right status capsule
-        BotChatTopBarV2(
-            bot = bot,
-            host = host,
-            hostName = hostState.name,
-            chatTitle = chatTitle,
-            isOnline = host.isOnline,
-            waitingCount = waitingCapsuleCount,
-            activeCount = activeCapsuleCount,
-            onBack = onBack,
-            onOpenChatSwitcher = { showChatSwitcher = true },
-            onOpenStatusColumn = { showBotColumn = true },
-        )
-
-        // Offline banner
-        if (!host.isOnline) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.subtle)
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KettuIconView(icon = KettuIcon.WifiOff, size = 14.dp, tint = colors.ink3)
-                SelectionContainer(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = KettuStrings.tf("%@ is offline", hostState.name),
-                        style = KettuType.facts,
-                        color = colors.ink2,
-                    )
-                }
-                Text(
-                    text = KettuStrings.t("Retry"),
-                    style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.control,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .clickable { host.remote?.retry() }
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // 1. Desktop A·V top bar: tappable chat title switcher + top-right status capsule
+                BotChatTopBarV2(
+                    bot = bot,
+                    host = host,
+                    hostName = hostState.name,
+                    chatTitle = chatTitle,
+                    isOnline = host.isOnline,
+                    waitingCount = waitingCapsuleCount,
+                    activeCount = activeCapsuleCount,
+                    onBack = onBack,
+                    onOpenChatSwitcher = { showChatSwitcher = true },
+                    onOpenStatusColumn = { showBotColumn = true },
                 )
-            }
-        }
 
-        // Paused banner with Resume & held calls review
-        if (bot.paused) {
-            val heldCount = bot.pausedCalls?.size ?: 0
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.warningTint)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KettuIconView(icon = KettuIcon.Pause, size = 14.dp, tint = colors.warning)
-                SelectionContainer(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (heldCount > 0) {
-                            KettuStrings.tf("Paused · %lld calls held", heldCount.toLong())
-                        } else {
-                            KettuStrings.t("This Bot is paused and won't dispatch new work.")
-                        },
-                        style = KettuType.facts,
-                        color = colors.warning,
-                        maxLines = 2,
-                    )
-                }
-                if (heldCount > 0) {
-                    Text(
-                        text = KettuStrings.t("Review"),
-                        style = KettuType.buttonSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.ink,
+                // Offline banner
+                if (!host.isOnline) {
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showPausedCalls = true }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KettuIconView(icon = KettuIcon.WifiOff, size = 14.dp, tint = colors.ink3)
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = KettuStrings.tf("%@ is offline", hostState.name),
+                                style = KettuType.facts,
+                                color = colors.ink2,
+                            )
+                        }
+                        Text(
+                            text = KettuStrings.t("Retry"),
+                            style = KettuType.tag.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.control,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .clickable { host.remote?.retry() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
-                Text(
-                    text = KettuStrings.t("Resume"),
-                    style = KettuType.buttonSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.control,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = host.isOnline) { host.setBotPaused(bot.id, false) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-            }
-        }
 
-        // 2. Main conversation thread (Haze source) + floating glass docks & composer overlay
+                // Paused banner with Resume & held calls review
+                if (bot.paused) {
+                    val heldCount = bot.pausedCalls?.size ?: 0
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.warningTint)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KettuIconView(icon = KettuIcon.Pause, size = 14.dp, tint = colors.warning)
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (heldCount > 0) {
+                                    KettuStrings.tf("Paused · %lld calls held", heldCount.toLong())
+                                } else {
+                                    KettuStrings.t("This Bot is paused and won't dispatch new work.")
+                                },
+                                style = KettuType.facts,
+                                color = colors.warning,
+                                maxLines = 2,
+                            )
+                        }
+                        if (heldCount > 0) {
+                            Text(
+                                text = KettuStrings.t("Review"),
+                                style = KettuType.buttonSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.ink,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showPausedCalls = true }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
+                        Text(
+                            text = KettuStrings.t("Resume"),
+                            style = KettuType.buttonSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.control,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = host.isOnline) { host.setBotPaused(bot.id, false) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        },
+    ) { topOverlayPadding ->
+        // 2. Main conversation thread (Haze + COUI backdrop source) + floating glass docks & composer overlay
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize(),
         ) {
             Box(
                 modifier = Modifier
@@ -1553,7 +1552,7 @@ fun BotChatScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(bottom = threadBottomPadding),
+                                .padding(top = topOverlayPadding, bottom = threadBottomPadding),
                         ) {
                             BotEmptyChatView(
                                 bot = bot,
@@ -1660,7 +1659,7 @@ fun BotChatScreen(
                             overscrollEffect = rememberCouiOverscrollEffect(),
                             state = listState,
                             modifier = Modifier.fillMaxSize().nestedScroll(readerScroll),
-                            contentPadding = PaddingValues(top = 8.dp, bottom = threadBottomPadding),
+                            contentPadding = PaddingValues(top = topOverlayPadding + 8.dp, bottom = threadBottomPadding),
                         ) {
                         if (sessionState.hasOlder) {
                             item(key = "bot_load_older", contentType = "load_older") {
@@ -3146,7 +3145,6 @@ private fun BotChatTopBarV2(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.app)
             .topSafeInsetPadding(),
     ) {
         Row(
@@ -3157,11 +3155,11 @@ private fun BotChatTopBarV2(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            KettuGlassIconButton(
+            sh.kettu.android.ui.common.KettuTopBarIconButton(
                 icon = KettuIcon.Back,
                 contentDescription = KettuStrings.t("Back"),
                 onClick = onBack,
-                hazeState = null,
+                iconSize = 19.dp,
             )
 
             // Tappable chat title + chevron opening BotChatSwitcherSheet
@@ -3226,7 +3224,6 @@ private fun BotChatTopBarV2(
                 onClick = onOpenStatusColumn,
             )
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
     }
 }
 
@@ -4430,7 +4427,6 @@ private fun BotAttachmentPlusSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.raised,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         Column(
             modifier = Modifier

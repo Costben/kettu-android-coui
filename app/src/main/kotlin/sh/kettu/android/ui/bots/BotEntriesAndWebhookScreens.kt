@@ -126,20 +126,13 @@ fun BotChannelEntryScreen(
     var confirmDisconnect by remember { mutableStateOf(false) }
     var replyMenuOpen by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -159,15 +152,16 @@ fun BotChannelEntryScreen(
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
-
+        },
+    ) { topOverlayPadding ->
         if (bot == null || channel == null) {
-            BotDetailEmptyStage(
-                icon = KettuIcon.Plug,
-                title = KettuStrings.t("Channel unavailable"),
-            )
-            return
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
+                BotDetailEmptyStage(
+                    icon = KettuIcon.Plug,
+                    title = KettuStrings.t("Channel unavailable"),
+                )
+            }
+            return@KettuBlurredOverlayScaffold
         }
 
         val isOneToOne = channel.effectiveMode == BotChannelMode.CONNECTIONS
@@ -188,7 +182,7 @@ fun BotChannelEntryScreen(
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Conflict warning banner
@@ -777,20 +771,13 @@ fun BotWebhookDetailScreen(
     var secretSheet by remember { mutableStateOf<BotWebhookSecretResult?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.app),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.app)
-                .topSafeInsetPadding(),
-        ) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -810,12 +797,13 @@ fun BotWebhookDetailScreen(
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
-        }
-
+        },
+    ) { topOverlayPadding ->
         if (bot == null || webhook == null) {
-            BotDetailEmptyStage(icon = KettuIcon.Bolt, title = KettuStrings.t("Webhook not found"))
-            return
+            Box(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
+                BotDetailEmptyStage(icon = KettuIcon.Bolt, title = KettuStrings.t("Webhook not found"))
+            }
+            return@KettuBlurredOverlayScaffold
         }
 
         val endpointUrl = bot.webhookBaseUrl?.let { base -> "${base.trimEnd('/')}/${webhook.id}" }
@@ -838,7 +826,7 @@ fun BotWebhookDetailScreen(
         LazyColumn(
             overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topOverlayPadding + 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "wh_toggle") {

@@ -13,7 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
+import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -329,8 +329,8 @@ fun BrowserLiveScreen(
                             icon = KettuIcon.Plus,
                             contentDescription = KettuStrings.t("New tab"),
                             onClick = { runBrowserRpc { host.client.browserNewTab(sessionRef.sessionId) } },
-                            touchSize = 40.dp,
-                            iconSize = 17.dp,
+                            touchSize = 48.dp,
+                            iconSize = 26.dp,
                             tint = colors.ink,
                         )
                         if (activeTab != null) {
@@ -341,8 +341,8 @@ fun BrowserLiveScreen(
                                     contentDescription = KettuStrings.t("More"),
                                     onClick = { moreMenuOpen = true },
                                     modifier = Modifier.couiMenuAnchor(moreAnchor),
-                                    touchSize = 40.dp,
-                                    iconSize = 17.dp,
+                                    touchSize = 48.dp,
+                                    iconSize = 19.dp,
                                     tint = colors.ink,
                                 )
                                 BrowserTabMenu(
@@ -436,7 +436,7 @@ fun BrowserLiveScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.app)
-                    .horizontalScroll(rememberScrollState())
+                    .kettuCouiHorizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -953,12 +953,8 @@ private fun BrowserAllTabsSheet(
                 KettuCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(
-                            if (selected) 1.dp else 0.dp,
-                            if (selected) colors.control else colors.lineSubtle,
-                            RoundedCornerShape(14.dp),
-                        )
                         .clickable { onSelect(tab) },
+                    borderColor = if (selected) colors.control else androidx.compose.ui.graphics.Color.Transparent,
                     padding = PaddingValues(12.dp),
                 ) {
                     Row(

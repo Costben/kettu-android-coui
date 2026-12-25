@@ -2686,7 +2686,6 @@ fun SessionInfoSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
         val listDetail = openedContextList
         if (listDetail != null) {

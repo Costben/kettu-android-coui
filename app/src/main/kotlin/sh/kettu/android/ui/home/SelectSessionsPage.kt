@@ -136,50 +136,89 @@ internal fun SelectSessionsPage(
     }
     val bar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 60.dp
     BackHandler(onBack = onClose)
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(colors.app)
-            .clickable(remember { MutableInteractionSource() }, null, enabled = false) {}
-            .statusBarsPadding(),
-    ) {
-        val whole = all.isNotEmpty() && picked.size == all.size
-        TitleBetween(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            leading = { GlassButton(KettuIcon.Close, KettuStrings.t("Close"), onClick = onClose) },
-            title = {
-                Text(
-                    if (picked.isEmpty()) KettuStrings.t("Select sessions") else KettuStrings.tf("%lld selected", picked.size),
-                    Modifier.semantics { heading() },
-                    style = KettuType.navTitle,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            trailing = {
-                Text(
-                    KettuStrings.t(if (whole) "Select none" else "Select all"),
-                    Modifier
-                        .kettuCouiPressMotion()
-                        .kettuCouiGlassCapsule(shadowElevation = 4.dp)
-                        .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
-                            choose(if (whole) emptySet() else all.mapTo(HashSet()) { it.stableListKey })
-                        }
-                        .heightIn(min = 42.dp)
-                        .wrapContentHeight()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    style = listText(16f, FontWeight.Medium),
-                    color = colors.ink,
-                    maxLines = 1,
-                )
-            },
-        )
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+        surfaceColor = colors.app,
+        modifier = Modifier
+            .clickable(remember { MutableInteractionSource() }, null, enabled = false) {},
+        topBar = {
+            val whole = all.isNotEmpty() && picked.size == all.size
+            TitleBetween(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                leading = { GlassButton(KettuIcon.Close, KettuStrings.t("Close"), onClick = onClose) },
+                title = {
+                    Text(
+                        if (picked.isEmpty()) KettuStrings.t("Select sessions") else KettuStrings.tf("%lld selected", picked.size),
+                        Modifier.semantics { heading() },
+                        style = KettuType.navTitle,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailing = {
+                    Text(
+                        KettuStrings.t(if (whole) "Select none" else "Select all"),
+                        Modifier
+                            .kettuCouiPressMotion()
+                            .kettuCouiGlassCapsule(shadowElevation = 4.dp)
+                            .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
+                                choose(if (whole) emptySet() else all.mapTo(HashSet()) { it.stableListKey })
+                            }
+                            .heightIn(min = 42.dp)
+                            .wrapContentHeight()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        style = listText(16f, FontWeight.Medium),
+                        color = colors.ink,
+                        maxLines = 1,
+                    )
+                },
+            )
+        },
+        overlayContent = {
+            Spacer(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bar + BarSpec.BottomFade).background(
+                    Brush.verticalGradient(0f to colors.app.copy(alpha = 0f), 0.4f to colors.app.copy(alpha = 0.7f), 1f to colors.app),
+                ),
+            )
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                val pinned = picked.isNotEmpty() && picked.all { it.second.pinnedAt != null }
+                GlassButton(
+                    if (pinned) KettuIcon.Unpin else KettuIcon.Pin,
+                    KettuStrings.t(if (pinned) "Unpin" else "Pin"),
+                    enabled = picked.isNotEmpty(),
+                ) { act { host, summary -> host.togglePinSession(summary.id, !pinned) } }
+                val unread = picked.filter { it.second.attention == SessionAttention.UNREAD }
+                GlassButton(KettuIcon.CheckDouble, KettuStrings.t("Mark as read"), enabled = unread.isNotEmpty()) {
+                    unread.forEach { (host, summary) -> host.markSessionUnread(summary.id, false) }
+                    onClose()
+                }
+                GlassButton(KettuIcon.Archive, KettuStrings.t("Archive"), enabled = picked.isNotEmpty()) {
+                    app.archive(picked)
+                    onClose()
+                }
+                GlassButton(
+                    KettuIcon.Trash,
+                    KettuStrings.t("Delete"),
+                    enabled = picked.isNotEmpty(),
+                    tint = if (picked.isEmpty()) Color.Unspecified else colors.danger,
+                ) { deleting = true }
+            }
+        },
+    ) { topOverlayPadding ->
         LazyColumn(
             Modifier.fillMaxSize(),
             overscrollEffect = rememberCouiOverscrollEffect(),
-            contentPadding = PaddingValues(bottom = bar + 24.dp),
+            contentPadding = PaddingValues(top = topOverlayPadding, bottom = bar + 24.dp),
         ) {
             groups.forEach { group ->
                 if (groups.size > 1) {
@@ -226,42 +265,6 @@ internal fun SelectSessionsPage(
                     }
                 }
             }
-        }
-        Spacer(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bar + BarSpec.BottomFade).background(
-                Brush.verticalGradient(0f to colors.app.copy(alpha = 0f), 0.4f to colors.app.copy(alpha = 0.7f), 1f to colors.app),
-            ),
-        )
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            val pinned = picked.isNotEmpty() && picked.all { it.second.pinnedAt != null }
-            GlassButton(
-                if (pinned) KettuIcon.Unpin else KettuIcon.Pin,
-                KettuStrings.t(if (pinned) "Unpin" else "Pin"),
-                enabled = picked.isNotEmpty(),
-            ) { act { host, summary -> host.togglePinSession(summary.id, !pinned) } }
-            val unread = picked.filter { it.second.attention == SessionAttention.UNREAD }
-            GlassButton(KettuIcon.CheckDouble, KettuStrings.t("Mark as read"), enabled = unread.isNotEmpty()) {
-                unread.forEach { (host, summary) -> host.markSessionUnread(summary.id, false) }
-                onClose()
-            }
-            GlassButton(KettuIcon.Archive, KettuStrings.t("Archive"), enabled = picked.isNotEmpty()) {
-                app.archive(picked)
-                onClose()
-            }
-            GlassButton(
-                KettuIcon.Trash,
-                KettuStrings.t("Delete"),
-                enabled = picked.isNotEmpty(),
-                tint = if (picked.isEmpty()) Color.Unspecified else colors.danger,
-            ) { deleting = true }
-        }
         }
     }
     if (deleting) {
