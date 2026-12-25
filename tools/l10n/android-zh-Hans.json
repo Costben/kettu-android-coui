@@ -3112,5 +3112,11 @@
   "Waiting for you · %@ (step)": "等你回复 · %@",
   "Waiting for you (step)": "等你回复",
   "Open session to reply": "打开会话回复",
-  "Reply here and the step goes on.": "在这里回复后，这一步会接着做。"
+  "Reply here and the step goes on.": "在这里回复后，这一步会接着做。",
+  "A flowchart, swimlanes or architecture map": "流程图、泳道图或架构图",
+  "Diagram pages": "图页面",
+  "Diagrams": "图",
+  "Make a diagram artifact: ": "画一张图产物：",
+  "This diagram could not be parsed.": "无法解析这张图。",
+  "This page has no nodes yet.": "这一页还没有节点。"
 }
