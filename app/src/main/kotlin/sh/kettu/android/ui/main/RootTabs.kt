@@ -8,21 +8,30 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -44,18 +53,19 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -71,13 +81,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.drawCouiBackdrop
+import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingShadow
-import com.itos.coui.effect.CouiFloatingSurface
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFabFeedback
-import com.itos.coui.effect.couiFloatingPair
+import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.effect.couiNavigationFeedback
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.icon.Icon as CouiIcon
@@ -88,17 +100,25 @@ import com.itos.coui.motion.couiTouchMotion
 import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.navigation.CouiNavigationBarDefaults
-import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.navigation.CouiNavigationItem
+import com.itos.coui.navigation.NavigationBar
+import com.itos.coui.shape.CouiShape
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeEffect
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppSection
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.NeedItem
 import sh.kettu.android.theme.KettuIcon
+import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.toTabImageVector
 import sh.kettu.android.ui.common.BarSpec
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.Motion
 import sh.kettu.android.ui.common.bottomSafeInsetPadding
 import sh.kettu.android.ui.common.collectSliceAsState
@@ -106,6 +126,7 @@ import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberKettuHaptics
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.requests.FloatingRequestBar
 import sh.kettu.android.ui.requests.rememberGlobalWaitingEntries
 
@@ -162,46 +183,115 @@ internal fun rememberBottomBarRoom(app: AppModel, tabsShown: Boolean = LocalTabB
 }
 
 /**
- * Whether the bar at the bottom is small: scrolling down a page makes it so, scrolling up, the top
- * of the page and another tab bring it back.
+ * Whether the bar at the bottom is collapsed: driven by real single-finger vertical drags on the
+ * tab content (so empty tabs can collapse/expand and fling inertia or overscroll bounce never
+ * accidentally re-expands it). Switching tabs or tapping the collapsed icon resets it open.
  */
 @Stable
-internal class BarScroll(private val slack: Float) : NestedScrollConnection {
+internal class BarScroll {
     var small by mutableStateOf(false)
         private set
-    private var run = 0f
 
     fun open() {
         small = false
-        run = 0f
     }
 
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        val moved = consumed.y
-        if (moved != 0f) {
-            run = if (run * moved < 0) moved else run + moved
-            if (run < -slack) small = true
-            if (run > slack) small = false
-        }
-        // Pulled past its top.
-        if (available.y > 0f) open()
-        return Offset.Zero
+    fun collapse() {
+        small = true
     }
 }
 
 @Composable
 internal fun rememberBarScroll(section: AppSection): BarScroll {
-    val slack = with(LocalDensity.current) { 16.dp.toPx() }
-    val scroll = remember(slack) { BarScroll(slack) }
+    val scroll = remember { BarScroll() }
     LaunchedEffect(section) { scroll.open() }
     return scroll
 }
 
 /**
- * The tabs as a COUI-Kit floating glass pair on API 34+ (falling back to [kettuGlass] on older
- * versions), with New session as a paired circular action button and what waits for the user over
- * them. While [scroll] is small only the open tab's icon is left, which brings the tabs back, and
- * what waits stands beside it.
+ * Observes single-finger vertical drags in [PointerEventPass.Initial] without consuming events,
+ * so scrolling, swipe-reveal rows, pull-to-refresh, and taps stay completely unaffected while
+ * inertia, overscroll bounce-back, multi-touch gestures, and horizontal swipes are ignored.
+ */
+@Composable
+internal fun Modifier.observeBarScrollDrag(barScroll: BarScroll): Modifier {
+    val thresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
+    return pointerInput(barScroll, thresholdPx) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val activeId = down.id
+            var lastPos = down.position
+            var accumX = 0f
+            var accumY = 0f
+            var horizontalLocked = false
+
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.isEmpty()) break
+                if (pressed.size > 1) {
+                    // Exclude multi-touch gestures until every finger lifts.
+                    while (true) {
+                        val rest = awaitPointerEvent(PointerEventPass.Initial)
+                        if (rest.changes.none { it.pressed }) break
+                    }
+                    break
+                }
+                val change = event.changes.firstOrNull { it.id == activeId } ?: break
+                if (!change.pressed) break
+
+                val dx = change.position.x - lastPos.x
+                val dy = change.position.y - lastPos.y
+                lastPos = change.position
+
+                if (horizontalLocked) continue
+
+                // Only reset on a real vertical reversal (never on 1px vertical jitter during a horizontal swipe).
+                if (dy != 0f && accumY * dy < 0f && abs(accumY) > abs(accumX)) {
+                    accumX = dx
+                    accumY = dy
+                } else {
+                    accumX += dx
+                    accumY += dy
+                }
+
+                val absX = abs(accumX)
+                val absY = abs(accumY)
+                if (absX >= thresholdPx && absX > absY * 1.2f) {
+                    horizontalLocked = true
+                    continue
+                }
+                if (absY >= thresholdPx && absY > absX * 1.35f) {
+                    if (accumY < 0f) {
+                        barScroll.collapse()
+                    } else {
+                        barScroll.open()
+                    }
+                    accumX = 0f
+                    accumY = 0f
+                }
+            }
+        }
+    }
+}
+
+/** Separation between the expanded navigation capsule and the independent New Session button. */
+private val DockFabGap = 18.dp
+
+/** Progressive blur that fades in from the content above the dock to full strength behind it. */
+private val BottomBarProgressiveBlur = HazeProgressive.verticalGradient(
+    startIntensity = 0f,
+    endIntensity = 1f,
+    preferPerformance = true,
+)
+
+/**
+ * The tabs as COUI-Kit 17.0.2's [NavigationBar] on API 34+ (falling back to [kettuGlass] on older
+ * versions), paired visually with an independently rendered New session button (18dp apart so the
+ * two surfaces never blob-merge) and [FloatingRequestBar] above them (shown only when requests or
+ * posted items exist). When scrolled down, the tabs collapse into a round current-tab icon on the
+ * left and the New session button on the right, with an empty pass-through gap between them unless
+ * [FloatingRequestBar] has activity to show.
  */
 @Composable
 internal fun RootTabs(
@@ -218,236 +308,404 @@ internal fun RootTabs(
     val dark = colors.isDark
     val density = LocalDensity.current
     val contour = LocalCouiContourGlowEnabled.current
+    val langVersion = LocalLanguageVersion.current
     val showTabBarLabels by app.state.collectSliceAsState { it.showTabBarLabels }
+    val requestBarHeightDp by app.requests.state.collectSliceAsState { it.barHeightDp }
+    val waiting = rememberWaitingTabs(app)
     val small by animateFloatAsState(if (scroll.small) 1f else 0f, Motion.snappy(0.3f), label = "small bar")
     val inline by remember { derivedStateOf { small > 0.5f } }
-    val fadeRoom = rememberBottomBarRoom(app) + BarSpec.BottomFade
-    val fadeEdge = with(density) { BarSpec.BottomFade.toPx() }
+    val showExpandedNav by remember { derivedStateOf { small < 0.5f } }
+    val showSmallTab by remember { derivedStateOf { small > 0.25f } }
+    val bottomSafe = rememberClosedBottomSafeClearanceDp(minBottomWhenNoNavBar = 10.dp)
+    val expandedScrimHeight = bottomSafe + 2.dp + BarSpec.TabBarHeight + requestBarHeightDp.dp + BarSpec.BottomFade
+    val collapsedScrimHeight = bottomSafe + 2.dp + (BarSpec.TabBarHeight + BarSpec.SmallBar) / 2 + 24.dp
+    val scrimHeight = expandedScrimHeight + (collapsedScrimHeight - expandedScrimHeight) * small
+    val bottomSolidHeight = bottomSafe + 6.dp
+    val scrimHazeState = LocalKettuHazeState.current
+    val scrimHazeStyle = remember(ground) {
+        HazeStyle(
+            backgroundColor = ground,
+            tints = emptyList(),
+            blurRadius = 18.dp,
+            noiseFactor = 0f,
+            fallbackTint = dev.chrisbanes.haze.HazeTint(Color.Transparent),
+        )
+    }
 
-    val navBlurPx = with(density) { 14.dp.toPx() }
+    val navBlurPx = with(density) { 18.dp.toPx() }
+    val contentBackdrop = LocalCouiContentBackdrop.current
+    val useCouiGlass = Build.VERSION.SDK_INT >= 34 && contentBackdrop != null
+    // Dock glass samples the scrolling content and blurs it, over the soft ground fade above the bar.
+    val backdrop = if (useCouiGlass) contentBackdrop else null
+
     val rawMaterial = CouiNavigationBarDefaults.material(dark = dark)
     val baseMaterial = remember(rawMaterial, dark, navBlurPx) {
         if (dark) {
             rawMaterial.copy(
-                firstColor = Color(0xCC222226),
+                firstColor = Color(0x993A3A40),
                 firstBlendMode = android.graphics.BlendMode.SRC_OVER,
-                secondColor = Color(0x16FFFFFF),
+                secondColor = Color(0x24FFFFFF),
                 secondBlendMode = android.graphics.BlendMode.OVERLAY,
                 blurRadius = navBlurPx,
-                edgeAlpha = 0.36f,
-                innerGlowAlpha = 0.04f,
+                edgeAlpha = 0.30f,
+                innerGlowAlpha = 0.05f,
             )
         } else {
             rawMaterial.copy(blurRadius = navBlurPx)
         }
     }
+    // Use neutral soft white light tint so neither the dock nor the action FAB projects a blue glow spot.
+    val neutralLightColor = Color.White.copy(alpha = if (dark) 0.16f else 0.36f)
     val rightStyle = CouiNavigationBarDefaults.coloredActionStyle(dark = dark)
-    val extension = with(density) { 4.dp.roundToPx() }
-    val materials = remember(baseMaterial, rightStyle.material, extension) {
-        listOf(
-            baseMaterial.copy(index = 1, extension = extension),
-            rightStyle.material.copy(index = 2, extension = extension),
-        )
+    val softButtonShadow = remember(density, dark, contour) {
+        softFloatingButtonShadow(dark = dark, density = density.density, contour = contour)
     }
-    val capsuleShadow = remember(density, baseMaterial.lightColor, dark, contour) {
-        couiNavigationCapsuleShadow(dark, density.density, contour, baseMaterial.lightColor)
-    }
-    val shadows = remember(capsuleShadow, rightStyle.shadow) {
-        listOf(capsuleShadow, rightStyle.shadow)
-    }
-    val shapes = remember(rightStyle.shape) {
-        listOf(CouiCapsuleShape, rightStyle.shape)
-    }
-    val menuLayer = rememberGraphicsLayer()
-    val fabLayer = rememberGraphicsLayer()
-    val contentLayers = remember(menuLayer, fabLayer) { listOf(menuLayer, fabLayer) }
 
-    val backdrop = LocalCouiContentBackdrop.current
-    val pairRenderer = if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
-        remember(backdrop) { runCatching { CouiFloatingRenderer.pair() }.getOrNull() }
+    // Hoist independent renderers above collapse branches so scrolling never recreates AGSL shaders
+    // and the "+" button never shares a floating-pair surface (no blob merging).
+    val navRenderer = if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
+        remember(backdrop) { runCatching { CouiFloatingRenderer() }.getOrNull() }
     } else {
         null
     }
-    val useCouiPair = Build.VERSION.SDK_INT >= 34 && backdrop != null && pairRenderer != null
+    val smallTabRenderer = if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
+        remember(backdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
+    val fabRenderer = if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
+        remember(backdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
+    val useCouiFab = useCouiGlass && fabRenderer != null
 
-    val menuMotion = rememberCouiTouchMotion(true)
+    val navItems = remember(langVersion) {
+        AppSection.entries.map { tab ->
+            CouiNavigationItem(
+                title = tab.label,
+                icon = tab.icon.toTabImageVector(selected = false),
+                selectedIcon = tab.icon.toTabImageVector(selected = true),
+            )
+        }
+    }
+    val selectedIndex = AppSection.entries.indexOf(section).coerceAtLeast(0)
+
+    val smallTabMotion = rememberCouiTouchMotion(true)
+    val smallTabPress = rememberCouiPressMotion()
     val fabMotion = rememberCouiTouchMotion(true)
-    val menuPress = rememberCouiPressMotion()
     val fabPress = rememberCouiPressMotion()
 
-    var rowCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var menuNodeCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var fabNodeCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var menuBounds by remember { mutableStateOf(Rect.Zero) }
-    var fabBounds by remember { mutableStateOf(Rect.Zero) }
-
-    fun syncBounds() {
-        val row = rowCoordinates?.takeIf { it.isAttached } ?: return
-        menuNodeCoordinates?.takeIf { it.isAttached }?.let { menuBounds = row.localBoundingBoxOf(it, false) }
-        fabNodeCoordinates?.takeIf { it.isAttached }?.let { fabBounds = row.localBoundingBoxOf(it, false) }
-    }
-
-    fun menuSurface(): CouiFloatingSurface = CouiFloatingSurface(
-        bounds = menuBounds.translate(Offset(menuMotion.translationX.value, menuMotion.translationY.value)),
-        scaleX = menuMotion.scaleX.value + menuPress.scale.value - 1f,
-        scaleY = menuMotion.scaleY.value + menuPress.scale.value - 1f,
-        cornerWeight = 1f,
-    )
-
-    val fabCornerRadiusPx = with(density) { rightStyle.shape.radius.toPx() }
-    fun fabSurface(): CouiFloatingSurface = CouiFloatingSurface(
-        bounds = fabBounds.translate(Offset(fabMotion.translationX.value, fabMotion.translationY.value)),
-        scaleX = fabMotion.scaleX.value + fabPress.scale.value - 1f,
-        scaleY = fabMotion.scaleY.value + fabPress.scale.value - 1f,
-        cornerWeight = rightStyle.shape.cornerWeight,
-        cornerRadius = fabCornerRadiusPx,
-    )
-
-    val rowSurfaceModifier = if (Build.VERSION.SDK_INT >= 34 && backdrop != null && pairRenderer != null) {
-        Modifier.couiFloatingPair(
-            backdrop = backdrop,
-            renderer = pairRenderer,
-            materials = materials,
-            shadows = shadows,
-            shapes = shapes,
-            contentLayers = contentLayers,
-            contourGlowEnabled = contour,
-            foregroundComposition = true,
-        ) {
-            listOf(menuSurface(), fabSurface())
-        }
-    } else {
-        Modifier
-    }
-
-    val selectedTint = if (useCouiPair) {
+    val selectedTint = if (useCouiGlass) {
         (if (dark) Color.White else Color.Black).copy(alpha = 230f / 255f)
     } else {
         colors.ink
     }
-    val unselectedTint = if (useCouiPair) {
+    val unselectedTint = if (useCouiGlass) {
         (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 138f / 255f else 128f / 255f)
     } else {
         colors.ink2
     }
 
     Box(modifier.fillMaxWidth(), Alignment.BottomCenter) {
-        Spacer(
-            Modifier.fillMaxWidth().height(fadeRoom).drawBehind {
-                val step = (fadeEdge / size.height).coerceAtMost(0.5f)
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to ground.copy(alpha = 0f),
-                        step * 0.5f to ground.copy(alpha = 0.2f),
-                        step to ground.copy(alpha = 0.6f),
-                        step * 2 to ground.copy(alpha = 0.92f),
-                        1f to ground.copy(alpha = 0.96f),
-                    ),
-                )
-            },
-        )
+        // Bottom progressive scrim: on API 34+ sample the single COUI contentBackdrop (no Haze),
+        // masked smoothly from transparent at top to full blur at bottom; API < 34 falls back to Haze.
         Box(
             Modifier
                 .fillMaxWidth()
-                .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
-                .padding(bottom = 2.dp),
+                .height(scrimHeight),
         ) {
-            // Dedicated sibling layout holding only the two paired COUI glass nodes so
-            // FloatingRequestBar is never clipped or obscured by foregroundComposition.
-            DockRowLayout(
+            if (Build.VERSION.SDK_INT >= 34 && backdrop != null) {
+                Spacer(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.28f to Color.Black.copy(alpha = 0.28f),
+                                    0.62f to Color.Black.copy(alpha = 0.86f),
+                                    1f to Color.Black,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                        .drawCouiBackdrop(
+                            backdrop = backdrop,
+                            shape = { RectangleShape },
+                            effects = { blur(navBlurPx) },
+                        ),
+                )
+            } else if (scrimHazeState != null) {
+                Spacer(
+                    Modifier
+                        .matchParentSize()
+                        .hazeEffect(state = scrimHazeState, style = scrimHazeStyle) {
+                            inputScale = HazeInputScale.Auto
+                            progressive = BottomBarProgressiveBlur
+                        },
+                )
+            }
+            Spacer(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        val solidStart = (1f - with(density) { bottomSolidHeight.toPx() } / size.height)
+                            .coerceIn(0.62f, 0.94f)
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to ground.copy(alpha = 0f),
+                                solidStart * 0.28f to ground.copy(alpha = 0.08f),
+                                solidStart * 0.50f to ground.copy(alpha = 0.26f),
+                                solidStart * 0.70f to ground.copy(alpha = 0.56f),
+                                solidStart * 0.86f to ground.copy(alpha = 0.84f),
+                                solidStart to ground.copy(alpha = 0.98f),
+                                1f to ground,
+                            ),
+                        )
+                    },
+            )
+        }
+        CompositionLocalProvider(LocalCouiContentBackdrop provides contentBackdrop) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
+                    .padding(bottom = 2.dp),
+            ) {
+                DockRowLayout(
                 small = { small },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(BarSpec.TabBarHeight)
-                    .onGloballyPositioned {
-                        rowCoordinates = it
-                        syncBounds()
+                    .height(BarSpec.TabBarHeight),
+                expandedNav = {
+                    if (showExpandedNav) {
+                        val navAlpha = (1f - small * 2.2f).coerceIn(0f, 1f)
+                        val navScaleX = lerp(1f, 0.72f, (small * 2f).coerceIn(0f, 1f))
+                        val navScaleY = lerp(1f, 0.78f, (small * 2f).coerceIn(0f, 1f))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = navAlpha
+                                    scaleX = navScaleX
+                                    scaleY = navScaleY
+                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                                    clip = false
+                                    if (navAlpha < 1f || navScaleX != 1f || navScaleY != 1f) {
+                                        outsets = LayerOutsets(36.dp)
+                                    }
+                                },
+                        ) {
+                            if (Build.VERSION.SDK_INT >= 34 && backdrop != null && navRenderer != null) {
+                                // Official 17.0.2 NavigationBar reserves tappableElement insets + 16dp outer padding on
+                                // top/sides + (16dp + 8dp when tappableElement.bottom == 0) bottom, AND its internal
+                                // BoxWithConstraints always computes menuWidth = maxWidth - 136dp (68dp reserved per
+                                // side even when leftAction/rightAction == null) around its 56dp capsule.
+                                val tappableInsets = WindowInsets.tappableElement.only(
+                                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                                )
+                                val extraBottom = if (WindowInsets.tappableElement.getBottom(density) > 0) 0.dp else 8.dp
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .consumeWindowInsets(tappableInsets),
+                                ) {
+                                    NavigationBar(
+                                        modifier = Modifier.layout { measurable, constraints ->
+                                            val outerPadX = 16.dp.roundToPx()
+                                            val reservedActionSlotX = 68.dp.roundToPx()
+                                            val padX = outerPadX + reservedActionSlotX
+                                            val padTop = 16.dp.roundToPx()
+                                            val padBottom = (16.dp + extraBottom).roundToPx()
+                                            val placeable = measurable.measure(
+                                                Constraints.fixed(
+                                                    width = constraints.maxWidth + padX * 2,
+                                                    height = constraints.maxHeight + padTop + padBottom,
+                                                ),
+                                            )
+                                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                                placeable.place(-padX, -padTop)
+                                            }
+                                        },
+                                        backdrop = backdrop,
+                                        renderer = navRenderer,
+                                        items = navItems,
+                                        selectedIndex = selectedIndex,
+                                        leftAction = null,
+                                        rightAction = null,
+                                        dark = dark,
+                                        material = baseMaterial,
+                                        lightColor = neutralLightColor,
+                                        selectedColor = selectedTint,
+                                        unselectedColor = unselectedTint,
+                                        hapticFeedbackEnabled = true,
+                                        showSelectionIndicator = true,
+                                        pagerState = null,
+                                        showLabels = showTabBarLabels,
+                                        onSelection = { idx ->
+                                            AppSection.entries.getOrNull(idx)?.let(onSelect)
+                                        },
+                                    )
+                                }
+                                NavigationBadgeOverlay(
+                                    waiting = waiting,
+                                    showLabels = showTabBarLabels,
+                                    dark = dark,
+                                    dotColor = colors.attDot,
+                                )
+                            } else {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .kettuGlass(
+                                            shape = CircleShape,
+                                            style = KettuGlassStyle.Surface,
+                                            shadowElevation = 10.dp,
+                                        ),
+                                ) {
+                                    TabsContent(
+                                        app = app,
+                                        section = section,
+                                        showLabels = showTabBarLabels,
+                                        dark = dark,
+                                        selectedTint = selectedTint,
+                                        unselectedTint = unselectedTint,
+                                        onSelect = onSelect,
+                                    )
+                                }
+                            }
+                        }
                     }
-                    .then(rowSurfaceModifier),
-                tabs = {
-                    CouiFloatingDockNode(
-                        modifier = Modifier.fillMaxSize(),
-                        motion = menuMotion,
-                        press = menuPress,
-                        dark = dark,
-                        shape = if (useCouiPair) CouiCapsuleShape else CircleShape,
-                        lightColor = baseMaterial.lightColor,
-                        spotlight = SpotlightPreset.OpaqueSmall2,
-                        contentLayer = if (useCouiPair) menuLayer else null,
-                        fallbackSurfaceModifier = Modifier.kettuGlass(
-                            shape = CircleShape,
-                            style = KettuGlassStyle.Surface,
-                            shadowElevation = 10.dp,
-                        ),
-                        onPositioned = { node ->
-                            menuNodeCoordinates = node
-                            syncBounds()
-                        },
-                    ) {
-                        if (inline) {
+                },
+                smallTab = {
+                    if (showSmallTab) {
+                        val t = ((small - 0.25f) / 0.45f).coerceIn(0f, 1f)
+                        IndependentCouiFloatingNode(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .unclippedAlphaLayer(
+                                    alpha = t,
+                                    scale = lerp(0.84f, 1f, t),
+                                    outsetDp = 28.dp,
+                                ),
+                            motion = smallTabMotion,
+                            press = smallTabPress,
+                            backdrop = backdrop,
+                            renderer = smallTabRenderer,
+                            dark = dark,
+                            shape = CouiShape(BarSpec.SmallBar / 2, 2f),
+                            material = baseMaterial,
+                            shadow = softButtonShadow,
+                            spotlightColor = neutralLightColor,
+                            spotlight = SpotlightPreset.OpaqueSmall2,
+                            fallbackSurfaceModifier = Modifier.kettuGlass(
+                                shape = CircleShape,
+                                style = KettuGlassStyle.Surface,
+                                shadowElevation = 10.dp,
+                            ),
+                        ) {
                             SmallTabContent(app, section, selectedTint, scroll::open)
-                        } else {
-                            TabsContent(
-                                app = app,
-                                section = section,
-                                showLabels = showTabBarLabels,
-                                dark = dark,
-                                selectedTint = selectedTint,
-                                unselectedTint = unselectedTint,
-                                onSelect = onSelect,
-                            )
                         }
                     }
                 },
                 new = {
-                    CouiFloatingDockNode(
+                    IndependentCouiFloatingNode(
                         modifier = Modifier.fillMaxSize(),
                         motion = fabMotion,
                         press = fabPress,
+                        backdrop = backdrop,
+                        renderer = fabRenderer,
                         dark = dark,
-                        shape = if (useCouiPair) rightStyle.shape else CircleShape,
-                        lightColor = rightStyle.material.lightColor,
+                        shape = rightStyle.shape,
+                        material = rightStyle.material,
+                        shadow = softButtonShadow,
+                        spotlightColor = neutralLightColor,
                         spotlight = rightStyle.spotlight,
-                        contentLayer = if (useCouiPair) fabLayer else null,
                         fallbackSurfaceModifier = Modifier
                             .kettuShadow(elevation = 8.dp, shape = CircleShape)
                             .background(colors.control, CircleShape),
-                        onPositioned = { node ->
-                            fabNodeCoordinates = node
-                            syncBounds()
-                        },
                     ) {
                         NewSessionContent(
                             dark = dark,
-                            tint = if (useCouiPair) rightStyle.contentColor else Color.White,
+                            tint = if (useCouiFab) rightStyle.contentColor else Color.White,
                             onClick = onNewSession,
                         )
                     }
                 },
             )
 
-            RequestBarPlacementLayout(
-                small = { small },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-            ) {
-                FloatingRequestBar(app = app, visible = true, onOpenOverview = onOpenOverview, inline = inline)
+                RequestBarPlacementLayout(
+                    small = { small },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                ) {
+                    FloatingRequestBar(app = app, visible = true, onOpenOverview = onOpenOverview, inline = inline)
+                }
             }
         }
     }
 }
 
-/** Positions the paired tabs pill and circular new-session button during [small] collapse. */
+/** Non-interactive waiting dots overlaid on [NavigationBar]'s equal-width tab cells. */
+@Composable
+private fun NavigationBadgeOverlay(
+    waiting: Set<AppSection>,
+    showLabels: Boolean,
+    dark: Boolean,
+    dotColor: Color,
+) {
+    if (waiting.isEmpty()) return
+    val ringColor = if (dark) Color(0xFF28282C) else Color(0xFFF4F4F6)
+    val dotOffsetY = if (showLabels) (-13).dp else (-8).dp
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = BarSpec.TabBarInset),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppSection.entries.forEach { tab ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (tab in waiting) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 11.dp, y = dotOffsetY)
+                            .size(BarSpec.TabDot + 2.dp)
+                            .background(ringColor, CircleShape)
+                            .padding(1.5.dp)
+                            .background(dotColor, CircleShape),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Positions the fixed-width expanded [NavigationBar] (fading leftward on collapse), the left round
+ * collapsed tab icon, and the independently rendered New session button (18dp apart when expanded).
+ */
 @Composable
 private fun DockRowLayout(
     small: () -> Float,
     modifier: Modifier,
-    tabs: @Composable () -> Unit,
+    expandedNav: @Composable () -> Unit,
+    smallTab: @Composable () -> Unit,
     new: @Composable () -> Unit,
 ) {
-    Layout(contents = listOf({ Box { tabs() } }, { Box { new() } }), modifier = modifier) { (left, right), limits ->
+    Layout(
+        contents = listOf({ Box { expandedNav() } }, { Box { smallTab() } }, { Box { new() } }),
+        modifier = modifier,
+    ) { (navMeasurables, smallMeasurables, rightMeasurables), limits ->
         val t = small()
         val full = BarSpec.TabBarHeight.roundToPx()
         val button = lerp(full, BarSpec.SmallBar.roundToPx(), t)
@@ -456,13 +714,16 @@ private fun DockRowLayout(
         val narrow = (limits.maxWidth - 2 * BarSpec.SmallBarSide.roundToPx()).coerceAtMost(most)
         val width = lerp(wide, narrow, t)
         val start = (limits.maxWidth - width) / 2
-        val tabsWidth = lerp(wide - full - BarSpec.TabBarGap.roundToPx(), button, t)
+        // Keep the expanded NavigationBar at its full intrinsic width so tabs never crush while fading out.
+        val expandedTabsWidth = (wide - full - DockFabGap.roundToPx()).coerceAtLeast(0)
 
-        val tab = left.map { it.measure(Constraints.fixed(tabsWidth, button)) }
-        val add = right.map { it.measure(Constraints.fixed(button, button)) }
+        val nav = navMeasurables.map { it.measure(Constraints.fixed(expandedTabsWidth, full)) }
+        val collapsed = smallMeasurables.map { it.measure(Constraints.fixed(button, button)) }
+        val add = rightMeasurables.map { it.measure(Constraints.fixed(button, button)) }
         layout(limits.maxWidth, full) {
             val top = (full - button) / 2
-            tab.forEach { it.place(start, top) }
+            nav.forEach { it.place(start, 0) }
+            collapsed.forEach { it.place(start, top) }
             add.forEach { it.place(start + width - button, top) }
         }
     }
@@ -534,7 +795,29 @@ private fun TabsContent(
             .padding(BarSpec.TabBarInset)
             .drawBehind {
                 val cell = size.width / AppSection.entries.size
-                drawRoundRect(wash, Offset(cell * place.value, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
+                val left = cell * place.value
+                val pillSize = Size(cell, size.height)
+                val radius = CornerRadius(size.height / 2)
+                val rimBrush = if (dark) {
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.40f),
+                        1f to Color.White.copy(alpha = 0.10f),
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.82f),
+                        1f to Color.Black.copy(alpha = 0.08f),
+                    )
+                }
+                val strokePx = 0.8.dp.toPx()
+                drawRoundRect(wash, Offset(left, 0f), pillSize, radius)
+                drawRoundRect(
+                    brush = rimBrush,
+                    topLeft = Offset(left + strokePx / 2f, strokePx / 2f),
+                    size = Size((pillSize.width - strokePx).coerceAtLeast(0f), (pillSize.height - strokePx).coerceAtLeast(0f)),
+                    cornerRadius = radius,
+                    style = Stroke(strokePx),
+                )
             },
     ) {
         AppSection.entries.forEach { tab ->
@@ -649,67 +932,70 @@ private fun NewSessionContent(dark: Boolean, tint: Color, onClick: () -> Unit) {
 }
 
 /**
- * Floating dock node matching COUI-Kit's `NavigationBar.FloatingNode`:
- * applies rubber-band touch deformation, press scale, drag-slop consumption, AGSL spotlight glow,
- * and records transparent foreground content into [contentLayer] when backed by `couiFloatingPair`.
+ * Independently rendered COUI-Kit floating glass node (never shares a `couiFloatingPair` surface,
+ * so adjacent controls never blob-merge): applies rubber-band touch deformation, press scale,
+ * drag-slop consumption, AGSL spotlight glow, and `couiGlassPanel` on API 34+ with clean fallback.
  */
 @Composable
-private fun CouiFloatingDockNode(
+private fun IndependentCouiFloatingNode(
     modifier: Modifier,
     motion: CouiTouchMotion,
     press: CouiPressMotion,
+    backdrop: CouiBackdrop?,
+    renderer: CouiFloatingRenderer?,
     dark: Boolean,
-    shape: Shape,
-    lightColor: Color,
+    shape: CouiShape,
+    material: CouiFloatingMaterial,
+    shadow: CouiFloatingShadow,
+    spotlightColor: Color,
     spotlight: SpotlightPreset,
-    contentLayer: GraphicsLayer?,
     fallbackSurfaceModifier: Modifier,
-    onPositioned: (LayoutCoordinates) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val (lightInput, drawLight) = rememberCouiSpotlight(
         interactive = true,
         preset = spotlight,
         dark = dark,
-        color = lightColor,
+        color = spotlightColor,
     )
-    Box(modifier = modifier.onGloballyPositioned(onPositioned)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = motion.translationX.value
-                    translationY = motion.translationY.value
-                    scaleX = motion.scaleX.value + press.scale.value - 1f
-                    scaleY = motion.scaleY.value + press.scale.value - 1f
-                }
-                .couiTouchMotion(motion, true)
-                .couiConsumeDragPastSlop()
-                .couiPressMotion(press, true)
-                .then(lightInput)
-                .then(
-                    if (contentLayer != null) {
-                        Modifier.drawWithContent {
-                            contentLayer.record { this@drawWithContent.drawContent() }
-                        }
-                    } else {
-                        fallbackSurfaceModifier
-                    },
-                )
-                .clip(shape)
-                .drawBehind { drawLight?.invoke(this) },
-        ) {
-            content()
-        }
+    val useCouiSurface = Build.VERSION.SDK_INT >= 34 && backdrop != null && renderer != null
+    val surfaceModifier = if (useCouiSurface) {
+        Modifier.couiGlassPanel(
+            backdrop = backdrop,
+            renderer = renderer,
+            dark = dark,
+            shape = shape,
+            material = material,
+            shadow = shadow,
+        )
+    } else {
+        fallbackSurfaceModifier
+    }
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                translationX = motion.translationX.value
+                translationY = motion.translationY.value
+                scaleX = motion.scaleX.value + press.scale.value - 1f
+                scaleY = motion.scaleY.value + press.scale.value - 1f
+            }
+            .couiTouchMotion(motion, true)
+            .couiConsumeDragPastSlop()
+            .couiPressMotion(press, true)
+            .then(lightInput)
+            .then(surfaceModifier)
+            .clip(if (useCouiSurface) shape else CircleShape)
+            .drawBehind { drawLight?.invoke(this) },
+    ) {
+        content()
     }
 }
 
-/** Faithful replica of COUI-Kit's internal `CouiNavigationBarDefaults.transparentShadow(..., capsule = true)`. */
-private fun couiNavigationCapsuleShadow(
+/** Soft neutral shadow with zero caustic tint so floating dock buttons never form dark rings or blue glow spots. */
+private fun softFloatingButtonShadow(
     dark: Boolean,
     density: Float,
     contour: Boolean,
-    lightColor: Color,
 ): CouiFloatingShadow {
     fun pixelOffset(dp: Float) = (dp * density).toInt().toFloat()
     fun pixelSize(dp: Float): Float {
@@ -717,19 +1003,20 @@ private fun couiNavigationCapsuleShadow(
         return (if (px >= 0f) px + 0.5f else px - 0.5f).toInt().toFloat()
     }
     val projectionColor = when {
-        contour -> Color(0x2D000000)
-        dark -> Color(0x78000000)
-        else -> Color(0x28000000)
+        contour && dark -> Color(0x28000000)
+        contour -> Color(0x14000000)
+        dark -> Color(0x36000000)
+        else -> Color(0x16000000)
     }
     return CouiFloatingShadow(
-        elevation = pixelSize(if (contour) 24f else 350f),
+        elevation = pixelSize(if (contour) 16f else 22f),
         color = projectionColor,
-        lightY = pixelSize(if (contour) -320f else -160f),
-        lightZ = if (contour) 0f else pixelSize(10000f),
-        lightRadius = pixelSize(if (contour) 1600f else 2000f),
-        causticColor = lightColor.copy(alpha = 0x42 / 255f),
-        layout = Rect(0f, 0f, 0f, pixelOffset(4.9f)),
-        sdf = pixelOffset(10.4f),
+        lightY = pixelSize(-180f),
+        lightZ = pixelSize(1200f),
+        lightRadius = pixelSize(1400f),
+        causticColor = Color.Transparent,
+        layout = Rect(0f, 0f, 0f, pixelOffset(2.5f)),
+        sdf = pixelOffset(6f),
         smoothCorner = true,
     )
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -126,6 +127,7 @@ internal fun ComputerScope(
     onNavigate: (AppRoute) -> Unit,
     modifier: Modifier = Modifier,
     room: ComputerRoom = ComputerRoom.Name,
+    enabled: Boolean = true,
 ) {
     val colors = Palette.colors
     val (hosts, filter) = app.state.collectSliceAsState { it.hosts to it.hostFilter }.value
@@ -133,17 +135,27 @@ internal fun ComputerScope(
     var picking by rememberKeptOpen("computers")
     val anchor = rememberPopAnchor()
     val label = KettuStrings.t("Computers")
+    val pillHeight = BarSpec.TopBarPillHeight
     PopButton(
         items = { computerMenu(app, onNavigate) },
-        modifier = modifier.popAnchor(anchor).semantics { contentDescription = label },
+        modifier = modifier
+            .popAnchor(anchor)
+            .heightIn(min = BarSpec.GroupCell)
+            .then(if (room == ComputerRoom.Mark) Modifier.widthIn(min = BarSpec.GroupCell) else Modifier)
+            .semantics { contentDescription = label },
         primary = { picking = true },
+        enabled = enabled,
         kept = "computers",
     ) {
         Row(
             Modifier
-                .kettuCouiGlassCapsule(shadowElevation = 4.dp)
-                .height(BarSpec.GroupCell)
-                .then(if (room == ComputerRoom.Mark) Modifier.width(BarSpec.GroupCell) else Modifier.padding(start = 13.dp, end = 11.dp)),
+                .kettuCouiGlassCapsule(
+                    shadowElevation = 4.dp,
+                    cornerRadius = pillHeight / 2,
+                    continuousCorners = room != ComputerRoom.Mark,
+                )
+                .height(pillHeight)
+                .then(if (room == ComputerRoom.Mark) Modifier.width(pillHeight) else Modifier.padding(start = 13.dp, end = 11.dp)),
             horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {

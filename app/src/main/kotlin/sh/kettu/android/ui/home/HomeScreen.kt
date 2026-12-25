@@ -1,11 +1,24 @@
 package sh.kettu.android.ui.home
 
+import android.os.Build
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.int
@@ -13,6 +26,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import sh.kettu.android.ui.common.BarSpec
 import sh.kettu.android.ui.common.HomeSize
+import sh.kettu.android.ui.common.LocalCouiContentBackdrop
+import sh.kettu.android.ui.common.LocalKettuHazeState
+import sh.kettu.android.ui.common.kettuHazeSource
+import sh.kettu.android.ui.common.rememberKettuHazeState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,10 +54,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.shape.CouiShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
@@ -119,7 +140,68 @@ internal class HomeBoard(private val hosts: List<HostModel>) {
 }
 
 /** One item of the list. A [head] stays at the top while what it heads passes under it. */
-private class Entry(val key: String, val type: String, val head: Boolean = false, val content: @Composable () -> Unit)
+private class Entry(
+    val key: String,
+    val type: String,
+    val head: Boolean = false,
+    val stickyContent: (@Composable (progress: () -> Float) -> Unit)? = null,
+    val content: @Composable () -> Unit,
+)
+
+/** Which part of a project card a row draws: the whole card, or one slice of a longer one. */
+private enum class CardSlice { Only, Top, Middle, Bottom }
+
+/** A row of the list, built before its slice in a project card is known. */
+private class RowSpec(val key: String, val type: String, val content: @Composable () -> Unit)
+
+/** COUI G2 continuous-curvature shape that rounds only the top or bottom corners of a sliced card. */
+private class CouiSliceShape(
+    private val radius: Dp,
+    private val roundTop: Boolean,
+    private val roundBottom: Boolean,
+    private val cornerWeight: Float = 2.2f,
+) : Shape {
+    private val fullShape = CouiShape(radius, cornerWeight)
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        if (!roundTop && !roundBottom) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        if (roundTop && roundBottom) return fullShape.createOutline(size, layoutDirection, density)
+        val extraPx = with(density) { radius.toPx() }.coerceAtLeast(1f)
+        val expanded = Size(size.width, size.height + extraPx)
+        val fullPath = Path().apply {
+            addOutline(fullShape.createOutline(expanded, layoutDirection, density))
+            if (!roundTop) {
+                translate(androidx.compose.ui.geometry.Offset(0f, -extraPx))
+            }
+        }
+        val clipRect = Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
+        val result = Path().apply { op(fullPath, clipRect, PathOperation.Intersect) }
+        return Outline.Generic(result)
+    }
+}
+
+private val ProjectCardOnlyShape: Shape = CouiShape(18.dp, 2.2f)
+private val ProjectCardTopShape: Shape = CouiSliceShape(18.dp, roundTop = true, roundBottom = false)
+private val ProjectCardBottomShape: Shape = CouiSliceShape(18.dp, roundTop = false, roundBottom = true)
+
+/** The rounded card behind one project: its heading, its sessions, and what else it holds. */
+@Composable
+private fun Modifier.projectCardSlice(slice: CardSlice): Modifier {
+    val colors = Palette.colors
+    val isTop = slice == CardSlice.Only || slice == CardSlice.Top
+    val isBottom = slice == CardSlice.Only || slice == CardSlice.Bottom
+    val shape = when (slice) {
+        CardSlice.Only -> ProjectCardOnlyShape
+        CardSlice.Top -> ProjectCardTopShape
+        CardSlice.Middle -> RectangleShape
+        CardSlice.Bottom -> ProjectCardBottomShape
+    }
+    return this
+        .fillMaxWidth()
+        .padding(top = if (isTop) 3.dp else 0.dp, bottom = if (isBottom) 3.dp else 0.dp, start = 14.dp, end = 14.dp)
+        .clip(shape)
+        .background(colors.card, shape)
+}
 
 /**
  * Home: the Bots and the projects of every computer in one list, grouped by computer when there are
@@ -223,24 +305,68 @@ fun HomeScreen(
                 nowMs = nowMs,
             ).build(topHeaderContent)
             CompositionLocalProvider(LocalHomeStates provides states, LocalHomeHosts provides hostsById) {
-                LazyColumn(
-                    state = listState,
-                    overscrollEffect = rememberCouiOverscrollEffect(),
-                    userScrollEnabled = reorder.draggingItemKey == null,
-                    modifier = Modifier.fillMaxSize().keepsClosingTap(),
-                    contentPadding = PaddingValues(top = topPad, bottom = rememberBottomBarRoom(app) + 24.dp),
-                ) {
-                    items(entries, key = { it.key }, contentType = { it.type }) { entry ->
-                        val moved = reorder.draggingItemKey == entry.key
-                        Box(
-                            Modifier
-                                .then(if (moved) Modifier else Modifier.animateItem())
-                                .fillMaxWidth()
-                                .liftedWhileMoved(reorder, entry.key),
-                        ) { entry.content() }
+                val useCouiBlur = Build.VERSION.SDK_INT >= 34
+                val listHazeState = if (useCouiBlur) null else rememberKettuHazeState()
+                val listBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+                val latestEntries by rememberUpdatedState(entries)
+                val heldKey by remember(listState) {
+                    derivedStateOf { resolveHeldHeaderKey(listState, latestEntries) }
+                }
+                Box(Modifier.fillMaxSize()) {
+                    // Sibling 1: pure LazyColumn sampling source (single blur engine per API level; never self-samples).
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .then(if (listBackdrop != null) Modifier.couiBackdrop(listBackdrop) else Modifier)
+                            .then(if (listHazeState != null) Modifier.kettuHazeSource(listHazeState) else Modifier),
+                    ) {
+                        CompositionLocalProvider(
+                            LocalKettuHazeState provides null,
+                            LocalCouiContentBackdrop provides null,
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                overscrollEffect = rememberCouiOverscrollEffect(),
+                                userScrollEnabled = reorder.draggingItemKey == null,
+                                modifier = Modifier.fillMaxSize().keepsClosingTap(),
+                                contentPadding = PaddingValues(top = topPad, bottom = rememberBottomBarRoom(app) + 24.dp),
+                            ) {
+                                items(entries, key = { it.key }, contentType = { it.type }) { entry ->
+                                    val moved = reorder.draggingItemKey == entry.key
+                                    val hiddenHead = entry.head && heldKey == entry.key
+                                    Box(
+                                        Modifier
+                                            .then(if (moved) Modifier else Modifier.animateItem())
+                                            .fillMaxWidth()
+                                            .liftedWhileMoved(reorder, entry.key)
+                                            .graphicsLayer { alpha = if (hiddenHead) 0f else 1f }
+                                            .then(if (hiddenHead) Modifier.clearAndSetSemantics {} else Modifier),
+                                    ) {
+                                        if (entry.head) {
+                                            CompositionLocalProvider(LocalHomeHeaderInteractive provides !hiddenHead) {
+                                                entry.content()
+                                            }
+                                        } else {
+                                            entry.content()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Sibling 2: floating sticky header overlay outside the sampling scope.
+                    CompositionLocalProvider(
+                        LocalKettuHazeState provides listHazeState,
+                        LocalCouiContentBackdrop provides listBackdrop,
+                    ) {
+                        HeldHead(
+                            listState = listState,
+                            entries = entries,
+                            heldKey = heldKey,
+                            modifier = Modifier.padding(top = topPad),
+                        )
                     }
                 }
-                HeldHead(listState, entries, Modifier.padding(top = topPad))
             }
         }
     }
@@ -259,44 +385,91 @@ fun HomeScreen(
     }
 }
 
-/** The heading of what is at the top of the list, held there until the next one pushes it out. */
+private fun resolveHeldHeaderKey(listState: LazyListState, rows: List<Entry>): String? {
+    val visible = listState.layoutInfo.visibleItemsInfo
+    val top = visible.lastOrNull { it.offset <= 0 } ?: return null
+    val index = (minOf(top.index, rows.lastIndex) downTo 0).firstOrNull { rows[it].head } ?: return null
+    return rows[index].key
+}
+
+/**
+ * The heading of what is at the top of the list, always held beneath the first header bar as
+ * independent floating glass capsules with no horizontal bar spanning between them, until the next
+ * group pushes it away.
+ */
 @Composable
-private fun HeldHead(listState: LazyListState, entries: List<Entry>, modifier: Modifier) {
+private fun HeldHead(
+    listState: LazyListState,
+    entries: List<Entry>,
+    heldKey: String?,
+    modifier: Modifier,
+) {
+    val key = heldKey ?: return
+    val entry = entries.firstOrNull { it.key == key } ?: return
     val latest by rememberUpdatedState(entries)
-    var height by remember { mutableIntStateOf(0) }
-    val held by remember(listState) {
-        derivedStateOf {
-            val visible = listState.layoutInfo.visibleItemsInfo
-            val top = visible.lastOrNull { it.offset <= 0 } ?: return@derivedStateOf null
-            val rows = latest
-            val index = (minOf(top.index, rows.lastIndex) downTo 0).firstOrNull { rows[it].head } ?: return@derivedStateOf null
-            // At its own place it is drawn by the list.
-            if (index == top.index && top.offset == 0) null else rows[index].key
+    val density = LocalDensity.current
+    val defaultHeightPx = with(density) { HomeSize.Row.roundToPx() }
+    var height by remember { mutableIntStateOf(defaultHeightPx) }
+    val nextOffsetPx: () -> Int? = remember(listState) {
+        {
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                item.offset > 0 && latest.getOrNull(item.index)?.head == true
+            }?.offset
         }
     }
-    val key = held ?: return
-    val entry = entries.firstOrNull { it.key == key } ?: return
-    val ground = Palette.colors.app
-    val line = Palette.colors.line
+    val pushLinear: () -> Float = remember(nextOffsetPx) {
+        {
+            val next = nextOffsetPx()
+            if (next != null && height > 0 && next < height) {
+                (next.toFloat() / height.toFloat()).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+        }
+    }
+
+    // Outer container stays anchored at topPad (Row 2 top edge) with clip = false so capsule shadows breathe freely.
     Box(
         modifier
             .fillMaxWidth()
-            .offset {
-                val next = listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-                    item.offset > 0 && latest.getOrNull(item.index)?.head == true
+            .onSizeChanged { if (it.height > 0) height = it.height },
+    ) {
+        // Clip strictly at Row 2's top edge only while the next header pushes the old one upward,
+        // preventing departing capsules from overlapping Row 1 while never clipping resting shadows.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val next = nextOffsetPx()
+                    clip = next != null && height > 0 && next < height
+                },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .offset {
+                        val next = nextOffsetPx()
+                        IntOffset(0, if (next != null && next < height) next - height else 0)
+                    }
+                    .graphicsLayer {
+                        val ratio = pushLinear()
+                        val pushAlpha = ratio * ratio
+                        alpha = pushAlpha
+                        clip = false
+                        if (pushAlpha < 1f) {
+                            outsets = LayerOutsets(24.dp)
+                        }
+                    },
+            ) {
+                val sticky = entry.stickyContent
+                if (sticky != null) {
+                    sticky { 1f }
+                } else {
+                    entry.content()
                 }
-                IntOffset(0, if (next != null && next.offset < height) next.offset - height else 0)
             }
-            .onSizeChanged { height = it.height }
-            // The ground reaches up under the bar, so nothing shows between the two.
-            .drawBehind {
-                val over = BarSpec.TopBarFeather.toPx()
-                drawRect(ground, Offset(0f, -over), Size(size.width, size.height + over))
-                val side = HomeSize.Edge.toPx()
-                val hair = 0.5.dp.toPx()
-                drawRect(line, Offset(side, size.height - hair), Size(size.width - 2 * side, hair))
-            },
-    ) { entry.content() }
+        }
+    }
 }
 
 /** Puts Home's list together. */
@@ -317,16 +490,26 @@ private class HomeEntries(
     private val several = settings.hosts.size > 1
     private val moving = reorder.draggingItemKey != null
 
-    private fun row(key: String, type: String, content: @Composable () -> Unit) {
-        out += Entry(key, type, content = content)
+    private fun row(key: String, type: String, card: CardSlice? = null, content: @Composable () -> Unit) {
+        out += Entry(key, type, content = {
+            if (card == null) {
+                content()
+            } else {
+                Box(Modifier.projectCardSlice(card)) { content() }
+            }
+        })
     }
 
-    private fun head(key: String, content: @Composable () -> Unit) {
-        out += Entry("head:$key", "head", head = true, content = content)
+    private fun head(
+        key: String,
+        stickyContent: (@Composable (progress: () -> Float) -> Unit)? = null,
+        content: @Composable () -> Unit,
+    ) {
+        out += Entry("head:$key", "head", head = true, stickyContent = stickyContent, content = content)
     }
 
     fun build(top: (@Composable () -> Unit)?): List<Entry> {
-        if (top != null) row("top", "top", top)
+        if (top != null) row("top", "top") { top() }
         notices()
         when {
             pairs.none { it.second.loaded || it.second.listFailed } -> row("loading", "loading") { HomeLoading() }
@@ -403,7 +586,10 @@ private class HomeEntries(
 
     private fun pinned() {
         if (content.pinned.isEmpty()) return
-        head("pinned") { HomePinnedHeader() }
+        head(
+            key = "pinned",
+            stickyContent = { progress -> StickyPinnedHeader(progress) },
+        ) { HomePinnedHeader() }
         content.pinned.forEach { node ->
             node(node, HomeNodePlace.Top, if (several && filtered == null) node.hostState.name else null)
         }
@@ -414,14 +600,35 @@ private class HomeEntries(
             HomeNodeRow(actions, node, nowMs, place, computer = computer, selected = isOpen(node))
         }
 
+    private fun nodeSpec(node: HomeNode, place: HomeNodePlace): RowSpec =
+        RowSpec("node:${node.stableListKey}", "node") {
+            HomeNodeRow(actions, node, nowMs, place, selected = isOpen(node), inCard = true)
+        }
+
     private fun computer(group: HomeContent.Group) {
         val key = homeHostFoldKey(group.host.id)
         val unfolded = settings.open(key, true)
         val first = group === content.groups.first() && content.pinned.isEmpty()
-        head(key) {
+        val connection = group.hostState.compactHeaderConnection(nowMs)
+        head(
+            key = key,
+            stickyContent = { progress ->
+                StickyComputerHeader(
+                    actions = actions,
+                    host = group.host,
+                    state = group.hostState,
+                    connection = connection,
+                    folded = !unfolded,
+                    waiting = group.waiting,
+                    running = group.running,
+                    progress = progress,
+                    onToggle = { app.setHomeFold(key, !unfolded) },
+                )
+            },
+        ) {
             HomeComputerHeader(
                 actions, group.host, group.hostState,
-                connection = group.hostState.compactHeaderConnection(nowMs),
+                connection = connection,
                 folded = !unfolded, first = first, waiting = group.waiting, running = group.running,
             ) { app.setHomeFold(key, !unfolded) }
         }
@@ -438,19 +645,27 @@ private class HomeEntries(
         val everything = settings.only == HomeOnly.All
         val shown = content.bots
         if (shown.isNotEmpty() || (everything && online.isNotEmpty())) {
-            head("bots") {
-                HomePartHeader(KettuStrings.t("Bots"), online, KettuStrings.t("New Bot")) { host ->
-                    actions.open(AppRoute.NewBot(hostId = host.id))
-                }
+            val botsTitle = KettuStrings.t("Bots")
+            val newBotLabel = KettuStrings.t("New Bot")
+            val onAddBot: (HostModel) -> Unit = { host -> actions.open(AppRoute.NewBot(hostId = host.id)) }
+            head(
+                key = "bots",
+                stickyContent = { progress -> StickyPartHeader(botsTitle, online, newBotLabel, progress, onAddBot) },
+            ) {
+                HomePartHeader(botsTitle, online, newBotLabel, onAddBot)
             }
             if (shown.isEmpty()) row("first-bot", "first") { HomeFirstBotRow(actions, online.first().first) }
             bots(shown, "all")
         }
         if (content.projects.isNotEmpty() || everything) {
-            head("projects") {
-                HomePartHeader(KettuStrings.t("Projects"), online, KettuStrings.t("Open project")) { host ->
-                    actions.asks.openingProjectOn = host
-                }
+            val projectsTitle = KettuStrings.t("Projects")
+            val openProjectLabel = KettuStrings.t("Open project")
+            val onOpenProject: (HostModel) -> Unit = { host -> actions.asks.openingProjectOn = host }
+            head(
+                key = "projects",
+                stickyContent = { progress -> StickyPartHeader(projectsTitle, online, openProjectLabel, progress, onOpenProject) },
+            ) {
+                HomePartHeader(projectsTitle, online, openProjectLabel, onOpenProject)
             }
             projects(content.projects, across = pairs.size > 1, scope = "all")
             if (content.projects.isEmpty() && online.isNotEmpty()) {
@@ -518,7 +733,8 @@ private class HomeEntries(
         val unfolded = open[item.foldKey] == true && !moving
         val movable = place != null && place.keys.size > 1 && settings.only == HomeOnly.All && item.project != null &&
             (across || (item.hostState.isLive && item.project.canMove))
-        row(key, "project") {
+        val specs = ArrayList<RowSpec>()
+        specs += RowSpec(key, "project") {
             HomeProjectRow(
                 actions, item, nowMs,
                 open = unfolded,
@@ -531,25 +747,44 @@ private class HomeEntries(
                 onToggle = { app.setHomeFold(item.foldKey, !unfolded) },
             )
         }
-        if (!unfolded) return
-        val rows = item.visibleRows
-        rows.forEach { row -> if (row.botId == null) row.nodes.forEach { node(it, HomeNodePlace.Project) } else botWork(row) }
-        if (item.nodes.size > rows.sumOf { it.nodes.size }) {
-            row("more:${item.id}", "more") {
-                HomeMoreRow(actions, item.nodes.size, item.hostState.isAway) { actions.openProject(item) }
+        if (unfolded) {
+            val rows = item.visibleRows
+            rows.forEach { work ->
+                if (work.botId == null) {
+                    work.nodes.forEach { specs += nodeSpec(it, HomeNodePlace.Project) }
+                } else {
+                    specs += botWorkSpecs(work)
+                }
             }
+            if (item.nodes.size > rows.sumOf { it.nodes.size }) {
+                specs += RowSpec("more:${item.id}", "more") {
+                    HomeMoreRow(actions, item.nodes.size, item.hostState.isAway) { actions.openProject(item) }
+                }
+            }
+        }
+        val last = specs.lastIndex
+        specs.forEachIndexed { index, spec ->
+            val slice = when {
+                specs.size == 1 -> CardSlice.Only
+                index == 0 -> CardSlice.Top
+                index == last -> CardSlice.Bottom
+                else -> CardSlice.Middle
+            }
+            row(spec.key, spec.type, card = slice) { spec.content() }
         }
     }
 
     /** A Bot's work sessions in a project, folded until the user opens them. */
-    private fun botWork(work: HomeRow) {
+    private fun botWorkSpecs(work: HomeRow): List<RowSpec> {
         val unfolded = settings.open(work.id, false)
-        row("work:${work.id}", "work") {
+        val specs = ArrayList<RowSpec>()
+        specs += RowSpec("work:${work.id}", "work") {
             HomeBotWorkRow(actions, work, unfolded, selected = !unfolded && work.nodes.any(::isOpen), nowMs = nowMs, onToggle = {
                 app.setHomeFold(work.id, !unfolded)
-            })
+            }, inCard = true)
         }
-        if (unfolded) work.nodes.forEach { node(it, HomeNodePlace.UnderBot) }
+        if (unfolded) work.nodes.forEach { specs += nodeSpec(it, HomeNodePlace.UnderBot) }
+        return specs
     }
 
     /** Nothing on any computer shown yet. */
@@ -566,9 +801,15 @@ private class HomeEntries(
             }
             return
         }
-        head("bots") { HomePartTitle(KettuStrings.t("Bots")) }
+        val botsTitle = KettuStrings.t("Bots")
+        head(key = "bots", stickyContent = { progress -> StickyPartHeader(botsTitle, emptyList(), "", progress) {} }) {
+            HomePartTitle(botsTitle)
+        }
         row("first-bot", "first") { HomeFirstBotRow(actions, host) }
-        head("projects") { HomePartTitle(KettuStrings.t("Projects")) }
+        val projectsTitle = KettuStrings.t("Projects")
+        head(key = "projects", stickyContent = { progress -> StickyPartHeader(projectsTitle, emptyList(), "", progress) {} }) {
+            HomePartTitle(projectsTitle)
+        }
         row("first-project", "first") { HomeFirstProjectRow(actions, host) }
     }
 

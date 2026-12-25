@@ -1,4 +1,5 @@
 package sh.kettu.android.ui.main
+import android.os.Build
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.constrainHeight
@@ -20,6 +21,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -41,6 +43,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +57,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -80,16 +82,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.topappbar.TopAppBarSurface
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -128,18 +137,16 @@ import sh.kettu.android.ui.common.bottomSafeWithImePadding
 import sh.kettu.android.ui.common.LocalSplitLayout
 import sh.kettu.android.ui.home.SelectSessionsPage
 import sh.kettu.android.ui.home.shownProjectBotIds
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.ApkInstallDialogHost
 import sh.kettu.android.ui.common.AppUpdateDialogHost
 import sh.kettu.android.ui.common.KettuButton
-import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuToastBar
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.LocalDustCoordinator
 import sh.kettu.android.ui.common.LocalKettuHazeState
 import sh.kettu.android.ui.common.LocalTopBarOverlayPadding
-import sh.kettu.android.ui.common.LocalTopBarScrollReporter
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.PHONE_TOP_BAR_HEIGHT_DP
 import sh.kettu.android.ui.common.RowDustHostOverlay
@@ -149,6 +156,7 @@ import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.kettuHazeSource
 import sh.kettu.android.ui.common.rememberDustCoordinator
 import sh.kettu.android.ui.common.rememberKettuHazeState
+import sh.kettu.android.ui.common.unclippedAlphaLayer
 import sh.kettu.android.ui.files.FilesPanelScreen
 import sh.kettu.android.ui.home.HomeScreen
 import sh.kettu.android.ui.hosts.PairingRequestSheetHost
@@ -163,6 +171,9 @@ import sh.kettu.android.ui.plugins.PluginPanelScreen
 import sh.kettu.android.ui.requests.FloatingRequestBar
 import sh.kettu.android.ui.requests.RequestSheetHost
 import sh.kettu.android.ui.requests.RequestStoreObserver
+import sh.kettu.android.ui.search.InlineSearchHost
+import sh.kettu.android.ui.search.SearchHistory
+import sh.kettu.android.ui.search.SearchScope
 import sh.kettu.android.ui.search.SearchScreen
 import sh.kettu.android.ui.session.LocalSessionActionBridge
 import sh.kettu.android.ui.session.SessionActionBridge
@@ -602,31 +613,22 @@ private fun HostActionErrorDialogHost(hosts: List<HostModel>) {
     }
     if (firstActionError != null) {
         val (errHost, errMessage) = firstActionError
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { errHost.clearActionError() },
-            containerColor = colors.card,
-            title = {
+            title = KettuStrings.t("Something went wrong"),
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { errHost.clearActionError() },
+            dismissLabel = null,
+            onDismissAction = null,
+        ) {
+            SelectionContainer {
                 Text(
-                    text = KettuStrings.t("Something went wrong"),
-                    style = KettuType.navTitle,
-                    color = colors.ink,
+                    text = errMessage.orEmpty(),
+                    style = KettuType.body,
+                    color = colors.ink2,
                 )
-            },
-            text = {
-                SelectionContainer {
-                    Text(
-                        text = errMessage.orEmpty(),
-                        style = KettuType.body,
-                        color = colors.ink2,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { errHost.clearActionError() }) {
-                    Text(KettuStrings.t("OK"), color = colors.control)
-                }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -923,6 +925,22 @@ private val PhoneTransitionEdgeShadowBrush = Brush.horizontalGradient(
     1f to Color.Black,
 )
 
+// Pure transparent progressive blur behind the first top-bar row (no tint, no solid color band).
+private val TopBarPureBlurStyle = HazeStyle(
+    backgroundColor = Color.Transparent,
+    tints = emptyList(),
+    blurRadius = 22.dp,
+    noiseFactor = 0f,
+    fallbackTint = HazeTint(Color.Transparent),
+)
+
+private val TopBarPureBlurProgressive = HazeProgressive.verticalGradient(
+    easing = CubicBezierEasing(0.58f, 0f, 0.86f, 1f),
+    startIntensity = 1f,
+    endIntensity = 0f,
+    preferPerformance = true,
+)
+
 @Composable
 private fun PhoneTabRootContent(
     app: AppModel,
@@ -933,39 +951,46 @@ private fun PhoneTabRootContent(
     onNavigate: (AppRoute) -> Unit,
 ) {
     val colors = Palette.colors
-    val hazeState = rememberKettuHazeState()
-    val couiBackdrop = rememberCouiBackdrop()
-    val topBarScrolledBySection = remember { mutableStateMapOf<AppSection, Boolean>() }
-    // 为每个 Tab 记忆化独立的滚动上报回调，避免每次重组新建 lambda 导致子页面 LaunchedEffect 反复取消重启
-    val scrollReportersBySection = remember(topBarScrolledBySection) {
-        AppSection.entries.associateWith { targetSection ->
-            { scrolled: Boolean ->
-                if (topBarScrolledBySection[targetSection] != scrolled) {
-                    topBarScrolledBySection[targetSection] = scrolled
-                }
-            }
-        }
-    }
-    val currentScrollReporter = scrollReportersBySection.getValue(section)
+    val useCouiBlur = Build.VERSION.SDK_INT >= 34
+    val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
+    val couiBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+    val searchBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
     val onNewSession = remember(onNavigate, hostFilter) {
         { onNavigate(AppRoute.NewSession(NewSessionTarget(hostId = hostFilter))) }
     }
 
     val barScroll = rememberBarScroll(section)
     val ground = if (section == AppSection.Computers) colors.desk else colors.app
-    val topBarAlpha by animateFloatAsState(
-        targetValue = if (topBarScrolledBySection[section] == true) 0.86f else 0f,
-        animationSpec = Motion.barFade(),
-        label = "phoneTopBarAlpha",
-    )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchScope by rememberSaveable { mutableStateOf(SearchScope.All) }
+    val submitSearch = remember(context) {
+        {
+            val trimmed = searchQuery.trim()
+            if (trimmed.isNotEmpty()) SearchHistory.add(context, trimmed)
+        }
+    }
+    BackHandler(enabled = searchOpen) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        searchOpen = false
+        searchQuery = ""
+        searchScope = SearchScope.All
+    }
     val statusBarTop = rememberTopSafeInsetDp()
     val topBarOverlayPadding = statusBarTop + PHONE_TOP_BAR_HEIGHT_DP.dp
+    val tabsHideProgress by animateFloatAsState(
+        targetValue = if (searchOpen) 1f else 0f,
+        animationSpec = Motion.barFade(),
+        label = "rootTabsSearchHide",
+    )
+    val density = LocalDensity.current
 
     CompositionLocalProvider(
-        LocalKettuHazeState provides hazeState,
-        LocalCouiContentBackdrop provides couiBackdrop,
         LocalTopBarOverlayPadding provides topBarOverlayPadding,
-        LocalTopBarScrollReporter provides currentScrollReporter,
         LocalTabBarShown provides true,
     ) {
         Box(
@@ -973,38 +998,40 @@ private fun PhoneTabRootContent(
                 .fillMaxSize()
                 .background(colors.app),
         ) {
-            // Scrollable primary tab body: sibling to top bar and bottom dock so Haze and COUI sample live blur.
+            // Scrollable primary tab body: single blur engine per API level (COUI Backdrop on API 34+,
+            // Haze fallback on API < 34). Isolate backdrop locals inside so descendants never self-sample.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(barScroll)
-                    .couiBackdrop(couiBackdrop)
-                    .kettuHazeSource(hazeState),
+                    .observeBarScrollDrag(barScroll)
+                    .then(if (couiBackdrop != null) Modifier.couiBackdrop(couiBackdrop) else Modifier)
+                    .then(if (hazeState != null) Modifier.kettuHazeSource(hazeState) else Modifier),
             ) {
-                AnimatedContent(
-                    targetState = section,
-                    transitionSpec = {
-                        val forward = targetState >= initialState
-                        val direction = if (forward) 1 else -1
-                        val enter = fadeIn(
-                            animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                        ) + slideInHorizontally(
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                            initialOffsetX = { (it * 0.045f * direction).roundToInt() },
-                        )
-                        val exit = fadeOut(
-                            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-                        ) + slideOutHorizontally(
-                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-                            targetOffsetX = { (-it * 0.03f * direction).roundToInt() },
-                        )
-                        enter togetherWith exit using SizeTransform(clip = false)
-                    },
-                    label = "primaryTabTransition",
-                ) { activeSection ->
-                    CompositionLocalProvider(
-                        LocalTopBarScrollReporter provides scrollReportersBySection.getValue(activeSection),
-                    ) {
+                CompositionLocalProvider(
+                    LocalKettuHazeState provides null,
+                    LocalCouiContentBackdrop provides null,
+                ) {
+                    AnimatedContent(
+                        targetState = section,
+                        transitionSpec = {
+                            val forward = targetState >= initialState
+                            val direction = if (forward) 1 else -1
+                            val enter = fadeIn(
+                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                            ) + slideInHorizontally(
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                initialOffsetX = { (it * 0.045f * direction).roundToInt() },
+                            )
+                            val exit = fadeOut(
+                                animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+                            ) + slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                                targetOffsetX = { (-it * 0.03f * direction).roundToInt() },
+                            )
+                            enter togetherWith exit using SizeTransform(clip = false)
+                        },
+                        label = "primaryTabTransition",
+                    ) { activeSection ->
                         saveableStateHolder.SaveableStateProvider("tab_content:${activeSection.name}") {
                             KeptPage(tabPage(activeSection)) {
                                 TabRootPage(
@@ -1018,26 +1045,89 @@ private fun PhoneTabRootContent(
                 }
             }
 
-            KettuBlurredTopBarContainer(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                surfaceColor = ground,
-                backgroundAlpha = topBarAlpha,
+            // Provide live backdrop locals only to sibling floating chrome outside the sampling source subtree.
+            CompositionLocalProvider(
+                LocalKettuHazeState provides hazeState,
+                LocalCouiContentBackdrop provides couiBackdrop,
             ) {
-                KeptPage(BAR_PAGE) {
-                    TabTopBar(app = app, home = section == AppSection.Home, onNavigate = onNavigate)
+                InlineSearchHost(
+                    app = app,
+                    visible = searchOpen,
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    scope = searchScope,
+                    onScopeChange = { searchScope = it },
+                    topPadding = topBarOverlayPadding,
+                    onNavigate = onNavigate,
+                    couiBackdrop = searchBackdrop,
+                )
+
+                // The top bar itself is COUI-Kit's TopAppBarSurface with pure transparent progressive blur
+                // (no solid or tinted bar strip). While inline search is open it samples the search overlay's
+                // own backdrop so hidden tab content never bleeds through.
+                CompositionLocalProvider(
+                    LocalKettuHazeState provides if (searchOpen) null else hazeState,
+                    LocalCouiContentBackdrop provides if (searchOpen) searchBackdrop else couiBackdrop,
+                ) {
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                        KeptPage(BAR_PAGE) {
+                            TabTopBar(
+                                app = app,
+                                home = section == AppSection.Home,
+                                onNavigate = onNavigate,
+                                searchOpen = searchOpen,
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                onSearchOpenChange = { open ->
+                                    searchOpen = open
+                                    if (!open) {
+                                        searchQuery = ""
+                                        searchScope = SearchScope.All
+                                    }
+                                },
+                                onSearchSubmit = submitSearch,
+                            )
+                        }
+                    }
+                }
+
+                // Keep RootTabs mounted across search open/close so its COUI AGSL renderers are never recreated.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .unclippedAlphaLayer(
+                            alpha = (1f - tabsHideProgress).coerceIn(0f, 1f),
+                            translationY = with(density) { 24.dp.toPx() } * tabsHideProgress,
+                            outsetDp = 36.dp,
+                        )
+                        .then(
+                            if (searchOpen) {
+                                Modifier
+                                    .clearAndSetSemantics {}
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent(PointerEventPass.Initial)
+                                                    .changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    RootTabs(
+                        app = app,
+                        section = section,
+                        scroll = barScroll,
+                        ground = ground,
+                        onSelect = onSelectSection,
+                        onNewSession = onNewSession,
+                        onOpenOverview = { onNavigate(AppRoute.Overview) },
+                    )
                 }
             }
-
-            RootTabs(
-                app = app,
-                section = section,
-                scroll = barScroll,
-                ground = ground,
-                onSelect = onSelectSection,
-                onNewSession = onNewSession,
-                onOpenOverview = { onNavigate(AppRoute.Overview) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
@@ -1611,44 +1701,108 @@ private fun TabletSidebarPane(
     onNavigate: (AppRoute) -> Unit,
 ) {
     val colors = Palette.colors
-    val hazeState = rememberKettuHazeState()
-    var scrolled by remember { mutableStateOf(false) }
-    val scrollReporter = remember { { next: Boolean -> if (scrolled != next) scrolled = next } }
+    val useCouiBlur = Build.VERSION.SDK_INT >= 34
+    val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
+    val couiBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+    val searchBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
     val waiting = rememberWaitingTabs(app)
+    val topBarOverlayPadding = rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchScope by rememberSaveable { mutableStateOf(SearchScope.All) }
+    val submitSearch = remember(context) {
+        {
+            val trimmed = searchQuery.trim()
+            if (trimmed.isNotEmpty()) SearchHistory.add(context, trimmed)
+        }
+    }
+    BackHandler(enabled = searchOpen) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        searchOpen = false
+        searchQuery = ""
+        searchScope = SearchScope.All
+    }
 
     CompositionLocalProvider(
-        LocalKettuHazeState provides hazeState,
-        LocalTopBarOverlayPadding provides rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp,
-        LocalTopBarScrollReporter provides scrollReporter,
+        LocalTopBarOverlayPadding provides topBarOverlayPadding,
     ) {
         Box(Modifier.fillMaxSize().background(colors.app)) {
-            Box(Modifier.fillMaxSize().kettuHazeSource(hazeState)) {
-                ThemeBackgroundLayer(
-                    region = KettuThemeBackgroundRegion.SIDEBAR,
-                    fallbackRegion = KettuThemeBackgroundRegion.WINDOW,
-                )
-                saveableStateHolder.SaveableStateProvider("tablet_sidebar:sessions") {
-                    KeptPage(if (docked) tabPage(AppSection.Home) else DRAWER_PAGE) {
-                        HomeScreen(
-                            app = app,
-                            onNavigate = onNavigate,
-                            transparentBackground = true,
-                            beside = beside,
-                            topHeaderContent = {
-                                TabletSidebarSectionRows(
-                                    selectedSection = selectedSection,
-                                    waiting = waiting,
-                                    onSelectSection = onSelectSection,
-                                )
-                            },
-                        )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (couiBackdrop != null) Modifier.couiBackdrop(couiBackdrop) else Modifier)
+                    .then(if (hazeState != null) Modifier.kettuHazeSource(hazeState) else Modifier),
+            ) {
+                CompositionLocalProvider(
+                    LocalKettuHazeState provides null,
+                    LocalCouiContentBackdrop provides null,
+                ) {
+                    ThemeBackgroundLayer(
+                        region = KettuThemeBackgroundRegion.SIDEBAR,
+                        fallbackRegion = KettuThemeBackgroundRegion.WINDOW,
+                    )
+                    saveableStateHolder.SaveableStateProvider("tablet_sidebar:sessions") {
+                        KeptPage(if (docked) tabPage(AppSection.Home) else DRAWER_PAGE) {
+                            HomeScreen(
+                                app = app,
+                                onNavigate = onNavigate,
+                                transparentBackground = true,
+                                beside = beside,
+                                topHeaderContent = {
+                                    TabletSidebarSectionRows(
+                                        selectedSection = selectedSection,
+                                        waiting = waiting,
+                                        onSelectSection = onSelectSection,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-                TabTopBarMask(scrolled = { scrolled }, ground = colors.app)
-                KeptPage(if (docked) BAR_PAGE else DRAWER_PAGE) {
-                    TabTopBar(app = app, home = true, onNavigate = onNavigate) { NewSessionGlassButton(onNewSession) }
+            CompositionLocalProvider(
+                LocalKettuHazeState provides hazeState,
+                LocalCouiContentBackdrop provides couiBackdrop,
+            ) {
+                InlineSearchHost(
+                    app = app,
+                    visible = searchOpen,
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    scope = searchScope,
+                    onScopeChange = { searchScope = it },
+                    topPadding = topBarOverlayPadding,
+                    onNavigate = onNavigate,
+                    couiBackdrop = searchBackdrop,
+                )
+                CompositionLocalProvider(
+                    LocalKettuHazeState provides if (searchOpen) null else hazeState,
+                    LocalCouiContentBackdrop provides if (searchOpen) searchBackdrop else couiBackdrop,
+                ) {
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                        KeptPage(if (docked) BAR_PAGE else DRAWER_PAGE) {
+                            TabTopBar(
+                                app = app,
+                                home = true,
+                                onNavigate = onNavigate,
+                                searchOpen = searchOpen,
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                onSearchOpenChange = { open ->
+                                    searchOpen = open
+                                    if (!open) {
+                                        searchQuery = ""
+                                        searchScope = SearchScope.All
+                                    }
+                                },
+                                onSearchSubmit = submitSearch,
+                            ) { NewSessionGlassButton(onNewSession, Modifier.padding(start = 8.dp)) }
+                        }
+                    }
                 }
             }
         }
@@ -1656,8 +1810,8 @@ private fun TabletSidebarPane(
 }
 
 @Composable
-private fun NewSessionGlassButton(onClick: () -> Unit) {
-    GlassButton(KettuIcon.NewSession, KettuStrings.t("New session"), onClick = onClick)
+private fun NewSessionGlassButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TopBarCircleGlassButton(KettuIcon.NewSession, KettuStrings.t("New session"), modifier = modifier, onClick = onClick)
 }
 
 /**
@@ -1676,71 +1830,160 @@ private fun TabletPrimarySectionPane(
     onNavigate: (AppRoute) -> Unit,
 ) {
     val colors = Palette.colors
-    val hazeState = rememberKettuHazeState()
-    val scrolledTabs = remember { mutableStateMapOf<AppSection, Boolean>() }
-    val reporters = remember(scrolledTabs) {
-        AppSection.entries.associateWith { tab ->
-            { scrolled: Boolean -> if (scrolledTabs[tab] != scrolled) scrolledTabs[tab] = scrolled }
-        }
-    }
+    val useCouiBlur = Build.VERSION.SDK_INT >= 34
+    val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
+    val couiBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
+    val searchBackdrop = if (useCouiBlur) rememberCouiBackdrop() else null
     val toggle = LocalTabletSidebarToggle.current
     val sidebarOpen = LocalTabletSidebarOpen.current
+    val topBarOverlayPadding = rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchScope by rememberSaveable { mutableStateOf(SearchScope.All) }
+    val submitSearch = remember(context) {
+        {
+            val trimmed = searchQuery.trim()
+            if (trimmed.isNotEmpty()) SearchHistory.add(context, trimmed)
+        }
+    }
+    LaunchedEffect(showsDockedSidebar) {
+        if (showsDockedSidebar && searchOpen) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+            searchOpen = false
+            searchQuery = ""
+            searchScope = SearchScope.All
+        }
+    }
+    BackHandler(enabled = searchOpen && !showsDockedSidebar) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        searchOpen = false
+        searchQuery = ""
+        searchScope = SearchScope.All
+    }
 
     CompositionLocalProvider(
-        LocalKettuHazeState provides hazeState,
-        LocalTopBarOverlayPadding provides rememberTopSafeInsetDp() + PHONE_TOP_BAR_HEIGHT_DP.dp,
-        LocalTopBarScrollReporter provides reporters.getValue(section),
+        LocalTopBarOverlayPadding provides topBarOverlayPadding,
     ) {
         Box(Modifier.fillMaxSize().background(colors.app)) {
-            Box(Modifier.fillMaxSize().kettuHazeSource(hazeState)) {
-                saveableStateHolder.SaveableStateProvider("$stateKeyPrefix:${section.name}") {
-                    KeptPage(tabPage(section)) { TabRootPage(app = app, section = section, onNavigate = onNavigate) }
-                }
-            }
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-                TabTopBarMask(
-                    scrolled = { scrolledTabs[section] == true },
-                    ground = if (section == AppSection.Computers) colors.desk else colors.app,
-                )
-                if (showsDockedSidebar) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .topSafeInsetPadding()
-                            .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
-                            .padding(horizontal = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (toggle != null) TabletSidebarToggleButton(isOpen = sidebarOpen, onClick = toggle)
-                    }
-                } else {
-                    KeptPage(BAR_PAGE) {
-                        TabTopBar(
-                            app = app,
-                            home = section == AppSection.Home,
-                            onNavigate = onNavigate,
-                            leading = {
-                                if (toggle != null) TabletSidebarToggleButton(isOpen = sidebarOpen, onClick = toggle)
-                            },
-                        ) { NewSessionGlassButton(onNewSession) }
-                    }
-                }
-            }
-            if (showRequestBar) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (couiBackdrop != null) Modifier.couiBackdrop(couiBackdrop) else Modifier)
+                    .then(if (hazeState != null) Modifier.kettuHazeSource(hazeState) else Modifier),
+            ) {
+                CompositionLocalProvider(
+                    LocalKettuHazeState provides null,
+                    LocalCouiContentBackdrop provides null,
                 ) {
-                    FloatingRequestBar(
+                    saveableStateHolder.SaveableStateProvider("$stateKeyPrefix:${section.name}") {
+                        KeptPage(tabPage(section)) { TabRootPage(app = app, section = section, onNavigate = onNavigate) }
+                    }
+                }
+            }
+            CompositionLocalProvider(
+                LocalKettuHazeState provides hazeState,
+                LocalCouiContentBackdrop provides couiBackdrop,
+            ) {
+                if (!showsDockedSidebar) {
+                    InlineSearchHost(
                         app = app,
-                        visible = true,
-                        onOpenOverview = { onNavigate(AppRoute.Overview) },
-                        modifier = Modifier.widthIn(max = BarSpec.RequestBarMaxWidth),
+                        visible = searchOpen,
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        scope = searchScope,
+                        onScopeChange = { searchScope = it },
+                        topPadding = topBarOverlayPadding,
+                        onNavigate = onNavigate,
+                        couiBackdrop = searchBackdrop,
                     )
+                }
+                CompositionLocalProvider(
+                    LocalKettuHazeState provides if (!showsDockedSidebar && searchOpen) null else hazeState,
+                    LocalCouiContentBackdrop provides if (!showsDockedSidebar && searchOpen) searchBackdrop else couiBackdrop,
+                ) {
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                        if (showsDockedSidebar) {
+                            val sidebarRow: @Composable () -> Unit = {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .topSafeInsetPadding()
+                                        .height(PHONE_TOP_BAR_HEIGHT_DP.dp)
+                                        .padding(horizontal = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (toggle != null) TabletSidebarToggleButton(isOpen = sidebarOpen, onClick = toggle)
+                                }
+                            }
+                            if (couiBackdrop != null) {
+                                TopAppBarSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    backdrop = couiBackdrop,
+                                    gradientColor = Color.Transparent,
+                                    dark = colors.isDark,
+                                    fadeHeight = 14.dp,
+                                    bottomExtension = 0.dp,
+                                    content = sidebarRow,
+                                )
+                            } else {
+                                if (hazeState != null) {
+                                    Spacer(
+                                        Modifier
+                                            .matchParentSize()
+                                            .hazeEffect(state = hazeState, style = TopBarPureBlurStyle) {
+                                                inputScale = HazeInputScale.Auto
+                                                progressive = TopBarPureBlurProgressive
+                                            },
+                                    )
+                                }
+                                sidebarRow()
+                            }
+                        } else {
+                            KeptPage(BAR_PAGE) {
+                                TabTopBar(
+                                    app = app,
+                                    home = section == AppSection.Home,
+                                    onNavigate = onNavigate,
+                                    searchOpen = searchOpen,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    onSearchOpenChange = { open ->
+                                        searchOpen = open
+                                        if (!open) {
+                                            searchQuery = ""
+                                            searchScope = SearchScope.All
+                                        }
+                                    },
+                                    onSearchSubmit = submitSearch,
+                                    leading = {
+                                        if (toggle != null) TabletSidebarToggleButton(isOpen = sidebarOpen, onClick = toggle)
+                                    },
+                                ) { NewSessionGlassButton(onNewSession, Modifier.padding(start = 8.dp)) }
+                            }
+                        }
+                    }
+                }
+                if (showRequestBar && !searchOpen) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .bottomSafeInsetPadding(minBottomWhenNoNavBar = 10.dp)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FloatingRequestBar(
+                            app = app,
+                            visible = true,
+                            onOpenOverview = { onNavigate(AppRoute.Overview) },
+                            modifier = Modifier.widthIn(max = BarSpec.RequestBarMaxWidth),
+                        )
+                    }
                 }
             }
         }

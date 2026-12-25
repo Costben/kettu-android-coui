@@ -279,6 +279,7 @@ private fun DrawerStage(
         LocalPutAway provides { close() },
         LocalSplitLayout provides false,
         LocalKettuHazeState provides null,
+        LocalCouiContentBackdrop provides null,
     ) {
         if (from != null) {
             val origin = overlays?.origin ?: Offset.Zero
@@ -365,7 +366,7 @@ private fun DrawerCard(
                     }
                 }
             }
-            .then(if (overlays != null) Modifier.hazeSource(overlays.haze, zIndex = depth.toFloat()) else Modifier)
+            .then(if (Build.VERSION.SDK_INT < 34 && overlays != null) Modifier.hazeSource(overlays.haze, zIndex = depth.toFloat()) else Modifier)
             .then(cardSurface)
             .pointerInput(Unit) { detectTapGestures { } }
             .semantics { if (title != null) paneTitle = title },
@@ -520,7 +521,7 @@ private fun DrawerSheet(
                     }
                     drawPath(path, fill)
                 }
-                .then(if (overlays != null) Modifier.hazeSource(overlays.haze, zIndex = depth.toFloat()) else Modifier)
+                .then(if (Build.VERSION.SDK_INT < 34 && overlays != null) Modifier.hazeSource(overlays.haze, zIndex = depth.toFloat()) else Modifier)
                 .clip(shape)
                 .background(fill)
                 .then(if (colors.isDark) Modifier.border(0.5.dp, Color.White.copy(alpha = 0.1f), shape) else Modifier)

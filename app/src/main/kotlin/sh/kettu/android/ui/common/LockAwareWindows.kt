@@ -79,14 +79,12 @@ import androidx.core.view.WindowInsetsCompat
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.dialog.CouiDialogMaterial
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.Dialog as CouiDialog
 import com.itos.coui.dialog.InputDialog as CouiInputDialog
 import com.itos.coui.dialog.LoadingDialog as CouiLoadingDialog
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
-import com.itos.coui.effect.CouiMaterialBlendMode
 import com.itos.coui.effect.couiGlassPanel
 import com.itos.coui.menu.CouiMenuDefaults
 import com.itos.coui.menu.rememberCouiWindowBackdrop
@@ -236,22 +234,6 @@ fun KettuSheetDragHandle(modifier: Modifier = Modifier) {
  */
 internal fun computeSheetTopClearanceDp(statusAndCutoutTopDp: Float): Float =
     statusAndCutoutTopDp.coerceAtLeast(24f) + 24f
-
-private fun kettuOverlayMaterial(dark: Boolean): CouiDialogMaterial = if (dark) {
-    CouiDialogMaterial(
-        mix = Color(0xAD222226),
-        blend = Color(0x8A141418),
-        blurRadius = 110,
-        blendMode = CouiMaterialBlendMode.Overlay,
-    )
-} else {
-    CouiDialogMaterial(
-        mix = Color(0xC2FFFFFF),
-        blend = Color(0x45F2F2F5),
-        blurRadius = 110,
-        blendMode = CouiMaterialBlendMode.ColorDodge,
-    )
-}
 
 /**
  * Kettu-styled bottom sheet backed by COUI-Kit's [CouiBottomSheet] (ColorOS 17 squircle surface,

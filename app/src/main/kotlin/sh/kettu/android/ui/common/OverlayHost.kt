@@ -86,8 +86,13 @@ fun KettuOverlayHost(modifier: Modifier = Modifier, content: @Composable () -> U
                 .then(
                     if (open) {
                         Modifier
-                            .then(if (Build.VERSION.SDK_INT >= 34) Modifier.couiBackdrop(overlays.couiBackdrop) else Modifier)
-                            .hazeSource(overlays.haze, zIndex = 0f)
+                            .then(
+                                if (Build.VERSION.SDK_INT >= 34) {
+                                    Modifier.couiBackdrop(overlays.couiBackdrop)
+                                } else {
+                                    Modifier.hazeSource(overlays.haze, zIndex = 0f)
+                                },
+                            )
                             .clearAndSetSemantics { }
                     } else {
                         Modifier

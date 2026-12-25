@@ -112,7 +112,7 @@ private fun KettuCouiMenuItem.toCoui(
  * or an iconless destructive item, renders inside [DropdownMenu] (built on public COUI glass
  * primitives) with [CouiMenuDefaults.style] row spacing, typography, dividers, and selection
  * checkmark because `CouiMenuItem` only accepts a tinted `ImageVector` and `CouiMenuPopup` is
- * `internal` in `coui:17.0.1`.
+ * `internal` in `coui:17.0.2`.
  */
 @Composable
 fun KettuCouiMoreMenu(

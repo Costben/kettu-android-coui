@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +31,7 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.ActionButton
 import sh.kettu.android.ui.common.ActionKind
 import sh.kettu.android.ui.common.ActionSize
-import sh.kettu.android.ui.common.AlertDialog
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.kit.remote.KnownHostStore
 
 /** What is said of paired computers whose records can't be read, beside [others] that can. */
@@ -141,7 +140,6 @@ internal fun RemoveUnreadComputersDialog(
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = Palette.colors
     val one = !unread.file && unread.records == 1
     val sentences = listOfNotNull(
         when {
@@ -152,32 +150,16 @@ internal fun RemoveUnreadComputersDialog(
         if (others) KettuStrings.t("Your other computers are not affected.") else null,
         KettuStrings.t(if (one) "To use it later, pair it again." else "To use them later, pair them again."),
     )
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
-            Text(
-                KettuStrings.t(
-                    if (one) "Remove the pairing that can’t be read?" else "Remove the pairings that can’t be read?",
-                ),
-                style = KettuType.navTitle,
-                color = colors.ink,
-            )
-        },
-        text = {
-            Text(
-                sentences.joinToString(if (KettuStrings.isChinese()) "" else " "),
-                style = KettuType.body,
-                color = colors.ink2,
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-        },
-        confirmButton = {
-            TextButton(onClick = onRemove) {
-                Text(KettuStrings.t("Remove"), color = colors.dangerStrong, fontWeight = FontWeight.SemiBold)
-            }
-        },
+        title = KettuStrings.t(
+            if (one) "Remove the pairing that can’t be read?" else "Remove the pairings that can’t be read?",
+        ),
+        message = sentences.joinToString(if (KettuStrings.isChinese()) "" else " "),
+        confirmLabel = KettuStrings.t("Remove"),
+        confirmDestructive = true,
+        onConfirm = onRemove,
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
     )
 }

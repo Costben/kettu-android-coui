@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -44,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -55,6 +58,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -116,13 +121,41 @@ private val FirstTitle = 13.5.dp
 private val NextTitle = 22.dp
 
 /**
- * Search, opened with the keyboard up: the field and Cancel, what was opened and searched lately
- * until something is typed, then sessions, Bots, projects, library items and settings together,
- * each group under its title and the words marked. What was said is searched on each computer from
- * 2 characters; a computer that is offline is named at the end as not searched.
+ * Shared live search session driving both [SearchScreen] and the in-place expanding search overlay
+ * in [TabTopBar]: history, recent opened items, remote conversation search, local cache fallback,
+ * scope filtering, and result navigation.
  */
+@Stable
+internal class KettuSearchSession(
+    val query: String,
+    val scope: SearchScope,
+    val trimmed: String,
+    val words: List<String>,
+    val searches: List<String>,
+    val opened: List<OpenedItem>,
+    val hosts: List<HostPair>,
+    val artifacts: Map<String, List<ArtifactSummary>>,
+    val routines: Map<String, List<Routine>>,
+    val results: SearchResults,
+    val asking: Boolean,
+    val onPickQuery: (String) -> Unit,
+    val onPickScope: (SearchScope) -> Unit,
+    val onRememberQuery: () -> Unit,
+    val onRemoveSearch: (String) -> Unit,
+    val onClearSearches: () -> Unit,
+    val onOpenResult: (AppRoute, OpenedItem?) -> Unit,
+)
+
 @Composable
-fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
+internal fun rememberKettuSearchSession(
+    app: AppModel,
+    active: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    scope: SearchScope,
+    onScopeChange: (SearchScope) -> Unit,
+    onNavigate: (AppRoute) -> Unit,
+): KettuSearchSession {
     val language = LocalLanguageVersion.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -131,8 +164,6 @@ fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Un
     val online = hosts.filter { it.second.linkVisual == HostLinkVisual.Online }
     val onlineIds = online.map { it.first.id }
 
-    var query by rememberKeptState("query") { "" }
-    var scope by rememberKeptState("scope") { SearchScope.All }
     val trimmed = query.trim()
     val words = remember(trimmed) { searchWords(trimmed) }
     var searches by remember { mutableStateOf(SearchHistory.searches(context)) }
@@ -144,19 +175,25 @@ fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Un
     // The computers that answered that they have no conversation search.
     val noSearch = remember { mutableSetOf<String>() }
 
-    val field = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay(300)
-        runCatching { field.requestFocus() }
+    LaunchedEffect(active) {
+        if (active) {
+            searches = SearchHistory.searches(context)
+            opened = SearchHistory.opened(context)
+        }
     }
-    LaunchedEffect(onlineIds) {
+    LaunchedEffect(active, onlineIds) {
+        if (!active) return@LaunchedEffect
         for ((host, _) in online) {
             if (host.id !in artifacts) attempt { artifacts[host.id] = host.client.artifacts(deleted = false) }
             if (host.id !in routines) attempt { routines[host.id] = host.client.routines().routines }
         }
     }
-    LaunchedEffect(trimmed, onlineIds) {
-        if (trimmed.isEmpty()) scope = SearchScope.All
+    LaunchedEffect(active, trimmed, onlineIds) {
+        if (!active) {
+            asking = false
+            return@LaunchedEffect
+        }
+        if (trimmed.isEmpty()) onScopeChange(SearchScope.All)
         if (trimmed.length < 2) {
             said = emptyMap()
             asking = false
@@ -187,23 +224,198 @@ fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Un
     }
 
     val signedIn = app.account.status.collectAsState().value is AccountStatus.SignedIn
-    val results = remember(words, hosts, artifacts.toMap(), routines.toMap(), said, signedIn, language) {
-        findEverything(words, hosts, artifacts, routines, said, signedIn)
+    val results = remember(active, words, hosts, artifacts.toMap(), routines.toMap(), said, signedIn, language) {
+        if (active) findEverything(words, hosts, artifacts, routines, said, signedIn) else SearchResults()
     }
-    fun remembered() {
+    val rememberCurrent = {
         if (trimmed.isNotEmpty()) searches = SearchHistory.add(context, trimmed)
     }
-    fun open(route: AppRoute, kept: OpenedItem? = null) {
+    val openResult: (AppRoute, OpenedItem?) -> Unit = { route, kept ->
         if (trimmed.isNotEmpty()) {
-            remembered()
+            rememberCurrent()
             if (kept != null) opened = SearchHistory.addOpened(context, kept)
         }
         focus.clearFocus()
         onNavigate(route)
     }
+    return KettuSearchSession(
+        query = query,
+        scope = scope,
+        trimmed = trimmed,
+        words = words,
+        searches = searches,
+        opened = opened,
+        hosts = hosts,
+        artifacts = artifacts.toMap(),
+        routines = routines.toMap(),
+        results = results,
+        asking = asking,
+        onPickQuery = { text ->
+            onQueryChange(text)
+            searches = SearchHistory.add(context, text)
+        },
+        onPickScope = onScopeChange,
+        onRememberQuery = rememberCurrent,
+        onRemoveSearch = { text -> searches = SearchHistory.remove(context, text) },
+        onClearSearches = { searches = SearchHistory.clear(context) },
+        onOpenResult = openResult,
+    )
+}
 
+/** Shared search results/history list rendered by both [SearchScreen] and [InlineSearchOverlay]. */
+@Composable
+internal fun SearchResultsBody(
+    session: KettuSearchSession,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val focus = LocalFocusManager.current
     val list = rememberLazyListState()
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
+    Column(modifier) {
+        if (session.trimmed.isNotEmpty()) {
+            ScopeChips(session.results, session.scope, session.onPickScope)
+        }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            list,
+            overscrollEffect = rememberCouiOverscrollEffect(),
+            contentPadding = PaddingValues(bottom = bottomPadding + 30.dp),
+        ) {
+            if (session.trimmed.isEmpty()) {
+                val recent = recentItems(session.opened, session.hosts, session.artifacts, session.routines)
+                if (recent.isNotEmpty()) {
+                    item("recent") { SectionTitle(KettuStrings.t("Recent"), top = FirstTitle) }
+                    items(recent, { "recent/${it.key}" }) { hit ->
+                        if (hit.work != null) {
+                            WorkRow(hit.work, emptyList(), session.hosts.size > 1, session.onOpenResult)
+                        } else {
+                            LibraryRow(hit.library!!, emptyList(), session.onOpenResult)
+                        }
+                    }
+                }
+                if (session.searches.isNotEmpty()) {
+                    item("searches") {
+                        SectionTitle(KettuStrings.t("Recent searches"), top = if (recent.isEmpty()) FirstTitle else NextTitle) {
+                            SectionAction(KettuStrings.t("Clear"), session.onClearSearches)
+                        }
+                    }
+                    items(session.searches, { "search/$it" }) { text ->
+                        PastSearch(
+                            text,
+                            Modifier.animateItem(),
+                            onRemove = { session.onRemoveSearch(text) },
+                        ) { session.onPickQuery(text) }
+                    }
+                }
+            } else {
+                found(
+                    results = session.results,
+                    scope = session.scope,
+                    words = session.words,
+                    text = session.trimmed,
+                    asking = session.asking,
+                    hosts = session.hosts,
+                    onScope = session.onPickScope,
+                    open = session.onOpenResult,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Self-contained overlay host for in-place search: only mounts [rememberKettuSearchSession] (and
+ * therefore only collects host states / reads history / queries online hosts) while [visible] or
+ * finishing its fade-out animation, keeping closed root tabs at zero extra recomposition cost.
+ */
+@Composable
+internal fun InlineSearchHost(
+    app: AppModel,
+    visible: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    scope: SearchScope,
+    onScopeChange: (SearchScope) -> Unit,
+    topPadding: Dp,
+    onNavigate: (AppRoute) -> Unit,
+    modifier: Modifier = Modifier,
+    couiBackdrop: CouiBackdrop? = null,
+) {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = sh.kettu.android.ui.common.Motion.snappy(0.24f),
+        label = "inlineSearchOverlayAlpha",
+    )
+    if (!visible && alpha <= 0.01f) return
+    val session = rememberKettuSearchSession(
+        app = app,
+        active = visible,
+        query = query,
+        onQueryChange = onQueryChange,
+        scope = scope,
+        onScopeChange = onScopeChange,
+        onNavigate = onNavigate,
+    )
+    val bottom = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
+    Box(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha }
+            .then(if (couiBackdrop != null) Modifier.couiBackdrop(couiBackdrop) else Modifier)
+            .background(Palette.colors.app)
+            .pointerInput(visible) {
+                if (visible) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            // Block taps from falling through empty areas below short results to the underlying tab.
+                            awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                                .changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            },
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            sh.kettu.android.ui.common.LocalKettuHazeState provides null,
+            sh.kettu.android.ui.common.LocalCouiContentBackdrop provides null,
+        ) {
+            SearchResultsBody(
+                session = session,
+                bottomPadding = bottom,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topPadding),
+            )
+        }
+    }
+}
+
+/**
+ * Search, opened with the keyboard up: the field and Cancel, what was opened and searched lately
+ * until something is typed, then sessions, Bots, projects, library items and settings together,
+ * each group under its title and the words marked. What was said is searched on each computer from
+ * 2 characters; a computer that is offline is named at the end as not searched.
+ */
+@Composable
+fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
+    val focus = LocalFocusManager.current
+    var query by rememberKeptState("query") { "" }
+    var scope by rememberKeptState("scope") { SearchScope.All }
+    val session = rememberKettuSearchSession(
+        app = app,
+        active = true,
+        query = query,
+        onQueryChange = { query = it },
+        scope = scope,
+        onScopeChange = { scope = it },
+        onNavigate = onNavigate,
+    )
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(300)
+        runCatching { field.requestFocus() }
+    }
     val bottom = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
     Column(Modifier.fillMaxSize().background(Palette.colors.app).topSafeInsetPadding()) {
         Row(
@@ -218,7 +430,7 @@ fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Un
                 Modifier.weight(1f),
                 Modifier.focusRequester(field),
             ) {
-                remembered()
+                session.onRememberQuery()
                 focus.clearFocus()
             }
             CancelButton {
@@ -226,42 +438,11 @@ fun SearchScreen(app: AppModel, onBack: () -> Unit, onNavigate: (AppRoute) -> Un
                 onBack()
             }
         }
-        if (trimmed.isNotEmpty()) ScopeChips(results, scope) { scope = it }
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            list,
-            overscrollEffect = rememberCouiOverscrollEffect(),
-            contentPadding = PaddingValues(bottom = bottom + 30.dp),
-        ) {
-            if (trimmed.isEmpty()) {
-                val recent = recentItems(opened, hosts, artifacts, routines)
-                if (recent.isNotEmpty()) {
-                    item("recent") { SectionTitle(KettuStrings.t("Recent"), top = FirstTitle) }
-                    items(recent, { "recent/${it.key}" }) { hit ->
-                        if (hit.work != null) WorkRow(hit.work, emptyList(), hosts.size > 1, ::open) else LibraryRow(hit.library!!, emptyList(), ::open)
-                    }
-                }
-                if (searches.isNotEmpty()) {
-                    item("searches") {
-                        SectionTitle(KettuStrings.t("Recent searches"), top = if (recent.isEmpty()) FirstTitle else NextTitle) {
-                            SectionAction(KettuStrings.t("Clear")) { searches = SearchHistory.clear(context) }
-                        }
-                    }
-                    items(searches, { "search/$it" }) { text ->
-                        PastSearch(
-                            text,
-                            Modifier.animateItem(),
-                            onRemove = { searches = SearchHistory.remove(context, text) },
-                        ) {
-                            query = text
-                            searches = SearchHistory.add(context, text)
-                        }
-                    }
-                }
-            } else {
-                found(results, scope, words, trimmed, asking, hosts, { scope = it }, ::open)
-            }
-        }
+        SearchResultsBody(
+            session = session,
+            bottomPadding = bottom,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
     }
 }
 

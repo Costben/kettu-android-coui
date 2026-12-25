@@ -279,7 +279,7 @@ private fun RequestBarCapsule(
         modifier
             .fillMaxWidth()
             .kettuCouiPressMotion()
-            .kettuCouiGlassCapsule(shadowElevation = 10.dp, cornerRadius = if (inline) 22.dp else 26.dp)
+            .kettuCouiGlassCapsule(shadowElevation = 10.dp, cornerRadius = if (inline) BarSpec.SmallBar / 2 else 26.dp)
             .clickable(press, null, onClickLabel = hint, role = Role.Button, onClick = onClick)
             .heightIn(min = if (inline) BarSpec.SmallBar else BarSpec.RequestBarHeight)
             .padding(horizontal = if (inline) 10.dp else 14.dp),

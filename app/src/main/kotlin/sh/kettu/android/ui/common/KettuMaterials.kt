@@ -1,6 +1,7 @@
 package sh.kettu.android.ui.common
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -18,6 +19,8 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -41,10 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
@@ -147,6 +152,8 @@ fun KettuBlurredTopBarContainer(
     modifier: Modifier = Modifier,
     surfaceColor: Color = Palette.colors.app,
     backgroundAlpha: Float = 0.86f,
+    /** Explicit sibling [HazeState] to reinforce progressive blur behind the status bar and pill gaps. */
+    hazeState: HazeState? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = Palette.colors
@@ -154,15 +161,48 @@ fun KettuBlurredTopBarContainer(
     val fallbackBackdrop = rememberCouiBackdrop()
 
     if (liveBackdrop != null) {
-        CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
-            TopAppBarSurface(
-                modifier = modifier,
-                backdrop = liveBackdrop,
-                gradientColor = surfaceColor,
-                backgroundAlpha = backgroundAlpha,
-                dark = colors.isDark,
-                content = content,
+        val alpha = backgroundAlpha.coerceIn(0f, 1f)
+        val gapVeil = remember(surfaceColor) {
+            Brush.verticalGradient(
+                0f to surfaceColor.copy(alpha = 0.88f),
+                0.56f to surfaceColor.copy(alpha = 0.80f),
+                0.76f to surfaceColor.copy(alpha = 0.56f),
+                0.90f to surfaceColor.copy(alpha = 0.22f),
+                1f to surfaceColor.copy(alpha = 0f),
             )
+        }
+        Box(modifier = modifier) {
+            // On API 34+, TopAppBarSurface already renders COUI-Kit's 3-layer progressive backdrop
+            // blur from liveBackdrop; keep the Haze bar veil strictly as an API < 34 fallback so
+            // scrolling never runs two blur engines over the same pixels.
+            if (Build.VERSION.SDK_INT < 34 && hazeState != null && alpha > 0.001f) {
+                Spacer(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .kettuGlass(
+                            shape = RectangleShape,
+                            style = KettuGlassStyle.Bar,
+                            hazeState = hazeState,
+                            alpha = alpha,
+                            showBorder = false,
+                            shadowElevation = 0.dp,
+                            progressive = TopBarProgressiveGradient,
+                        )
+                        .drawBehind {
+                            drawRect(brush = gapVeil, alpha = alpha)
+                        },
+                )
+            }
+            CompositionLocalProvider(LocalInsideCouiTopAppBarSurface provides true) {
+                TopAppBarSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    backdrop = liveBackdrop,
+                    gradientColor = surfaceColor,
+                    backgroundAlpha = backgroundAlpha,
+                    dark = colors.isDark,
+                    content = content,
+                )
+            }
         }
     } else {
         // No scrolling sibling behind this stacked bar: keep surface crisp and opaque instead of a muddy semi-veil.
@@ -887,6 +927,13 @@ private val BarProgressiveGradient = HazeProgressive.verticalGradient(
     endIntensity = 0f,
     preferPerformance = true,
 )
+// Keep strong blur through the status bar and top-bar pill gap before feathering out cleanly.
+private val TopBarProgressiveGradient = HazeProgressive.verticalGradient(
+    easing = CubicBezierEasing(0.62f, 0f, 0.84f, 1f),
+    startIntensity = 1f,
+    endIntensity = 0f,
+    preferPerformance = true,
+)
 
 private val PressScaleSpring = spring<Float>(
     dampingRatio = 0.72f,
@@ -991,8 +1038,11 @@ fun Modifier.kettuCouiGlassCapsule(
     cornerRadius: Dp = 21.dp,
     couiBackdrop: CouiBackdrop? = LocalCouiContentBackdrop.current,
     hazeState: HazeState? = LocalKettuHazeState.current,
+    continuousCorners: Boolean = false,
 ): Modifier {
     val colors = Palette.colors
+    // CouiShape(radius) defaults to 2.5f (COUI G2 continuous curvature); 2f is a circular arc.
+    val capsuleShape = if (continuousCorners) CouiShape(cornerRadius) else CouiShape(cornerRadius, 2f)
     if (Build.VERSION.SDK_INT >= 34 && couiBackdrop != null) {
         val renderer = remember(couiBackdrop) { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
         if (renderer != null) {
@@ -1002,13 +1052,17 @@ fun Modifier.kettuCouiGlassCapsule(
                 backdrop = couiBackdrop,
                 renderer = renderer,
                 dark = colors.isDark,
-                shape = CouiShape(cornerRadius, 2f),
+                shape = capsuleShape,
                 material = mat,
                 shadow = shadow,
             )
         }
     }
-    return this.kettuGlass(shape = CircleShape, shadowElevation = shadowElevation, hazeState = hazeState)
+    return this.kettuGlass(
+        shape = if (continuousCorners) capsuleShape else CircleShape,
+        shadowElevation = shadowElevation,
+        hazeState = hazeState,
+    )
 }
 
 /**

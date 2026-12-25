@@ -536,7 +536,9 @@ internal fun SettingsLazyPage(
         label = "settingsCouiTopBarVeil",
     )
 
-    CompositionLocalProvider(LocalKettuHazeState provides hazeState) {
+    val useCouiBlur = Build.VERSION.SDK_INT >= 34
+    val effectiveHaze = if (useCouiBlur) null else hazeState
+    CompositionLocalProvider(LocalKettuHazeState provides effectiveHaze) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -549,7 +551,7 @@ internal fun SettingsLazyPage(
                     .fillMaxSize()
                     .couiBackdrop(couiBackdrop)
                     .background(colors.app)
-                    .kettuHazeSource(hazeState),
+                    .then(if (effectiveHaze != null) Modifier.kettuHazeSource(effectiveHaze) else Modifier),
                 contentPadding = PaddingValues(
                     start = horizontalPadding,
                     end = horizontalPadding,

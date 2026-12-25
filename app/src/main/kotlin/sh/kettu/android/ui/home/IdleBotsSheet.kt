@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -35,10 +34,10 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.bots.BotAvatarView
 import sh.kettu.android.ui.bots.BotV2Labels
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.DrawerBar
 import sh.kettu.android.ui.common.KettuCard
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuDrawer
 import sh.kettu.android.ui.common.LastTouch
 import sh.kettu.android.ui.common.LocalPutAway
@@ -80,15 +79,14 @@ internal fun IdleBotsCleanupSheet(items: List<HomeBotItem>, onDismiss: () -> Uni
         IdleBots(items, working, onWorking = { working = it }, onFailure = { failure = it })
     }
     failure?.let { reason ->
-        val colors = Palette.colors
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { failure = null },
-            containerColor = colors.card,
-            title = { Text(KettuStrings.t("Couldn't clean up Bots"), style = KettuType.navTitle, color = colors.ink) },
-            text = { Text(reason, style = KettuType.body, color = colors.ink2) },
-            confirmButton = {
-                TextButton(onClick = { failure = null }) { Text(KettuStrings.t("OK"), color = colors.control) }
-            },
+            title = KettuStrings.t("Couldn't clean up Bots"),
+            message = reason,
+            confirmLabel = KettuStrings.t("OK"),
+            onConfirm = { failure = null },
+            dismissLabel = null,
+            onDismissAction = null,
         )
     }
 }

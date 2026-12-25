@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -18,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -70,9 +76,11 @@ import sh.kettu.android.ui.common.HomeSize
 import sh.kettu.android.ui.common.ActionButton
 import sh.kettu.android.ui.common.ActionKind
 import sh.kettu.android.ui.common.ActionSize
+import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.Motion
 import sh.kettu.android.ui.common.PopAnchor
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.liftedForMenu
 import sh.kettu.android.ui.common.PopButton
 import sh.kettu.android.ui.common.PopItem
@@ -98,6 +106,9 @@ import sh.kettu.kit.model.deriveSwarmSidebarMembers
 
 /** Every paired computer as it is now, for the rows that name a Bot living on another one. */
 internal val LocalHomeStates = compositionLocalOf<Map<String, HostUiState>> { emptyMap() }
+
+/** False while a list header is visually hidden (`alpha = 0`) because its sticky copy stands over it. */
+internal val LocalHomeHeaderInteractive = compositionLocalOf { true }
 
 /** How a row is held and moved among the others of its group. */
 @Immutable
@@ -125,15 +136,17 @@ private fun Modifier.homeHeld(
     onTap: () -> Unit,
 ): Modifier {
     val haptics = rememberKettuHaptics()
+    val interactive = LocalHomeHeaderInteractive.current
     val spot = row ?: remember { PopAnchor() }
     val tap = { if (actions.swiped != null) actions.swiped = null else onTap() }
     val hold = { if (menu != null) actions.showMenu(key, spot) { menu() } }
-    if (menu != null) LaunchedEffect(actions, key) { actions.keepMenu(key, spot) { menu() } }
+    if (menu != null && interactive) LaunchedEffect(actions, key) { actions.keepMenu(key, spot) { menu() } }
     val anchored = popAnchor(spot).then(if (row == null && menu != null) Modifier.liftedForMenu(spot) else Modifier)
     if (drag == null) {
         return anchored.combinedClickable(
             interactionSource = press,
             indication = null,
+            enabled = interactive,
             role = Role.Button,
             onClickLabel = hint,
             onLongClickLabel = if (menu != null) KettuStrings.t("Show menu") else null,
@@ -197,6 +210,7 @@ private fun HomeSwipe(
     leading: List<SwipeRowAction>,
     trailing: List<SwipeRowAction>,
     modifier: Modifier = Modifier,
+    contentBackground: Color = Palette.colors.app,
     content: @Composable () -> Unit,
 ) = SwipeRevealRow(
     itemKey = key,
@@ -204,7 +218,7 @@ private fun HomeSwipe(
     onOpenedKeyChange = { actions.swiped = it },
     leadingActions = leading,
     trailingActions = trailing,
-    contentBackground = Palette.colors.app,
+    contentBackground = contentBackground,
     idleBackground = androidx.compose.ui.graphics.Color.Transparent,
     fullSwipe = true,
     modifier = modifier,
@@ -483,6 +497,7 @@ internal fun HomeProjectRow(
         key = "project:${item.id}",
         leading = if (item.hasUnread) listOf(readAction { actions.markRead(item) }) else emptyList(),
         trailing = emptyList(),
+        contentBackground = colors.card,
         modifier = modifier,
     ) {
         HomeRowFrame(
@@ -551,6 +566,8 @@ internal fun HomeNodeRow(
     /** In a list of several computers' rows, the one it is on. */
     computer: String? = null,
     selected: Boolean = false,
+    /** Inside a project card, whose background sits under the row and its swipe actions. */
+    inCard: Boolean = false,
 ) {
     val colors = Palette.colors
     val host = node.host
@@ -603,12 +620,14 @@ internal fun HomeNodeRow(
         )
     }
     Column(modifier) {
+        val background = if (inCard) colors.card else colors.app
         HomeSwipe(
             actions,
             key = "node:${node.stableListKey}",
             leading = leading,
             trailing = trailing,
-            modifier = Modifier.dustAnchor(key = key, part = DustPart.Primary, background = colors.app),
+            modifier = Modifier.dustAnchor(key = key, part = DustPart.Primary, background = background),
+            contentBackground = background,
         ) {
             HomeRowFrame(
                 Modifier.homeHeld(
@@ -719,6 +738,7 @@ internal fun HomeBotWorkRow(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     leading: Dp = HomeSize.Session,
+    inCard: Boolean = false,
 ) {
     val colors = Palette.colors
     val ref = work.botRef ?: return
@@ -731,6 +751,7 @@ internal fun HomeBotWorkRow(
         leading = if (unread.isEmpty()) emptyList() else listOf(readAction { actions.markRead(work.host, unread) }),
         trailing = emptyList(),
         modifier = modifier,
+        contentBackground = if (inCard) colors.card else Palette.colors.app,
     ) {
         HomeRowFrame(
             Modifier.homeHeld(
@@ -802,7 +823,9 @@ internal fun HomePinnedHeader() {
 /** A plus at a heading's end, which adds on the one computer there is or asks on which. */
 @Composable
 internal fun HomePartHeader(title: String, hosts: List<Pair<HostModel, HostUiState>>, label: String, onAdd: (HostModel) -> Unit) {
+    val interactive = LocalHomeHeaderInteractive.current
     HomePartTitle(title) {
+        if (!interactive) return@HomePartTitle
         when (hosts.size) {
             0 -> Unit
             1 -> PlusButton(label) { onAdd(hosts.first().first) }
@@ -852,9 +875,257 @@ private fun PlusButton(label: String, onClick: () -> Unit) {
 @Composable
 private fun Plus() = KettuIconView(KettuIcon.Plus, size = 17.dp, tint = Palette.colors.ink3)
 
+/** Floating second-row glass capsule shell whose frosted background fades in smoothly with [progress]. */
+@Composable
+private fun StickyGlassPill(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val pillHeight = HomeSize.Part
+    val verticalInset = (HomeSize.Row - pillHeight) / 2
+    Box(
+        modifier = modifier.heightIn(min = HomeSize.Row),
+        contentAlignment = Alignment.Center,
+    ) {
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .padding(vertical = verticalInset)
+                .graphicsLayer {
+                    val a = progress().coerceIn(0f, 1f)
+                    alpha = a
+                    clip = false
+                    if (a > 0f && a < 1f) {
+                        outsets = LayerOutsets(20.dp)
+                    }
+                }
+                .kettuCouiGlassCapsule(
+                    shadowElevation = 4.dp,
+                    cornerRadius = pillHeight / 2,
+                    continuousCorners = true,
+                ),
+        )
+        Row(
+            modifier = Modifier.heightIn(min = pillHeight),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+/** Sticky floating variant of [HomePinnedHeader] with a translucent glass pill. */
+@Composable
+internal fun StickyPinnedHeader(progress: () -> Float) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HomeSize.Edge)
+            .semantics { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StickyGlassPill(progress = progress) {
+            Row(
+                Modifier.padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KettuIconView(KettuIcon.Pin, size = 16.dp, tint = Palette.colors.ink)
+                LineText(KettuStrings.t("Pinned"), listText(14.5f, FontWeight.SemiBold), Palette.colors.ink)
+            }
+        }
+    }
+}
+
+/** Sticky floating variant of [HomePartHeader] / [HomePartTitle]. */
+@Composable
+internal fun StickyPartHeader(
+    title: String,
+    hosts: List<Pair<HostModel, HostUiState>>,
+    label: String,
+    progress: () -> Float,
+    onAdd: (HostModel) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HomeSize.Edge),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StickyGlassPill(progress = progress, modifier = Modifier.weight(1f, fill = false)) {
+            Text(
+                title,
+                Modifier.padding(horizontal = 13.dp).semantics { heading() },
+                style = listText(14.5f, FontWeight.SemiBold),
+                color = Palette.colors.ink,
+                maxLines = 1,
+            )
+        }
+        if (hosts.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            StickyGlassPill(progress = progress) {
+                if (hosts.size == 1) {
+                    Box(
+                        Modifier
+                            .size(width = 36.dp, height = 44.dp)
+                            .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) {
+                                onAdd(hosts.first().first)
+                            }
+                            .semantics { contentDescription = label },
+                        Alignment.Center,
+                    ) { Plus() }
+                } else {
+                    PopButton(
+                        items = {
+                            hosts.map { (host, state) ->
+                                PopItem(
+                                    name = state.name,
+                                    art = { HostSystemIcon(state.platform, size = 16.dp, tint = Palette.colors.ink) },
+                                ) { onAdd(host) }
+                            }
+                        },
+                        label = label,
+                        kept = "sticky:add:$title",
+                        modifier = Modifier.size(width = 36.dp, height = 44.dp),
+                    ) { Plus() }
+                }
+            }
+        }
+    }
+}
+
 /**
- * A computer's heading: its name, how it is connected, and what is added on it. Folded, it counts
- * what waits and runs there instead.
+ * Second-row computer header as two floating glass capsules: left with platform icon and host name,
+ * right with connection status (or folded counts) and add menu. Preserves fold tap, long-press
+ * menu, and add menu.
+ */
+@Composable
+private fun ComputerHeaderPill(
+    actions: HomeActions,
+    host: HostModel,
+    state: HostUiState,
+    connection: String,
+    folded: Boolean,
+    waiting: Int,
+    running: Int,
+    progress: () -> Float,
+    onToggle: () -> Unit,
+) {
+    val colors = Palette.colors
+    val press = remember { MutableInteractionSource() }
+    val statusPress = remember { MutableInteractionSource() }
+    val ink = if (state.isAway) colors.ink3 else colors.ink
+    val only = {
+        listOf(
+            PopItem(name = KettuStrings.tf("Show only %@", state.name), icon = KettuIcon.Filter) { actions.app.pickComputer(host.id) },
+            PopItem(name = KettuStrings.tf("Open %@", state.name), icon = KettuIcon.Laptop) { actions.open(AppRoute.Host(host.id)) },
+        )
+    }
+    val showAdd = !folded && state.isLive && LocalHomeHeaderInteractive.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = HomeSize.Edge),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StickyGlassPill(progress = progress, modifier = Modifier.weight(1f, fill = false)) {
+            Row(
+                Modifier
+                    .heightIn(min = HomeSize.Row)
+                    .homeHeld(actions, press, hint = foldHint(!folded), key = "computer:${host.id}", menu = only, onTap = onToggle)
+                    .padding(start = 12.dp, end = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HostSystemIcon(state.platform, size = 16.dp, tint = ink)
+                LineText(state.name, listText(14.5f, FontWeight.SemiBold), ink, Modifier.weight(1f, fill = false))
+            }
+        }
+        StickyGlassPill(progress = progress) {
+            Row(
+                Modifier
+                    .heightIn(min = HomeSize.Row)
+                    .homeHeld(actions, statusPress, hint = foldHint(!folded), key = "computer:${host.id}:status", menu = only, onTap = onToggle)
+                    .padding(start = 10.dp, end = if (showAdd) 4.dp else 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (folded) {
+                    HomeCounts(waiting, running, state.isLive)
+                    HomeChevron(0f)
+                } else {
+                    val busy = state.effectiveLinkVisual().let { it == HostLinkVisual.Connecting || it == HostLinkVisual.Reconnecting }
+                    if (busy && !state.needsKettuUpdate) {
+                        DotMatrix(size = 12.dp, color = colors.ink3, animated = true)
+                    } else if (!state.isAway || state.needsKettuUpdate) {
+                        ComputerDot(state, size = 6.dp)
+                    }
+                    Text(
+                        connection,
+                        style = listText(13.5f),
+                        color = if (state.needsKettuUpdate) colors.warning else colors.ink3,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                if (showAdd) {
+                    PopButton(
+                        kept = "add:${host.id}",
+                        items = {
+                            listOf(
+                                PopItem.head(KettuStrings.tf("On %@", state.name)),
+                                PopItem(name = KettuStrings.t("New Bot…"), icon = KettuIcon.Bot) {
+                                    actions.open(AppRoute.NewBot(hostId = host.id))
+                                },
+                                PopItem(name = KettuStrings.t("Open project…"), icon = KettuIcon.FolderAdd) {
+                                    actions.asks.openingProjectOn = host
+                                },
+                            )
+                        },
+                        label = KettuStrings.tf("Add to %@", state.name),
+                        modifier = Modifier.size(width = 36.dp, height = 44.dp),
+                    ) { Plus() }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Sticky floating second-row variant of [HomeComputerHeader]: two glass capsules matching the top
+ * bar's pills ("All", "Usage", "Search") whose frosted backgrounds fade in with [progress].
+ */
+@Composable
+internal fun StickyComputerHeader(
+    actions: HomeActions,
+    host: HostModel,
+    state: HostUiState,
+    connection: String,
+    folded: Boolean,
+    waiting: Int,
+    running: Int,
+    progress: () -> Float,
+    onToggle: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().semantics { heading() }) {
+        ComputerHeaderPill(
+            actions = actions,
+            host = host,
+            state = state,
+            connection = connection,
+            folded = folded,
+            waiting = waiting,
+            running = running,
+            progress = progress,
+            onToggle = onToggle,
+        )
+    }
+}
+
+/**
+ * A computer's heading: two floating glass capsules matching the top bar ("All", "Usage",
+ * "Search"), one with the computer's mark and name and one with how it is connected and what
+ * is added on it.
  */
 @Composable
 internal fun HomeComputerHeader(
@@ -868,70 +1139,23 @@ internal fun HomeComputerHeader(
     running: Int,
     onToggle: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val press = remember { MutableInteractionSource() }
-    val only = {
-        listOf(
-            PopItem(name = KettuStrings.tf("Show only %@", state.name), icon = KettuIcon.Filter) { actions.app.pickComputer(host.id) },
-            PopItem(name = KettuStrings.tf("Open %@", state.name), icon = KettuIcon.Laptop) { actions.open(AppRoute.Host(host.id)) },
-        )
-    }
-    HomeRowFrame(
+    Box(
         Modifier
-            .then(
-                if (first) {
-                    Modifier
-                } else {
-                    Modifier.padding(top = 6.dp).drawBehind {
-                        val edge = HomeSize.Edge.toPx()
-                        drawLine(colors.line, Offset(edge, 0f), Offset(size.width - edge, 0f), 0.5.dp.toPx())
-                    }
-                },
-            )
-            .homeHeld(actions, press, hint = foldHint(!folded), key = "computer:${host.id}", menu = only, onTap = onToggle)
+            .fillMaxWidth()
+            .then(if (first) Modifier else Modifier.padding(top = 6.dp))
             .semantics { heading() },
     ) {
-        val ink = if (state.isAway) colors.ink3 else colors.ink
-        Box(Modifier.width(HomeSize.Mark), Alignment.Center) { HostSystemIcon(state.platform, size = 18.dp, tint = ink) }
-        LineText(state.name, listText(16f, FontWeight.SemiBold), ink, Modifier.weight(1f))
-        if (folded) {
-            Box(Modifier.padding(end = 6.dp)) { HomeCounts(waiting, running, state.isLive) }
-            HomeChevron(0f)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                val busy = state.effectiveLinkVisual().let { it == HostLinkVisual.Connecting || it == HostLinkVisual.Reconnecting }
-                if (busy && !state.needsKettuUpdate) {
-                    CircularProgressIndicator(Modifier.size(13.dp), color = colors.ink3, strokeWidth = 1.5.dp)
-                } else if (!state.isAway || state.needsKettuUpdate) {
-                    ComputerDot(state, size = 6.dp)
-                }
-                Text(
-                    connection,
-                    style = listText(15f),
-                    color = if (state.needsKettuUpdate) colors.warning else colors.ink3,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-            if (state.isLive) {
-                PopButton(
-                    kept = "add:${host.id}",
-                    items = {
-                        listOf(
-                            PopItem.head(KettuStrings.tf("On %@", state.name)),
-                            PopItem(name = KettuStrings.t("New Bot…"), icon = KettuIcon.Bot) {
-                                actions.open(AppRoute.NewBot(hostId = host.id))
-                            },
-                            PopItem(name = KettuStrings.t("Open project…"), icon = KettuIcon.FolderAdd) {
-                                actions.asks.openingProjectOn = host
-                            },
-                        )
-                    },
-                    label = KettuStrings.tf("Add to %@", state.name),
-                    modifier = HeaderPlusRoom,
-                ) { Plus() }
-            }
-        }
+        ComputerHeaderPill(
+            actions = actions,
+            host = host,
+            state = state,
+            connection = connection,
+            folded = folded,
+            waiting = waiting,
+            running = running,
+            progress = { 1f },
+            onToggle = onToggle,
+        )
     }
 }
 

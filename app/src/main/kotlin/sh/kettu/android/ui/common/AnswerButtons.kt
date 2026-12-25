@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import com.itos.coui.shape.CouiCapsuleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -153,7 +152,7 @@ private fun AnswerButton(answer: Answer, busy: Boolean, enabled: Boolean, onClic
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (busy) {
-            CircularProgressIndicator(Modifier.size(15.dp), color = ink, strokeWidth = 1.5.dp)
+            DotMatrix(size = 14.dp, color = ink, animated = true)
         } else {
             KettuIconView(icon, size = 16.dp, tint = iconInk)
         }

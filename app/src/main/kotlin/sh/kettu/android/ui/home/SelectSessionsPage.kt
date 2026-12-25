@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -60,9 +59,9 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.GlassButton
 import sh.kettu.android.ui.common.HomeSize
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.rememberKeptOpen
 import sh.kettu.android.ui.common.rememberKeptState
 import sh.kettu.android.ui.common.rememberKettuHaptics
@@ -266,31 +265,19 @@ internal fun SelectSessionsPage(
         }
     }
     if (deleting) {
-        AlertDialog(
+        KettuCouiDialog(
             onDismissRequest = { deleting = false },
-            containerColor = colors.card,
-            title = {
-                Text(KettuStrings.tf("Delete %lld sessions?", picked.size), style = KettuType.navTitle, color = colors.ink)
-            },
-            text = {
-                Text(
-                    KettuStrings.t(
-                        "They are deleted from the computer with everything in them. This cannot be undone.",
-                    ),
-                    style = KettuType.body,
-                    color = colors.ink2,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { deleting = false }) { Text(KettuStrings.t("Cancel"), color = colors.ink2) }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        deleting = false
-                        act { host, summary -> host.deleteSession(summary.id) }
-                    },
-                ) { Text(KettuStrings.t("Delete"), color = colors.danger) }
+            title = KettuStrings.tf("Delete %lld sessions?", picked.size),
+            message = KettuStrings.t(
+                "They are deleted from the computer with everything in them. This cannot be undone.",
+            ),
+            confirmLabel = KettuStrings.t("Delete"),
+            confirmDestructive = true,
+            dismissLabel = KettuStrings.t("Cancel"),
+            onDismissAction = { deleting = false },
+            onConfirm = {
+                deleting = false
+                act { host, summary -> host.deleteSession(summary.id) }
             },
         )
     }

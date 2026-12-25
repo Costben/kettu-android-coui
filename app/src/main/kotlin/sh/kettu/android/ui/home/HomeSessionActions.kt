@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,8 +52,8 @@ import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.ActionButton
 import sh.kettu.android.ui.common.ActionKind
 import sh.kettu.android.ui.common.ActionSize
-import sh.kettu.android.ui.common.AlertDialog
 import sh.kettu.android.ui.common.Bubble
+import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuCouiMenuItem
 import sh.kettu.android.ui.common.KettuDrawer
 import sh.kettu.android.ui.common.LastTouch
@@ -720,60 +719,39 @@ internal fun ArchiveProjectConfirmDialog(
     onDismiss: () -> Unit,
     onArchived: () -> Unit = {},
 ) {
-    val colors = Palette.colors
     val hostName by host.state.collectSliceAsState { it.name }
-    AlertDialog(
+    KettuCouiDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        title = {
-            Text(
-                text = KettuStrings.tf("Archive “%@”?", project.name),
-                style = KettuType.navTitle,
-                color = colors.ink,
-            )
-        },
-        text = {
-            Text(
-                text = KettuStrings.tf(
-                    "Its sessions are archived and hidden from Home. The folder on %@ stays.",
-                    hostName,
-                ),
-                style = KettuType.body,
-                color = colors.ink2,
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(KettuStrings.t("Cancel"), color = colors.ink2)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    app.launchPersistentAction {
-                        ProjectRpcActions.archiveProject(host, project.path)
-                            .onSuccess {
-                                onArchived()
-                                app.showAsyncToast(
-                                    message = KettuStrings.t("Project archived"),
-                                    actionLabel = KettuStrings.t("Undo"),
-                                    onAction = {
-                                        ProjectRpcActions.unarchiveProject(host, project.path)
-                                            .onFailure { err ->
-                                                app.showToast(
-                                                    host.words(err)
-                                                        ?: KettuStrings.t("Undo failed"),
-                                                )
-                                            }
-                                    },
-                                )
-                            }
-                            .onFailure { err -> host.reportActionError(err) }
+        title = KettuStrings.tf("Archive “%@”?", project.name),
+        message = KettuStrings.tf(
+            "Its sessions are archived and hidden from Home. The folder on %@ stays.",
+            hostName,
+        ),
+        confirmLabel = KettuStrings.t("Archive"),
+        confirmDestructive = true,
+        dismissLabel = KettuStrings.t("Cancel"),
+        onDismissAction = onDismiss,
+        onConfirm = {
+            onDismiss()
+            app.launchPersistentAction {
+                ProjectRpcActions.archiveProject(host, project.path)
+                    .onSuccess {
+                        onArchived()
+                        app.showAsyncToast(
+                            message = KettuStrings.t("Project archived"),
+                            actionLabel = KettuStrings.t("Undo"),
+                            onAction = {
+                                ProjectRpcActions.unarchiveProject(host, project.path)
+                                    .onFailure { err ->
+                                        app.showToast(
+                                            host.words(err)
+                                                ?: KettuStrings.t("Undo failed"),
+                                        )
+                                    }
+                            },
+                        )
                     }
-                },
-            ) {
-                Text(KettuStrings.t("Archive"), color = colors.danger)
+                    .onFailure { err -> host.reportActionError(err) }
             }
         },
     )
