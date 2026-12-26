@@ -2942,15 +2942,36 @@ private fun ComposerModeAndModel(
     ) { (labelled, icon, whole, compact), constraints ->
         val gap = 4.dp.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        fun List<Measurable>.width() = firstOrNull()?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
-        val modeFits = labelled.width() + gap + whole.width() <= loose.maxWidth
-        val start = (if (modeFits) labelled else icon).firstOrNull()?.measure(loose)
+        // Measure natural widths directly instead of calling maxIntrinsicWidth(): in Compose 1.13
+        // onIntrinsicsQueried() re-queues unmeasured placed children into relayoutNodes, causing
+        // an infinite remeasure loop with ModelWithOrigin when width shrinks (e.g. Stop slides in).
+        val probeMaxWidth = maxOf(
+            if (loose.maxWidth == Constraints.Infinity) 0 else loose.maxWidth,
+            16_384,
+        ).coerceAtMost(32_766)
+        val probeConstraints = Constraints(
+            minWidth = 0,
+            maxWidth = probeMaxWidth,
+            minHeight = 0,
+            maxHeight = loose.maxHeight.coerceAtMost(32_766),
+        )
+        val labelledPlaceable = labelled.firstOrNull()?.measure(probeConstraints)
+        val wholePlaceable = whole.first().measure(probeConstraints)
+        val labelledWidth = labelledPlaceable?.width ?: 0
+        val wholeWidth = wholePlaceable.width
+        val modeFits = labelledWidth + gap + wholeWidth <= loose.maxWidth
+        val start = if (modeFits) labelledPlaceable else icon.firstOrNull()?.measure(loose)
         val room = (loose.maxWidth - (start?.let { it.width + gap } ?: 0)).coerceAtLeast(0)
-        val end = (if (whole.width() <= room) whole else compact).first().measure(loose.copy(maxWidth = room))
+        val end = if (wholeWidth <= room) wholePlaceable else compact.first().measure(loose.copy(maxWidth = room))
         val height = maxOf(start?.height ?: 0, end.height)
-        layout(loose.maxWidth, height) {
+        val layoutWidth = if (loose.maxWidth == Constraints.Infinity) {
+            (start?.let { it.width + gap } ?: 0) + end.width
+        } else {
+            loose.maxWidth
+        }
+        layout(layoutWidth, height) {
             start?.placeRelative(0, (height - start.height) / 2)
-            end.placeRelative(loose.maxWidth - end.width, (height - end.height) / 2)
+            end.placeRelative(layoutWidth - end.width, (height - end.height) / 2)
         }
     }
 }

@@ -273,12 +273,29 @@ internal fun uniformTwoByTwoGridMeasurePolicy(
             return layout(constraints.minWidth, constraints.minHeight) {}
         }
 
-        val containerWidth = if (constraints.hasBoundedWidth) {
-            constraints.maxWidth
-        } else {
+        if (!constraints.hasBoundedWidth) {
+            // Avoid querying both maxIntrinsicWidth and maxIntrinsicHeight on the same child in Compose 1.13.
             val inferredCellWidth = measurables.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-            maxOf(constraints.minWidth, inferredCellWidth * 2 + hGapPx)
+            val containerWidth = maxOf(constraints.minWidth, inferredCellWidth * 2 + hGapPx)
+            val cellWidth = resolveUniformTwoByTwoCellWidth(containerWidth, hGapPx)
+            val measured = measurables.map {
+                it.measure(Constraints(minWidth = cellWidth, maxWidth = cellWidth, minHeight = 0, maxHeight = constraints.maxHeight))
+            }
+            val plan = resolveUniformTwoByTwoGridLayout(
+                containerWidthPx = containerWidth,
+                horizontalSpacingPx = hGapPx,
+                verticalSpacingPx = vGapPx,
+                naturalHeightsPx = measured.map { it.height },
+            )
+            return layout(constraints.constrainWidth(plan.totalWidthPx), constraints.constrainHeight(plan.totalHeightPx)) {
+                measured.forEachIndexed { index, placeable ->
+                    val cell = plan.placements[index]
+                    placeable.placeRelative(x = cell.x, y = cell.y)
+                }
+            }
         }
+
+        val containerWidth = constraints.maxWidth
         val cellWidth = resolveUniformTwoByTwoCellWidth(containerWidth, hGapPx)
         val naturalHeights = measurables.map { it.maxIntrinsicHeight(cellWidth) }
         val plan = resolveUniformTwoByTwoGridLayout(
@@ -341,13 +358,13 @@ internal fun uniformTwoByTwoGridMeasurePolicy(
         if (measurables.isEmpty()) return 0
         val hGapPx = horizontalSpacing.roundToPx().coerceAtLeast(0)
         val vGapPx = verticalSpacing.roundToPx().coerceAtLeast(0)
-        val effectiveWidth = if (width == Constraints.Infinity) {
-            measurables.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) } * 2 + hGapPx
+        val cellWidth = if (width == Constraints.Infinity) {
+            Constraints.Infinity
         } else {
-            width
+            resolveUniformTwoByTwoCellWidth(width, hGapPx)
         }
-        val cellWidth = resolveUniformTwoByTwoCellWidth(effectiveWidth, hGapPx)
         val naturalHeights = measurables.map { it.maxIntrinsicHeight(cellWidth) }
+        val effectiveWidth = if (width == Constraints.Infinity) 0 else width
         return resolveUniformTwoByTwoGridLayout(
             containerWidthPx = effectiveWidth,
             horizontalSpacingPx = hGapPx,

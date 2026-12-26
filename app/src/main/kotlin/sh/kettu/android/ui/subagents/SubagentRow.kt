@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -27,6 +27,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -53,6 +54,8 @@ import sh.kettu.android.ui.common.AttentionDot
 import sh.kettu.android.ui.common.BackgroundTasksMark
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.ModelWithOrigin
+import sh.kettu.android.ui.common.measureModelWithOriginNaturalWidth
+import sh.kettu.android.ui.common.measureSingleLineWidth
 import sh.kettu.android.ui.home.isWorking
 import sh.kettu.android.ui.swarm.SwarmMemberMark
 import sh.kettu.kit.model.LastTurn
@@ -332,6 +335,15 @@ private fun SubagentLine(
 
     val all = rest(word, tools, time)
     val rests = listOf(all, rest(word, tools), rest(word)).filter { it.isNotEmpty() }.distinct()
+    val factLabels: List<AnnotatedString> = remember(names != null, rests) {
+        rests.map { rest ->
+            if (names != null) buildAnnotatedString { append(DOT); append(rest) } else rest
+        }
+    }
+    val baseTextStyle = LocalTextStyle.current
+    val resolvedStyle = remember(baseTextStyle, style) { baseTextStyle.merge(style) }
+    val resolvedNameStyle = remember(resolvedStyle) { resolvedStyle.copy(fontWeight = FontWeight.Medium) }
+    val textMeasurer = rememberTextMeasurer()
     Layout(
         contents = listOf(
             {
@@ -348,9 +360,9 @@ private fun SubagentLine(
                 }
             },
             {
-                for (rest in rests) {
+                for (label in factLabels) {
                     Text(
-                        text = if (names != null) buildAnnotatedString { append(DOT); append(rest) } else rest,
+                        text = label,
                         style = style,
                         color = colors.ink3,
                         maxLines = 1,
@@ -368,10 +380,25 @@ private fun SubagentLine(
     ) { (models, facts, lines), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val model = models.firstOrNull()
-        fun width(part: Measurable?) = part?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
-        val room = minOf(loose.maxWidth, width(model) + width(facts.firstOrNull()))
-        fun fits(fact: Measurable?) = width(model) + width(fact) <= room
-        if (lines.isNotEmpty() && !fits(facts.firstOrNull())) {
+        // Measure text widths via TextMeasurer instead of child maxIntrinsicWidth(): in Compose 1.13
+        // onIntrinsicsQueried() re-queues unmeasured placed children into relayoutNodes, causing
+        // an infinite remeasure loop when SubagentLine switches between single-line and wrapped lines.
+        val modelWidth = names?.model?.let { modelName ->
+            measureModelWithOriginNaturalWidth(
+                textMeasurer = textMeasurer,
+                origin = names.origin,
+                name = modelName,
+                nameStyle = resolvedNameStyle,
+                quietStyle = resolvedStyle,
+                effort = names.effort,
+                gapPx = 5.dp.roundToPx(),
+            )
+        } ?: 0
+        val factWidths = factLabels.map { textMeasurer.measureSingleLineWidth(it, resolvedStyle) }
+        val firstFactWidth = factWidths.firstOrNull() ?: 0
+        val room = minOf(loose.maxWidth, modelWidth + firstFactWidth)
+        fun fitsAt(index: Int) = modelWidth + factWidths[index] <= room
+        if (lines.isNotEmpty() && modelWidth + firstFactWidth > room) {
             val placed = lines.map { it.measure(loose) }
             return@Layout layout(placed.maxOf { it.width }, placed.sumOf { it.height }) {
                 var y = 0
@@ -382,7 +409,8 @@ private fun SubagentLine(
             }
         }
         // The state's word always stays, and so does the last fact where there is no model.
-        val shown = facts.firstOrNull(::fits) ?: facts.lastOrNull().takeIf { word != null || model == null }
+        val shownIndex = facts.indices.firstOrNull(::fitsAt)
+        val shown = shownIndex?.let { facts[it] } ?: facts.lastOrNull().takeIf { word != null || model == null }
         val end = shown?.measure(loose)
         val start = model?.measure(loose.copy(maxWidth = (room - (end?.width ?: 0)).coerceAtLeast(0)))
         val width = (start?.width ?: 0) + (end?.width ?: 0)

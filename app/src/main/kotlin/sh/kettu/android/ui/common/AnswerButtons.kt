@@ -82,12 +82,16 @@ fun AnswerButtons(answers: List<Answer>, modifier: Modifier = Modifier, busy: St
             // Equal widths when every one fits its share, their own plus an equal part otherwise.
             val share = (width - gap * (count - 1)) / count
             val widths = if (natural.all { it <= share }) natural.map { share } else natural.map { it + spare / count }
-            val height = measurables.zip(widths).maxOf { (item, w) -> item.minIntrinsicHeight(w) }
-            val placeables = measurables.zip(widths).map { (item, w) -> item.measure(Constraints(w, w, height, height)) }
+            // Avoid a second intrinsic query (minIntrinsicHeight) on the same child in Compose 1.13;
+            // every AnswerButton is single-line with minHeight 50.dp so fixed-width measurement yields uniform height.
+            val placeables = measurables.zip(widths).map { (item, w) ->
+                item.measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = constraints.maxHeight))
+            }
+            val height = placeables.maxOf { it.height }
             layout(width, height) {
                 var x = 0
                 placeables.forEach {
-                    it.placeRelative(x, 0)
+                    it.placeRelative(x, (height - it.height) / 2)
                     x += it.width + gap
                 }
             }
