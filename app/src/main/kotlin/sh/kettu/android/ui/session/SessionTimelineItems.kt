@@ -185,6 +185,7 @@ import sh.kettu.kit.model.ProjectHooksEntry
 import sh.kettu.kit.model.ProjectMcpEntry
 import sh.kettu.kit.model.PullRequest
 import sh.kettu.kit.model.QuestionEnd
+import sh.kettu.kit.model.ReplyCard
 import sh.kettu.kit.model.SessionOrigin
 import sh.kettu.kit.model.SessionSummary
 import sh.kettu.kit.model.SessionWorktree
@@ -2388,7 +2389,7 @@ internal fun TurnFooterRow(
                 .size(width = 30.dp, height = 28.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable {
-                    clipboard.setText(AnnotatedString(item.reply.markdown))
+                    clipboard.setText(AnnotatedString(ReplyCard.plain(item.reply.markdown)))
                     copied = true
                     onCopied()
                 },
