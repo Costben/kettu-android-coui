@@ -3,6 +3,7 @@ package sh.kettu.android.ui.main
 import androidx.activity.BackEventCompat
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import sh.kettu.android.app.AppRoute
@@ -327,6 +328,7 @@ internal data class CommittedPredictiveBack(
 internal class PredictiveBackGestureState {
     val progressState = mutableFloatStateOf(0f)
     val swipeEdgeState = mutableIntStateOf(BackEventCompat.EDGE_LEFT)
+    val isActiveState = mutableStateOf(false)
 
     val visualSource = PhoneLayerVisualSource.PredictiveBack(
         progressProvider = { progressState.floatValue },
@@ -339,10 +341,12 @@ internal class PredictiveBackGestureState {
     var pendingCommit: CommittedPredictiveBack? = null
         private set
 
-    /** 启动新一轮预测性返回手势并分配递增 ID，使旧手势的延迟清理不会误伤新手势。 */
-    fun onGestureStart(): Int {
+    // Start a new predictive-back gesture with a monotonic ID so stale cleanups cannot affect it.
+    fun onGestureStart(swipeEdge: Int = BackEventCompat.EDGE_LEFT): Int {
         activeGestureId += 1
         pendingCommit = null
+        swipeEdgeState.intValue = swipeEdge
+        isActiveState.value = true
         return activeGestureId
     }
 
@@ -366,19 +370,21 @@ internal class PredictiveBackGestureState {
         return commit
     }
 
-    /** 仅当手势 ID 未变化时清零进度（用于提交完成清理、未出栈回退或取消回弹结束）。 */
+    // Clear progress and active state only when the gesture ID still matches the latest gesture.
     fun finishGestureCleanup(gestureId: Int) {
         if (pendingCommit?.gestureId == gestureId) {
             pendingCommit = null
         }
         if (activeGestureId == gestureId) {
             progressState.floatValue = 0f
+            isActiveState.value = false
         }
     }
 
-    /** 切换 Tab 等强制重置场景下立即清空挂起快照与进度。 */
+    // Immediately clear pending commit, progress, and active state (e.g. on tab or layout switch).
     fun resetImmediate() {
         pendingCommit = null
         progressState.floatValue = 0f
+        isActiveState.value = false
     }
 }

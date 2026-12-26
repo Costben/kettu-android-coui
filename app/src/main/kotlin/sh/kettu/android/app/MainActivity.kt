@@ -147,6 +147,17 @@ class MainActivity : AppCompatActivity() {
         appModel.onActivityStarted()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // ColorOS 17: refresh window layout params so ViewRootImpl clears PRIVATE_FLAG_APP_PROGRESS_GENERATION_ALLOWED
+        // and WindowOnBackInvokedDispatcher continues dispatching live onBackProgressed events.
+        window.decorView.post {
+            if (!isDestroyed && window.decorView.isAttachedToWindow) {
+                windowManager.updateViewLayout(window.decorView, window.attributes)
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         secureScreen.sync()

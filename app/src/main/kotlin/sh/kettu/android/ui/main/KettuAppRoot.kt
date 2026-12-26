@@ -1,7 +1,12 @@
 package sh.kettu.android.ui.main
 import android.os.Build
+import android.view.RoundedCorner
+import android.view.View
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
@@ -14,8 +19,9 @@ import sh.kettu.android.ui.common.rememberTopSafeInsetDp
 import sh.kettu.android.ui.common.takesStrayKeys
 import sh.kettu.android.ui.common.topSafeInsetPadding
 import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -44,28 +50,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,13 +85,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +103,7 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -366,54 +370,76 @@ fun KettuAppRoot(
         }
     }
 
-    // Android 14+ 预测性返回手势状态容器：120Hz 拖拽直接写入状态供 graphicsLayer 零重组读取；
-    // 松手提交后保留进度直到 PhoneMainShell 重组接管为 Pop 转场并在 SideEffect 中按手势 ID 清理，
-    // 防止提前清零在提交当帧触发单帧回弹闪屏。
+    // Predictive-back gesture state: updates are written synchronously in input callbacks so
+    // graphicsLayer reads them without recomposition or coroutine Channel frame lag.
     val predictiveBackState = remember { PredictiveBackGestureState() }
     val backCancelScope = rememberCoroutineScope()
     var backCancelJob by remember { mutableStateOf<Job?>(null) }
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        ?: activity.onBackPressedDispatcher
+    val currentPopRouteIfNonEmpty by rememberUpdatedState(popRouteIfNonEmpty)
 
-    PredictiveBackHandler(
-        enabled = ui.phase == AppPhase.Main && currentStack.isNotEmpty(),
-    ) { progressFlow ->
-        backCancelJob?.cancel()
-        backCancelJob = null
-        val gestureId = predictiveBackState.onGestureStart()
-        try {
-            progressFlow.collect { event ->
-                predictiveBackState.onGestureProgress(
-                    progress = event.progress,
-                    swipeEdge = event.swipeEdge,
-                )
+    // Register once at the root so inner BackHandler / modal callbacks keep higher LIFO priority.
+    val rootBackCallback = remember(predictiveBackState, backCancelScope) {
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                backCancelJob?.cancel()
+                backCancelJob = null
+                predictiveBackState.onGestureStart(backEvent.swipeEdge)
+                predictiveBackState.onGestureProgress(backEvent.progress, backEvent.swipeEdge)
             }
-            predictiveBackState.onGestureCommit()
-            if (!popRouteIfNonEmpty()) {
-                predictiveBackState.finishGestureCleanup(gestureId)
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                predictiveBackState.onGestureProgress(backEvent.progress, backEvent.swipeEdge)
             }
-        } catch (e: CancellationException) {
-            val startProgress = predictiveBackState.progressState.floatValue
-            val edge = predictiveBackState.swipeEdgeState.intValue
-            if (startProgress > 0.02f && edge != BackEventCompat.EDGE_RIGHT) {
-                backCancelJob = backCancelScope.launch {
-                    try {
-                        animate(
-                            initialValue = startProgress,
-                            targetValue = 0f,
-                            animationSpec = PushPopTransitionSpring,
-                        ) { value, _ ->
-                            if (predictiveBackState.activeGestureId == gestureId) {
-                                predictiveBackState.progressState.floatValue = value.coerceIn(0f, 1f)
-                            }
-                        }
-                    } finally {
-                        predictiveBackState.finishGestureCleanup(gestureId)
+
+            override fun handleOnBackPressed() {
+                backCancelJob?.cancel()
+                backCancelJob = null
+                if (predictiveBackState.isActiveState.value) {
+                    val gid = predictiveBackState.activeGestureId
+                    predictiveBackState.onGestureCommit()
+                    if (!currentPopRouteIfNonEmpty()) {
+                        predictiveBackState.finishGestureCleanup(gid)
                     }
+                } else {
+                    currentPopRouteIfNonEmpty()
                 }
-            } else {
-                predictiveBackState.finishGestureCleanup(gestureId)
             }
-            throw e
+
+            override fun handleOnBackCancelled() {
+                backCancelJob?.cancel()
+                val gid = predictiveBackState.activeGestureId
+                val startProgress = predictiveBackState.progressState.floatValue
+                if (startProgress > 0.02f) {
+                    backCancelJob = backCancelScope.launch {
+                        try {
+                            animate(
+                                initialValue = startProgress,
+                                targetValue = 0f,
+                                animationSpec = PushPopTransitionSpring,
+                            ) { value, _ ->
+                                if (predictiveBackState.activeGestureId == gid) {
+                                    predictiveBackState.progressState.floatValue = value.coerceIn(0f, 1f)
+                                }
+                            }
+                        } finally {
+                            predictiveBackState.finishGestureCleanup(gid)
+                        }
+                    }
+                } else {
+                    backCancelJob = null
+                    predictiveBackState.finishGestureCleanup(gid)
+                }
+            }
         }
+    }
+    SideEffect {
+        rootBackCallback.isEnabled = ui.phase == AppPhase.Main && currentStack.isNotEmpty()
+    }
+    DisposableEffect(backDispatcher, rootBackCallback) {
+        backDispatcher.addCallback(rootBackCallback)
+        onDispose { rootBackCallback.remove() }
     }
 
     LaunchedEffect(ui.section, currentStack) {
@@ -791,10 +817,13 @@ private fun PhoneMainShell(
 
     val isPredictiveDragging by remember(currentStack, predictiveBackState) {
         derivedStateOf {
-            currentStack.isNotEmpty() && shouldShowPredictiveBackLayer(
-                progress = predictiveBackState.progressState.floatValue,
-                swipeEdge = predictiveBackState.swipeEdgeState.intValue,
-            )
+            currentStack.isNotEmpty() && (
+                predictiveBackState.isActiveState.value ||
+                    shouldShowPredictiveBackLayer(
+                        progress = predictiveBackState.progressState.floatValue,
+                        swipeEdge = predictiveBackState.swipeEdgeState.intValue,
+                    )
+                )
         }
     }
 
@@ -812,43 +841,56 @@ private fun PhoneMainShell(
     }
 
     val isDark = colors.isDark
-    // 用普通 Box + onSizeChanged 取代全屏 BoxWithConstraints（SubcomposeLayout），
-    // 容器宽度仅在 graphicsLayer 阶段读取，实现零重组测量。
-    val containerWidthPxState = remember { mutableFloatStateOf(1f) }
+    val density = LocalDensity.current
+    val hostView = LocalView.current
+    val configuration = LocalConfiguration.current
+    // Match physical display corner radii (API 31+) so sliding overlay and exposed underlay edges never show sharp 90-degree corners.
+    var slideCornerRadii by remember(hostView, density) {
+        mutableStateOf(resolveDisplayCornerRadii(hostView, density))
+    }
+    DisposableEffect(hostView, density, configuration) {
+        val update = {
+            val next = resolveDisplayCornerRadii(hostView, density)
+            if (next != slideCornerRadii) slideCornerRadii = next
+        }
+        update()
+        val attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = update()
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        }
+        val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                update()
+            }
+        }
+        hostView.addOnAttachStateChangeListener(attachListener)
+        hostView.addOnLayoutChangeListener(layoutListener)
+        hostView.post(update)
+        onDispose {
+            hostView.removeOnAttachStateChangeListener(attachListener)
+            hostView.removeOnLayoutChangeListener(layoutListener)
+        }
+    }
+    val slideCornerShape = remember(slideCornerRadii) {
+        AbsoluteRoundedCornerShape(
+            topLeft = slideCornerRadii.topLeft,
+            topRight = slideCornerRadii.topRight,
+            bottomRight = slideCornerRadii.bottomRight,
+            bottomLeft = slideCornerRadii.bottomLeft,
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.app)
-            .takesStrayKeys()
-            .onSizeChanged { size ->
-                val w = size.width.toFloat().coerceAtLeast(1f)
-                if (containerWidthPxState.floatValue != w) {
-                    containerWidthPxState.floatValue = w
-                }
-            },
+            .takesStrayKeys(),
     ) {
         layers.forEach { layer ->
-            // 在滑动覆盖层左侧边缘绘制羽化投影，显式绑定独立 key 与该层专属 visualSource。
-            if (layer.role == PhoneLayerRole.Overlay) {
-                key("edge_shadow:${layer.entry.stateKey}") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(14.dp)
-                            .graphicsLayer {
-                                val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
-                                alpha = v.edgeShadowAlpha
-                                translationX = v.overlayOffsetFraction * containerWidthPxState.floatValue - size.width
-                            }
-                            .background(PhoneTransitionEdgeShadowBrush),
-                    )
-                }
-            }
-
             key(layer.entry.stateKey) {
-                // 所有角色保持统一的 graphicsLayer + background 修饰链，避免转场起止瞬间
-                // 频繁增删 RenderNode 引发硬件图层与 Haze 背景模糊重绘闪烁。
+                // Keep a uniform graphicsLayer + background modifier chain across all roles to avoid
+                // recreating RenderNodes and causing blur flicker at transition boundaries.
+                // Cast shadow directly from the rounded overlay layer to eliminate straight edge lines.
                 val layerModifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -858,20 +900,39 @@ private fun PhoneMainShell(
                                 scaleX = 1f
                                 scaleY = 1f
                                 alpha = 1f
+                                shadowElevation = 0f
+                                shape = RectangleShape
+                                clip = false
                             }
                             PhoneLayerRole.Underlay -> {
                                 val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
-                                translationX = v.underlayOffsetFraction * size.width
+                                val offsetPx = v.underlayOffsetFraction * size.width
+                                // Only clip the underlay when a right-edge shrink exposes its right corners.
+                                val clipUnderlay = v.overlayScale < 0.999f && abs(offsetPx) > 0.5f
+                                translationX = offsetPx
                                 scaleX = 1f
                                 scaleY = 1f
                                 alpha = 1f
+                                shadowElevation = 0f
+                                shape = if (clipUnderlay) slideCornerShape else RectangleShape
+                                clip = clipUnderlay
                             }
                             PhoneLayerRole.Overlay -> {
                                 val v = resolvePhoneLayerVisuals(layer.visualSource, isDark)
-                                translationX = v.overlayOffsetFraction * size.width + v.overlayOffsetDp.dp.toPx()
+                                val offsetPx = v.overlayOffsetFraction * size.width + v.overlayOffsetDp.dp.toPx()
+                                val isInMotion = abs(offsetPx) > 0.5f || v.overlayScale < 0.999f
+                                val maxShadowAlpha = if (isDark) NAV_EDGE_SHADOW_MAX_ALPHA_DARK else NAV_EDGE_SHADOW_MAX_ALPHA_LIGHT
+                                val shadowStrength = (v.edgeShadowAlpha / maxShadowAlpha).coerceIn(0f, 1f)
+                                translationX = offsetPx
                                 scaleX = v.overlayScale
                                 scaleY = v.overlayScale
                                 alpha = v.overlayAlpha
+                                shape = if (isInMotion) slideCornerShape else RectangleShape
+                                clip = isInMotion
+                                // Keep elevation constant in motion and modulate shadow alpha to avoid rebuilding the 3D shadow mesh.
+                                shadowElevation = if (isInMotion) (if (isDark) 24.dp else 14.dp).toPx() else 0f
+                                ambientShadowColor = Color.Black.copy(alpha = (if (isDark) 0.45f else 0.14f) * shadowStrength)
+                                spotShadowColor = Color.Black.copy(alpha = (if (isDark) 0.65f else 0.22f) * shadowStrength)
                             }
                         }
                     }
@@ -900,17 +961,15 @@ private fun PhoneMainShell(
                         }
                     }
 
-                    // 转场或侧滑拖拽期间压暗底层页面并屏蔽误触，同样只读取该层专属 visualSource。
+                    // Dim the underlay via an isolated layer alpha so the underlying page DisplayList is not re-recorded per frame.
                     if (layer.role == PhoneLayerRole.Underlay) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .drawBehind {
-                                    val scrimAlpha = resolvePhoneLayerVisuals(layer.visualSource, isDark).underlayScrimAlpha
-                                    if (scrimAlpha > 0.001f) {
-                                        drawRect(color = Color.Black.copy(alpha = scrimAlpha))
-                                    }
+                                .graphicsLayer {
+                                    alpha = resolvePhoneLayerVisuals(layer.visualSource, isDark).underlayScrimAlpha
                                 }
+                                .background(Color.Black)
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         while (true) {
@@ -926,12 +985,35 @@ private fun PhoneMainShell(
     }
 }
 
-private val PhoneTransitionEdgeShadowBrush = Brush.horizontalGradient(
-    0f to Color.Transparent,
-    0.45f to Color.Black.copy(alpha = 0.14f),
-    0.78f to Color.Black.copy(alpha = 0.48f),
-    1f to Color.Black,
+private data class DisplayCornerRadii(
+    val topLeft: Dp,
+    val bottomLeft: Dp,
+    val topRight: Dp,
+    val bottomRight: Dp,
 )
+
+private fun resolveDisplayCornerRadii(
+    hostView: View,
+    density: Density,
+): DisplayCornerRadii {
+    val insets = hostView.rootWindowInsets
+    val topLeftPx = insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
+    val bottomLeftPx = insets?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0
+    val topRightPx = insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
+    val bottomRightPx = insets?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0
+    return if (topLeftPx > 0 || bottomLeftPx > 0 || topRightPx > 0 || bottomRightPx > 0) {
+        with(density) {
+            DisplayCornerRadii(
+                topLeft = (if (topLeftPx > 0) topLeftPx else topRightPx).toDp(),
+                bottomLeft = (if (bottomLeftPx > 0) bottomLeftPx else bottomRightPx).toDp(),
+                topRight = (if (topRightPx > 0) topRightPx else topLeftPx).toDp(),
+                bottomRight = (if (bottomRightPx > 0) bottomRightPx else bottomLeftPx).toDp(),
+            )
+        }
+    } else {
+        DisplayCornerRadii(42.dp, 42.dp, 42.dp, 42.dp)
+    }
+}
 
 // Pure transparent progressive blur behind the first top-bar row (no tint, no solid color band).
 private val TopBarPureBlurStyle = HazeStyle(
