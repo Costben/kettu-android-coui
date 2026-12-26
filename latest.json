@@ -1,9 +1,9 @@
 {
-  "version": "0.0.42-coui",
-  "tag": "v0.0.42-coui",
-  "publishedAt": 1798193717268,
-  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.42-coui/Kettu-0.0.42-coui.apk",
-  "size": 74000858,
-  "sha256": "722e1e0399345f0ccd81a660527aba7f2e85ea250b8fda793cb7c785a40cb007",
-  "notes": "## English\n- **Upstream v0.0.40–v0.0.42 sync**: Added cross-computer global pins, sub-agent model and running count indicators, four Curled Fox app icons, Bot chat terminal access, and worktree removal previews, fully styled with COUI-Kit 17.0.2.\n- **Upstream fixes**: Synced fixes for approval prompts, MCP external edit protection, notification reply preservation, Bot cross-session approvals, independent quota pools, and cross-device clock skew.\n- **COUI motion & blur polish**: Upgraded swipe-reveal actions to native COUI liquid-fusion motion, fixed bottom bar progressive blur clipping, and restored progressive blur on host detail headers.\n- **Layout & scroll fixes**: Unified settings row heights across toggles and sub-pages, enabled elastic overscroll on short Bot lists, and clipped tablet computer drawer overscroll beneath its header.\n\n## 简体中文\n- **同步上游 v0.0.40–v0.0.42**：新增跨电脑全局置顶、子智能体模型与运行数显示、四款卷尾狐应用图标、Bot 终端入口及工作树移除前变更预览，并完整适配 COUI-Kit 17.0.2 样式。\n- **同步上游修复**：同步请求批准、MCP 配置保护、通知回复保留、Bot 跨会话审批、独立限额池判断及跨设备时钟校正等多项修复。\n- **COUI 动效与模糊精修**：升级列表左滑操作为 COUI 原生液态融合动效，修复底栏渐进式模糊外圈裁切与电脑详情页顶栏模糊缺失问题。\n- **布局与滚动优化**：统一设置页各项与开关行高，补齐短列表 Bot 页面弹性滚动，并修复平板端电脑抽屉回弹遮挡顶栏问题。"
+  "version": "0.0.43-coui",
+  "tag": "v0.0.43-coui",
+  "publishedAt": 1798261757034,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.43-coui/Kettu-0.0.43-coui.apk",
+  "size": 74595677,
+  "sha256": "af2e78df895b681961a18c4e7d09e83639826ac85f8cc93f035e83b42a04837b",
+  "notes": "## English\n- **Upstream v0.0.43 sync**: Added native diagram artifact viewing with multi-page switching and zoom controls, workflow step expansion and interruption recovery cards, collapsible code delivery docks above the composer, and a computer switcher in host settings, styled with COUI-Kit 17.0.2.\n- **Predictive back & 120Hz smoothness**: Restored physical display corner rounding on predictive back transitions across left and right edge gestures, and fixed predictive back gesture activation on ColorOS 17.\n- **Composer & layout stability**: Fixed layout freezes when the composer action bar, model label, or sub-agent rows resize.\n- **About & acknowledgements**: Displayed the AGPL-3.0 license link and added COUI 17 and COUI-Kit open-source acknowledgements.\n\n## 简体中文\n- **同步上游 v0.0.43**：新增原生流程图产物查看器（支持多页切换与缩放控制）、工作流步骤展开与中断恢复卡片、输入框上方可折叠代码交付栏及电脑设置顶栏切换器，并完整适配 COUI-Kit 17.0.2 样式。\n- **预测性返回圆角与 120Hz 顺滑度**：恢复左右两侧预测性返回手势的物理屏幕圆角裁切效果，并修复 ColorOS 17 下预测性返回手势偶发不触发的问题。\n- **输入栏与布局稳定性**：修复输入栏按钮切换、模型名称与子智能体行宽度变化时的界面卡死问题。\n- **关于页与开源致谢**：关于页展示 AGPL-3.0 开源协议链接，并在致谢页补充 COUI 17 与 COUI-Kit 许可信息。"
 }
