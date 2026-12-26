@@ -9,7 +9,6 @@ import sh.kettu.android.ui.common.topSafeInsetPadding
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
@@ -68,8 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.theme.AgentMark
@@ -82,7 +79,10 @@ import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSearchField
 import sh.kettu.android.ui.common.KettuRadioButton
 import sh.kettu.android.ui.common.AccountAvatar
+import sh.kettu.android.ui.common.BoundedDataUrlImageCache
+import sh.kettu.android.ui.common.DataUrlImageProfile
 import sh.kettu.android.ui.common.DotMatrix
+import sh.kettu.android.ui.common.secretFieldKeyboardOptions
 import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.KettuBlurredTopBarContainer
 import sh.kettu.android.ui.common.KettuCard
@@ -116,7 +116,6 @@ import sh.kettu.kit.model.McpCheck
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Collections
 import java.util.Locale
 import kotlin.math.abs
 
@@ -124,34 +123,17 @@ import kotlin.math.abs
 // Marketplace 共享基础组件（零转圈 spinner，统一使用 3×3 九点阵 DotMatrix）
 // ============================================================================
 
-/** 内存中对 data URL 插件图标位图的轻量 LRU 缓存，避免滑动反复解码。 */
+/** Byte- and entry-bounded LRU cache for base64 `data:image/...` plugin, market, and theme icons. */
 internal object MarketDataUrlImageCache {
-    private const val MAX_ENTRIES = 96
-    private val map = Collections.synchronizedMap(
-        object : LinkedHashMap<String, ImageBitmap>(32, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean =
-                size > MAX_ENTRIES
-        },
-    )
+    private val cache = BoundedDataUrlImageCache()
 
-    fun peek(key: String): ImageBitmap? = synchronized(map) { map[key] }
+    fun peek(key: String, profile: DataUrlImageProfile = DataUrlImageProfile.ICON): ImageBitmap? =
+        cache.peek(key, profile)
 
-    suspend fun decode(dataUrl: String): ImageBitmap? {
-        peek(dataUrl)?.let { return it }
-        val comma = dataUrl.indexOf(',')
-        if (comma <= 0) return null
-        val header = dataUrl.substring(0, comma)
-        if (!header.contains(";base64", ignoreCase = true)) return null
-        val encoded = dataUrl.substring(comma + 1)
-        val bitmap = withContext(Dispatchers.Default) {
-            runCatching {
-                val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            }.getOrNull()
-        } ?: return null
-        synchronized(map) { map[dataUrl] = bitmap }
-        return bitmap
-    }
+    suspend fun decode(
+        dataUrl: String,
+        profile: DataUrlImageProfile = DataUrlImageProfile.ICON,
+    ): ImageBitmap? = cache.decode(dataUrl, profile)
 }
 
 /** Marketplace navigation bar backed by COUI-Kit progressive blur with left-aligned title. */

@@ -65,6 +65,7 @@ import sh.kettu.android.ui.common.KettuSlider
 import sh.kettu.android.ui.common.KettuChipTab
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.settings.ThemeMiniPhonePreview
@@ -595,9 +596,12 @@ internal fun ThemeOptionsSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    onSetOption(option.id, KettuThemeOptionValue.Bool(!checked))
-                                }
+                                .kettuSwitchRow(
+                                    checked = checked,
+                                    onCheckedChange = { on ->
+                                        onSetOption(option.id, KettuThemeOptionValue.Bool(on))
+                                    },
+                                )
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -624,6 +628,7 @@ internal fun ThemeOptionsSection(
                                 onCheckedChange = { on ->
                                     onSetOption(option.id, KettuThemeOptionValue.Bool(on))
                                 },
+                                decorative = true,
                             )
                         }
                     }

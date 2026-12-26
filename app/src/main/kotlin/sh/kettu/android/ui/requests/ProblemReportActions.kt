@@ -72,6 +72,7 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.hosts.HostBanner
@@ -1018,7 +1019,10 @@ private fun ReportExtraToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) },
+            .kettuSwitchRow(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1031,6 +1035,7 @@ private fun ReportExtraToggleRow(
         KettuSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            decorative = true,
         )
     }
 }

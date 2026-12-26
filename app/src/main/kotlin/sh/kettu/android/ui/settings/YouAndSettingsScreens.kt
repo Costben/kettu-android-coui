@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,6 +81,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,9 +112,12 @@ import sh.kettu.android.app.OwnRelayDiscoveryStore
 import sh.kettu.android.app.OwnRelayDiscoverySummary
 import sh.kettu.android.app.RelayDisplay
 import sh.kettu.android.app.YouSubPage
+import sh.kettu.android.system.BiometricAuthOutcome
 import sh.kettu.android.system.BiometricHelper
 import sh.kettu.android.system.KettuAppIcon
 import sh.kettu.android.system.OemLiveUpdates
+import sh.kettu.android.system.failureForAuthOutcome
+import sh.kettu.android.system.requiresUnlockToAllowExternally
 import sh.kettu.android.app.MarketTabKind
 import sh.kettu.android.app.runCatchingActive
 import sh.kettu.android.theme.AppearanceMode
@@ -124,6 +135,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.DisplayScaleStep
 import sh.kettu.android.theme.TextSizeStep
+import sh.kettu.android.theme.displayedTextSizePercent
 import sh.kettu.android.theme.ThemeFontPreference
 import sh.kettu.android.theme.ThemePreviewColors
 import sh.kettu.android.theme.rememberThemeStore
@@ -147,6 +159,7 @@ import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuStepSlider
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.KettuTopBarIconButton
 import sh.kettu.android.ui.common.LinkConfirmationDialog
@@ -885,7 +898,12 @@ internal fun SettingsToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (hasSubtitle) 68.dp else 56.dp)
-            .alpha(if (enabled) 1f else 0.45f),
+            .alpha(if (enabled) 1f else 0.45f)
+            .semantics(mergeDescendants = true) {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+                if (!enabled) disabled()
+            },
         icon = icon?.let { ic ->
             { KettuIconView(icon = ic, size = 20.dp, tint = iconTint) }
         },
@@ -904,6 +922,7 @@ internal fun SettingsToggleRow(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
+                decorative = true,
             )
         },
         onClick = { onCheckedChange(!checked) },
@@ -1081,9 +1100,7 @@ fun YouScreen(
             app.refreshAccountAvatar(force = false, resetRetry = true)
         }
         launch {
-            totalStorageBytes = withContext(Dispatchers.IO) {
-                app.cacheSizeBytes("sessions") + app.cacheSizeBytes("artifacts") + app.cacheSizeBytes("favicons")
-            }
+            totalStorageBytes = app.totalStorageBytes()
         }
     }
 
@@ -3616,7 +3633,9 @@ private fun NotificationsSettingsSubScreen(
     var promotedGranted by remember { mutableStateOf(app.notifications.canPostPromotedNotifications()) }
     val supportsPromoted = remember { app.notifications.supportsPromotedLiveUpdates() }
     val oemEnv = remember { app.notifications.oemLiveEnvironment() }
-    val requireBiometricForAllow by app.lock.confirmApprovals.collectAsState()
+    val lockAppEnabled by app.lock.lockApp.collectAsState()
+    val confirmApprovalsEnabled by app.lock.confirmApprovals.collectAsState()
+    val requireBiometricForAllow = requiresUnlockToAllowExternally(lockAppEnabled, confirmApprovalsEnabled)
     var masterEnabled by remember { mutableStateOf(app.notifications.enabled) }
     var liveUpdates by remember { mutableStateOf(app.notifications.liveUpdatesEnabled) }
     var keepAliveInBackground by remember { mutableStateOf(app.notifications.keepAliveInBackgroundEnabled) }
@@ -4086,8 +4105,10 @@ private fun AppearanceSettingsSubScreen(
     }
 
     // 7-step text size slider index (defaults to standard Large = index 3 when following system).
+    val systemFontScale = LocalConfiguration.current.fontScale
     val effectiveStepIndex = ui.textSizeStep?.index ?: TextSizeStep.Large.index
     val previewStep = TextSizeStep.fromIndex(effectiveStepIndex) ?: TextSizeStep.Large
+    val displayedPercent = displayedTextSizePercent(systemFontScale, ui.textSizeStep)
 
     SettingsLazyPage(
         title = KettuStrings.t("Appearance"),
@@ -4322,12 +4343,12 @@ private fun AppearanceSettingsSubScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = previewStep.localizedName(),
+                            text = if (ui.textSizeStep == null) KettuStrings.t("System") else previewStep.localizedName(),
                             style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
                             color = colors.ink,
                         )
                         Text(
-                            text = "${(previewStep.scale * 100).roundToInt()}%",
+                            text = "${displayedPercent}%",
                             style = KettuType.mono.copy(fontSize = 12.5.sp).tabular,
                             color = colors.ink3,
                         )
@@ -4454,7 +4475,26 @@ private fun AppearanceSettingsSubScreen(
                 }
             }
 
-            // 3. 快捷入口：App Icon & Language
+            // 3. 底部导航栏标签开关（默认纯图标，对齐 iOS）
+            item(key = "tab_bar_labels") {
+                SettingsGroupSection(
+                    header = if (KettuStrings.isChinese()) "导航栏" else "Navigation",
+                    footer = if (KettuStrings.isChinese()) {
+                        "默认仅显示图标，与 iOS 保持一致；开启后在图标下方显示文字名称。"
+                    } else {
+                        "Icons only by default to match iOS. Turn on to show text labels below tab icons."
+                    },
+                ) {
+                    SettingsToggleRow(
+                        title = if (KettuStrings.isChinese()) "底部导航栏显示文字" else "Show tab bar labels",
+                        icon = KettuIcon.Layers,
+                        checked = ui.showTabBarLabels,
+                        onCheckedChange = { app.setShowTabBarLabels(it) },
+                    )
+                }
+            }
+
+            // 4. 快捷入口：App Icon & Language
             item(key = "app_shortcuts") {
                 SettingsGroupSection {
                     SettingsItemRow(
@@ -4547,7 +4587,7 @@ private fun AppearancePreviewCard(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.height(20.dp),
+            modifier = Modifier.heightIn(min = 20.dp),
         ) {
             if (selected) {
                 KettuIconView(icon = KettuIcon.Check, size = 14.dp, tint = colors.control)
@@ -4559,6 +4599,7 @@ private fun AppearancePreviewCard(
                 ),
                 color = if (selected) colors.ink else colors.ink2,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -4858,20 +4899,25 @@ private fun SecuritySettingsSubScreen(
     fun verifyAndRun(title: String, action: () -> Unit) {
         if (!biometricReady) {
             app.showToast(
-                if (KettuStrings.isChinese()) "请先在系统设置中录入指纹、人脸或锁屏密码"
-                else "Set up biometrics or a screen lock in Android settings first",
+                KettuStrings.t("Set up biometrics or a screen lock in Android settings first"),
             )
             return
         }
-        BiometricHelper.authenticate(
+        BiometricHelper.authenticateOutcome(
             activity = activity,
             title = title,
             subtitle = if (KettuStrings.isChinese()) "验证身份以更改安全设置" else "Verify your identity to change security settings",
-        ) { verified ->
-            if (verified) {
-                action()
-            } else {
-                app.showToast(if (KettuStrings.isChinese()) "身份验证未通过" else "Verification cancelled")
+        ) { outcome ->
+            when (outcome) {
+                BiometricAuthOutcome.Confirmed -> action()
+                BiometricAuthOutcome.Cancelled ->
+                    app.showToast(if (KettuStrings.isChinese()) "身份验证未通过" else "Verification cancelled")
+                is BiometricAuthOutcome.Unavailable,
+                is BiometricAuthOutcome.Failed,
+                -> {
+                    biometricReady = BiometricHelper.isAvailable(activity)
+                    failureForAuthOutcome(outcome)?.let { app.showToast(it.message) }
+                }
             }
         }
     }
@@ -5093,8 +5139,10 @@ private data class StorageBucket(
     val title: String,
     val subtitle: String,
     val color: Color,
+    val clearable: Boolean = true,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StorageSettingsSubScreen(
     app: AppModel,
@@ -5113,6 +5161,12 @@ private fun StorageSettingsSubScreen(
                 color = colors.series[0],
             ),
             StorageBucket(
+                kind = "media",
+                title = KettuStrings.t("Media cache"),
+                subtitle = KettuStrings.t("Cached audio and video in threads"),
+                color = colors.series[1],
+            ),
+            StorageBucket(
                 kind = "artifacts",
                 title = if (KettuStrings.isChinese()) "产物缓存" else "Artifacts cache",
                 subtitle = if (KettuStrings.isChinese()) "已缓存的页面、文档与列表" else "Cached pages, documents and lists",
@@ -5124,28 +5178,45 @@ private fun StorageSettingsSubScreen(
                 subtitle = if (KettuStrings.isChinese()) "会话中的图片缩略图与网站图标" else "Inline images and link favicons",
                 color = colors.series[3],
             ),
+            StorageBucket(
+                kind = "downloads",
+                title = KettuStrings.t("Downloaded files & previews"),
+                subtitle = KettuStrings.t("Remote files, media previews, and Bot space"),
+                color = colors.series[4],
+            ),
+            StorageBucket(
+                kind = "temp",
+                title = KettuStrings.t("Other temporary files"),
+                subtitle = KettuStrings.t("Exports, shares, reports, and archives"),
+                color = colors.series[5],
+            ),
+            StorageBucket(
+                kind = "updates",
+                title = KettuStrings.t("App updates"),
+                subtitle = KettuStrings.t("Downloaded installers kept until installed"),
+                color = colors.success,
+                clearable = false,
+            ),
         )
     }
 
     val sizes = remember { mutableStateMapOf<String, Long>() }
+    var hasFileEditorDrafts by remember { mutableStateOf(false) }
     var measured by remember { mutableStateOf(false) }
     var clearingKind by remember { mutableStateOf<String?>(null) }
 
     suspend fun refreshSizes() {
-        val result = withContext(Dispatchers.IO) {
-            mapOf(
-                "sessions" to app.cacheSizeBytes("sessions"),
-                "artifacts" to app.cacheSizeBytes("artifacts"),
-                "favicons" to app.cacheSizeBytes("favicons"),
-            )
-        }
+        val result = app.measureStorageBuckets()
+        val draftBytes = withContext(Dispatchers.IO) { app.fileEditorDrafts.totalBytes() }
         sizes.putAll(result)
+        hasFileEditorDrafts = draftBytes > 0L
         measured = true
     }
 
     LaunchedEffect(Unit) { refreshSizes() }
 
     val totalBytes = buckets.sumOf { sizes[it.kind] ?: 0L }
+    val clearableBytes = buckets.filter { it.clearable }.sumOf { sizes[it.kind] ?: 0L }
 
     SettingsLazyPage(
         title = KettuStrings.t("Storage"),
@@ -5197,10 +5268,11 @@ private fun StorageSettingsSubScreen(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // 三色图例
-                    Row(
+                    // 彩色图例（窄屏自动换行）
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         buckets.forEach { bucket ->
                             Row(
@@ -5264,14 +5336,14 @@ private fun StorageSettingsSubScreen(
                                     text = bucket.title,
                                     style = KettuType.rowTitle,
                                     color = colors.ink,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = bucket.subtitle,
                                     style = KettuType.facts,
                                     color = colors.ink3,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -5280,29 +5352,35 @@ private fun StorageSettingsSubScreen(
                                 style = KettuType.mono.copy(fontSize = 13.5.sp),
                                 color = colors.ink2,
                             )
-                            KettuButton(
-                                text = if (isClearing) "…" else KettuStrings.t("Clear"),
-                                style = KettuButtonStyle.Subtle,
-                                compact = true,
-                                enabled = measured && clearingKind == null && bytes > 0L,
-                                onClick = {
-                                    clearingKind = bucket.kind
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) {
+                            if (bucket.clearable) {
+                                KettuButton(
+                                    text = if (isClearing) "…" else KettuStrings.t("Clear"),
+                                    style = KettuButtonStyle.Subtle,
+                                    compact = true,
+                                    enabled = measured && clearingKind == null && bytes > 0L,
+                                    onClick = {
+                                        clearingKind = bucket.kind
+                                        scope.launch {
                                             app.clearCache(bucket.kind)
+                                            refreshSizes()
+                                            clearingKind = null
                                         }
-                                        refreshSizes()
-                                        clearingKind = null
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                            } else {
+                                KettuTag(
+                                    text = KettuStrings.t("Kept (storage)"),
+                                    color = colors.ink3,
+                                    background = colors.subtle,
+                                )
+                            }
                         }
                     }
                 }
             }
 
             // 3. 全部清理快捷按钮
-            if (measured && totalBytes > 0L) {
+            if (measured && (clearableBytes > 0L || hasFileEditorDrafts)) {
                 item(key = "storage_clear_all") {
                     KettuButton(
                         text = if (KettuStrings.isChinese()) "清理全部本机缓存" else "Clear all cached data",
@@ -5312,11 +5390,7 @@ private fun StorageSettingsSubScreen(
                         onClick = {
                             clearingKind = "all"
                             scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    app.clearCache("sessions")
-                                    app.clearCache("artifacts")
-                                    app.clearCache("favicons")
-                                }
+                                app.clearCache("all")
                                 refreshSizes()
                                 clearingKind = null
                             }

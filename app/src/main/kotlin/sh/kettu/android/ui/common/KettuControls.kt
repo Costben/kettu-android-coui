@@ -1,9 +1,11 @@
 package sh.kettu.android.ui.common
 
-import android.os.Build
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -14,11 +16,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -48,6 +53,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
@@ -65,6 +71,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.itos.coui.effect.couiButtonFeedback
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -104,8 +111,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -173,17 +186,47 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** COUI-Kit backed switch mapped to Kettu's theme colors. */
+/**
+ * COUI-Kit backed switch mapped to Kettu's theme colors.
+ *
+ * Accessibility:
+ * - When placed inside a dedicated toggle row, attach [Modifier.kettuSwitchRow] to the enclosing
+ *   row and pass `decorative = true` so TalkBack focuses the entire row as a single switch node
+ *   without speaking the title twice.
+ * - When used standalone (e.g. inside a card that navigates elsewhere on tap), supply a concise
+ *   [label] so TalkBack announces name, on/off state, disabled state, and double-tap toggle action.
+ */
 @Composable
 fun KettuSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    label: String? = null,
+    decorative: Boolean = false,
 ) {
     val colors = Palette.colors
+    val accessibilityModifier = if (decorative) {
+        Modifier.clearAndSetSemantics {}
+    } else {
+        Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+            if (!label.isNullOrBlank()) {
+                contentDescription = label
+            }
+            if (!enabled) {
+                disabled()
+            } else {
+                onClick {
+                    onCheckedChange(!checked)
+                    true
+                }
+            }
+        }
+    }
     CouiSwitch(
-        modifier = modifier,
+        modifier = modifier.then(accessibilityModifier),
         checked = checked,
         onCheckedChange = onCheckedChange,
         dark = colors.isDark,
@@ -191,6 +234,22 @@ fun KettuSwitch(
         enabled = enabled,
     )
 }
+
+/**
+ * Turns a row holding a label and a decorative [KettuSwitch] (`decorative = true`) into one merged
+ * TalkBack switch target announcing the row's label, on/off state, disabled state, and toggle
+ * action without repeating the label.
+ */
+fun Modifier.kettuSwitchRow(
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+): Modifier = toggleable(
+    value = checked,
+    enabled = enabled,
+    role = Role.Switch,
+    onValueChange = onCheckedChange,
+)
 
 /** 点阵与呼吸脉冲加载动画的帧率上限（30 fps），避免 120Hz 高刷屏高频重绘耗电。 */
 internal const val DOT_ANIMATION_FPS: Int = 30
@@ -1386,6 +1445,68 @@ fun KettuTag(
     }
 }
 
+internal const val TOAST_DEFAULT_DURATION_MS: Long = 2_600L
+internal const val TOAST_ACTION_DURATION_MS: Long = 4_500L
+internal const val TOAST_SCREEN_READER_ACTION_MIN_DURATION_MS: Long = 30_000L
+internal const val TOAST_SCREEN_READER_TEXT_MIN_DURATION_MS: Long = 6_000L
+
+/**
+ * Computes how long a toast stays on screen before auto-dismissing.
+ *
+ * - Honors `AccessibilityManager.getRecommendedTimeoutMillis` on Android 10+ when longer than the
+ *   default duration.
+ * - Guarantees at least 30 seconds for actionable toasts (and 6 seconds for plain messages) while
+ *   a screen reader is active, including on Android 8–9 where `getRecommendedTimeoutMillis` is
+ *   unavailable.
+ * - Preserves the 4.5s / 2.6s durations when no screen reader or extended system timeout is set.
+ */
+internal fun resolveToastDurationMs(
+    hasAction: Boolean,
+    screenReaderEnabled: Boolean,
+    recommendedTimeoutMs: Int? = null,
+): Long {
+    val baseMs = if (hasAction) TOAST_ACTION_DURATION_MS else TOAST_DEFAULT_DURATION_MS
+    val systemMs = recommendedTimeoutMs?.toLong()?.takeIf { it > 0L } ?: baseMs
+    val floorMs = when {
+        hasAction && screenReaderEnabled -> TOAST_SCREEN_READER_ACTION_MIN_DURATION_MS
+        screenReaderEnabled -> TOAST_SCREEN_READER_TEXT_MIN_DURATION_MS
+        else -> baseMs
+    }
+    return maxOf(baseMs, systemMs, floorMs)
+}
+
+/** Resolves the auto-dismiss timeout for [toast] using the system [AccessibilityManager]. */
+internal fun resolveToastTimeoutMillis(
+    context: Context,
+    toast: KettuToast,
+): Long {
+    val hasAction = toast.onAction != null && (toast.actionLabel != null || toast.actsOnTap)
+    val baseMs = if (hasAction) TOAST_ACTION_DURATION_MS else TOAST_DEFAULT_DURATION_MS
+    val am = runCatching { context.getSystemService(AccessibilityManager::class.java) }.getOrNull()
+    val screenReaderEnabled = if (am != null && am.isEnabled) {
+        am.isTouchExplorationEnabled || runCatching {
+            am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
+        }.getOrDefault(false)
+    } else {
+        false
+    }
+    val recommendedMs = if (am != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val flags = if (hasAction) {
+            AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
+        } else {
+            AccessibilityManager.FLAG_CONTENT_TEXT
+        }
+        runCatching { am.getRecommendedTimeoutMillis(baseMs.toInt(), flags) }.getOrNull()
+    } else {
+        null
+    }
+    return resolveToastDurationMs(
+        hasAction = hasAction,
+        screenReaderEnabled = screenReaderEnabled,
+        recommendedTimeoutMs = recommendedMs,
+    )
+}
+
 /** What happened, with Undo or the action it names. */
 data class KettuToast(
     val id: Long = System.nanoTime(),
@@ -1406,6 +1527,7 @@ fun KettuToastBar(
     val colors = Palette.colors
     var pulled by remember(toast.id) { mutableFloatStateOf(0f) }
     var actionTriggered by remember(toast.id) { mutableStateOf(false) }
+    val hasAction = toast.actionLabel != null && toast.onAction != null
     val act: () -> Unit = {
         if (!actionTriggered) {
             actionTriggered = true
@@ -1413,12 +1535,13 @@ fun KettuToastBar(
             toast.onAction?.invoke()
         }
     }
-    Row(
+    val messageInteractionSource = remember(toast.id) { MutableInteractionSource() }
+    val actionInteractionSource = remember(toast.id) { MutableInteractionSource() }
+    val shape = CircleShape
+    Surface(
         modifier = modifier
             .padding(horizontal = 8.dp)
-            .softShadow(CircleShape, Color(0xFF0A1018).copy(alpha = 0.5f), radius = 15.dp, y = 12.dp)
-            .clip(CircleShape)
-            .background(colors.toast)
+            .softShadow(shape, Color(0xFF0A1018).copy(alpha = 0.5f), radius = 15.dp, y = 12.dp)
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta -> pulled += delta },
@@ -1426,37 +1549,89 @@ fun KettuToastBar(
                     if (pulled > 24f || velocity > 400f) onDismiss()
                     pulled = 0f
                 },
-            )
-            .clickable(onClick = if (toast.actsOnTap) act else onDismiss)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ),
+        shape = shape,
+        color = colors.toast,
+        shadowElevation = 0.dp,
     ) {
-        SelectionContainer(Modifier.weight(1f, fill = false)) {
-            MiddleEllipsisText(
-                toast.message,
-                style = KettuType.body.copy(fontSize = 14.5.sp),
-                color = colors.toastInk,
-                // Two at the usual text size; the largest needs the others.
-                maxLines = 4,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = if (hasAction) 6.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+        val messageClickLabel = if (toast.actsOnTap && toast.actionLabel != null) {
+            toast.actionLabel
+        } else {
+            KettuStrings.t("Dismiss")
         }
-        if (toast.actionLabel != null && toast.onAction != null) {
-            Box(
-                Modifier
-                    .clickable(role = Role.Button, onClick = act)
-                    .heightIn(min = 44.dp)
-                    .padding(start = 6.dp),
-                Alignment.Center,
-            ) {
-                Text(
-                    text = toast.actionLabel,
-                    style = KettuType.body.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
+        val messageAction: () -> Unit = if (toast.actsOnTap) act else onDismiss
+        Box(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .clickable(
+                    interactionSource = messageInteractionSource,
+                    indication = null,
+                    onClickLabel = messageClickLabel,
+                    onClick = messageAction,
+                )
+                .clearAndSetSemantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = toast.message
+                    onClick(label = messageClickLabel) {
+                        messageAction()
+                        true
+                    }
+                }
+                .heightIn(min = 44.dp)
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            SelectionContainer {
+                MiddleEllipsisText(
+                    toast.message,
+                    style = KettuType.body.copy(fontSize = 14.5.sp),
+                    color = colors.toastInk,
+                    // Two at the usual text size; the largest needs the others.
+                    maxLines = 4,
                 )
             }
+        }
+        if (hasAction) {
+            val actionLabel = toast.actionLabel!!
+            Box(
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clickable(
+                        interactionSource = actionInteractionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = act,
+                    )
+                    .clearAndSetSemantics {
+                        contentDescription = actionLabel
+                        role = Role.Button
+                        onClick(label = actionLabel) {
+                            act()
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .indication(actionInteractionSource, LocalIndication.current)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = KettuType.body.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
+                }
+            }
+        }
         }
     }
 }
@@ -1678,7 +1853,11 @@ fun KettuFormTextField(
             readOnly = readOnly,
             minLines = if (singleLine) 1 else resolvedMinLines,
             maxLines = resolvedMaxLines,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = if (secret) {
+                secretFieldKeyboardOptions(secret = true, fallbackType = keyboardOptions.keyboardType)
+            } else {
+                keyboardOptions
+            },
             keyboardActions = keyboardActions,
             visualTransformation = if (secret) {
                 androidx.compose.ui.text.input.PasswordVisualTransformation()

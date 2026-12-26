@@ -37,6 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,6 +68,7 @@ import sh.kettu.android.ui.common.rememberKeptLive
 import sh.kettu.android.ui.common.rememberKeptOpen
 import sh.kettu.android.ui.common.rememberKeptScope
 import sh.kettu.android.ui.common.rememberKeptState
+import sh.kettu.android.ui.common.sheetProtectedBody
 import sh.kettu.android.ui.home.formatRelativeClock
 import sh.kettu.kit.client.importSession
 import sh.kettu.kit.client.importableSessions
@@ -205,7 +211,8 @@ fun ImportSessionsSheet(
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .sheetProtectedBody(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 overscrollEffect = rememberCouiOverscrollEffect(),
             ) {

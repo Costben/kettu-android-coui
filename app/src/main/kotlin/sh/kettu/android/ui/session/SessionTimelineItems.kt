@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import sh.kettu.android.ui.common.addCaseInsensitiveMatchStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -115,6 +116,7 @@ import sh.kettu.android.ui.common.HostLinkVisual
 import sh.kettu.android.ui.common.InlineMdNode
 import sh.kettu.android.ui.common.parsePlainTextLinks
 import sh.kettu.android.ui.common.KettuButton
+import sh.kettu.android.ui.artifacts.artifactKindPalette
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuCard
@@ -130,6 +132,7 @@ import sh.kettu.android.ui.bots.botWorkPermission
 import sh.kettu.android.ui.requests.CompactDiffPreview
 import sh.kettu.android.ui.requests.buildPermissionRequestPresentation
 import sh.kettu.android.ui.requests.toolKindIcon
+import sh.kettu.android.ui.requests.visibleRequestText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -3577,12 +3580,15 @@ internal fun ArtifactRow(
     val deletedAt = artifact?.deletedAt
     val isDeleted = deletedAt != null || gonePermanently
     val kind = artifact?.kind ?: ArtifactKind.WEB
+    val diagramPal = if (kind == ArtifactKind.DIAGRAM) artifactKindPalette(ArtifactKind.DIAGRAM) else null
     val (kindIcon, kindTint, kindBg, kindLabel) = when (kind) {
         ArtifactKind.DOCUMENT -> arrayOf(KettuIcon.Doc, colors.info, colors.infoTint, KettuStrings.t("Document"))
         ArtifactKind.SLIDES -> arrayOf(KettuIcon.Slides, colors.violet, colors.violetTint, KettuStrings.t("Slides"))
         ArtifactKind.SHEET -> arrayOf(KettuIcon.Table, colors.ok, colors.successTint, KettuStrings.t("Sheet"))
+        ArtifactKind.DIAGRAM -> arrayOf(KettuIcon.Flowchart, diagramPal!!.color, diagramPal.tint, KettuStrings.t("Diagram"))
         ArtifactKind.CANVAS -> arrayOf(KettuIcon.Board, colors.ok, colors.successTint, KettuStrings.t("Canvas"))
         ArtifactKind.WEB -> arrayOf(KettuIcon.Artifacts, colors.control, colors.primaryBg, KettuStrings.t("Page"))
+        ArtifactKind.UNKNOWN -> arrayOf(KettuIcon.Artifacts, colors.ink2, colors.subtle, KettuStrings.t("Artifact"))
     }
     val typedIcon = kindIcon as KettuIcon
     val typedTint = kindTint as Color
@@ -4208,7 +4214,8 @@ internal fun ThreadRequestTimelineCard(
                     val label = when (res.optionId) {
                         KETTU_ALLOW_BOT_MCP_OPTION_ID -> KettuStrings.t("Always allowed for this Bot")
                         KETTU_ALLOW_SESSION_OPTION_ID -> KettuStrings.t("Allowed in this session")
-                        else -> res.details?.name ?: if (allowed) KettuStrings.t("Allowed") else KettuStrings.t("Denied")
+                        else -> res.details?.name?.let(::visibleRequestText)
+                            ?: if (allowed) KettuStrings.t("Allowed") else KettuStrings.t("Denied")
                     }
                     val extra = buildList {
                         res.details?.note?.takeIf { it.isNotBlank() }?.let { add(it) }
@@ -5764,11 +5771,9 @@ internal fun AnnotatedString.Builder.appendPlainTextLinks(
 /** Marks every place [query] stands at in the text so far. */
 internal fun AnnotatedString.Builder.markMatches(query: String, markColor: Color) {
     if (query.isBlank()) return
-    val plain = toString().lowercase(Locale.ROOT)
-    val lowerQuery = query.lowercase(Locale.ROOT)
-    var idx = plain.indexOf(lowerQuery)
-    while (idx >= 0) {
-        addStyle(SpanStyle(background = markColor), idx, idx + lowerQuery.length)
-        idx = plain.indexOf(lowerQuery, idx + lowerQuery.length)
-    }
+    addCaseInsensitiveMatchStyle(
+        needles = listOf(query),
+        style = SpanStyle(background = markColor),
+        locale = Locale.ROOT,
+    )
 }

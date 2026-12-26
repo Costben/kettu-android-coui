@@ -53,6 +53,7 @@ import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -132,6 +133,7 @@ import sh.kettu.android.ui.common.KettuGlassIconButton
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTopBarIconButton
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.rememberKettuTopBarGlassMaterial
 import sh.kettu.android.ui.common.rememberKettuTopBarGlassShadow
 import sh.kettu.android.ui.common.LazyListKeyUtils
@@ -151,6 +153,7 @@ import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.SessionIdCopyActions
 import sh.kettu.android.ui.common.SwipeRevealRow
 import sh.kettu.android.ui.common.SwipeRowAction
+import sh.kettu.android.ui.common.swipeRevealSemantics
 import sh.kettu.android.ui.common.TypingDotsCapsule
 import sh.kettu.android.ui.common.WorkflowSegmentedRing
 import sh.kettu.android.ui.common.bottomSafeInsetPadding
@@ -174,8 +177,11 @@ import sh.kettu.android.ui.home.DeleteSessionDialog
 import sh.kettu.android.ui.home.DeleteTaskDialog
 import sh.kettu.android.ui.home.RenameSessionDialog
 import sh.kettu.android.ui.home.HomeChild
+import sh.kettu.android.ui.home.HomeExpandableChildRows
 import sh.kettu.android.ui.home.HomeNode
+import sh.kettu.android.ui.home.HomeNodeExpandPill
 import sh.kettu.android.ui.home.HomeProject
+import sh.kettu.android.ui.home.openChildSessionRoute
 import sh.kettu.android.ui.home.rememberHomeSessionContextMenuItems
 import sh.kettu.android.ui.home.SessionAgentBubble
 import sh.kettu.android.ui.home.activeRunPlan
@@ -202,7 +208,7 @@ import sh.kettu.android.ui.main.LocalTabletSidebarDocked
 import sh.kettu.android.ui.main.LocalTabletSidebarOpen
 import sh.kettu.android.ui.main.LocalTabletSidebarToggle
 import sh.kettu.android.ui.main.TabletSidebarToggleButton
-import sh.kettu.android.ui.newsession.resolveNewSessionAgentId
+import sh.kettu.android.ui.newsession.resolveNewSessionEntryBadge
 import sh.kettu.android.ui.requests.requestHeadline
 import sh.kettu.android.ui.requests.requestIcon
 import sh.kettu.android.ui.session.SessionBackButton
@@ -230,10 +236,10 @@ import sh.kettu.kit.model.SessionWorktree
 import sh.kettu.kit.model.deriveSwarmSidebarMembers
 import sh.kettu.kit.model.StepState
 import sh.kettu.kit.model.TaskSummary
-import sh.kettu.kit.model.menuAgents
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 
 /** A line of a project's list: a session or a task, or with no [node] the Bot's row that holds several. */
@@ -283,6 +289,10 @@ fun ProjectPageScreen(
 
     // Supports in-place project switching without pushing onto the nav stack.
     var activePath by rememberKeptState("project") { initialPath }
+    val screenActive = remember { AtomicBoolean(true) }
+    DisposableEffect(Unit) {
+        onDispose { screenActive.set(false) }
+    }
     var query by rememberKeptState("query") { "" }
     // How many layouts draw the page now: none once another page is over it or it is closed.
     val inFront = rememberKept("in-front") { mutableIntStateOf(0) }
@@ -448,27 +458,20 @@ fun ProjectPageScreen(
 
     // Default agent + model pill for the floating ProjectNewSessionBar
     val defaultAgentBadge = remember(
+        host.id,
+        activePath,
         hostState.agents,
         hostState.agentOptions,
         hostState.defaultAgentId,
         hostState.disabledAgentIds,
+        hostState.providers,
+        hostState.agentProviders,
+        hostState.prepared,
     ) {
-        val agents = hostState.agents.menuAgents()
-        val pickedId = resolveNewSessionAgentId(
-            usableAgents = agents,
-            configuredDefaultAgentId = hostState.defaultAgentId,
-            disabledAgentIds = hostState.disabledAgentIds,
+        resolveNewSessionEntryBadge(
+            hostState = hostState,
+            projectPath = activePath,
         )
-        val picked = pickedId?.let { id -> agents.firstOrNull { it.id == id } }
-        if (picked != null) {
-            val opts = hostState.agentOptions.firstOrNull { it.agentId == picked.id }
-            val modelOpt = opts?.config?.firstOrNull { it.category == sh.kettu.kit.model.ConfigOption.Category.MODEL }
-            val modelName = modelOpt?.choices
-                ?.firstOrNull { it.value == modelOpt.stringValue }
-                ?.name
-                ?: picked.name
-            picked.id to modelName
-        } else null
     }
 
     fun switchInPlace(nextPath: String?) {
@@ -1016,10 +1019,12 @@ fun ProjectPageScreen(
     // Edit project sheet (name, icon, multi-repo management, host folder browser with New Folder)
     KeptPart("edit-project", open = editingProjectOpen) {
         if (editingProjectOpen && project != null) {
+            val editedPath = project.path
             EditProjectSheet(
                 host = host,
                 project = project,
                 onDismiss = { editingProjectOpen = false },
+                isParentPageStillShowing = { screenActive.get() && activePath == editedPath },
                 onRemoved = onBack,
             )
         }
@@ -1048,10 +1053,12 @@ fun ProjectPageScreen(
 
     // Remove project confirmation dialog
     if (removingOpen && project != null) {
+        val removedPath = project.path
         ProjectRemovalDialog(
             host = host,
             project = project,
             onDismiss = { removingOpen = false },
+            isOriginStillShowing = { screenActive.get() && activePath == removedPath },
             onRemoved = onBack,
         )
     }
@@ -1830,6 +1837,7 @@ private fun ProjectTreeNodeItem(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .swipeRevealSemantics()
                         .combinedClickable(
                             onClick = {
                                 if (isRevealed || openedSwipeKey != null) {
@@ -2013,6 +2021,17 @@ private fun ProjectTreeNodeItem(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
+                                node.isInterrupted -> {
+                                    KettuIconView(icon = KettuIcon.AlertCircle, size = 12.dp, tint = colors.warning)
+                                    Text(
+                                        text = KettuStrings.t("Interrupted"),
+                                        style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
+                                        color = colors.warning,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                                 else -> {
                                     val branch = session?.branch ?: task?.branch
                                     if (!branch.isNullOrBlank()) {
@@ -2043,26 +2062,13 @@ private fun ProjectTreeNodeItem(
                             }
 
                             if (node.children.isNotEmpty()) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(colors.subtle)
-                                        .clickable(onClick = onToggleExpand)
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Text(
-                                        text = node.children.size.toString(),
-                                        style = KettuType.tag.tabular,
-                                        color = colors.ink2,
-                                    )
-                                    KettuIconView(
-                                        icon = if (expanded) KettuIcon.ChevronUp else KettuIcon.ChevronDown,
-                                        size = 10.dp,
-                                        tint = colors.ink3,
-                                    )
-                                }
+                                HomeNodeExpandPill(
+                                    count = node.children.size,
+                                    expanded = expanded,
+                                    isTask = node.isTask,
+                                    compact = false,
+                                    onToggle = onToggleExpand,
+                                )
                             }
                         }
                     }
@@ -2184,184 +2190,31 @@ private fun ProjectTreeNodeItem(
             )
         }
 
-        // Expandable child rows (sub-sessions & task steps), also anchored as DustPart.Children
-        AnimatedVisibility(visible = expanded && node.children.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .dustAnchor(key = dustKey, part = DustPart.Children, background = colors.app)
-                    .padding(start = 42.dp, end = 16.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                node.children.forEach { child ->
-                    ProjectTreeChildRow(
-                        app = app,
-                        host = node.host,
-                        child = child,
-                        showComputerPlace = showComputerPlace,
-                        online = online,
-                        onNavigate = onNavigate,
-                        onOpenSession = { sid -> onOpenSession(sid) },
-                        onMarkSessionReadToggle = onMarkSessionReadToggle,
-                        onRenameSession = onRenameSession,
-                        onArchiveSessionAll = onArchiveSessionAll,
-                        onArchiveSessionOnly = onArchiveSessionOnly,
-                        onDeleteSession = onDeleteSession,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ProjectTreeChildRow(
-    app: AppModel,
-    host: HostModel,
-    child: HomeChild,
-    showComputerPlace: Boolean,
-    online: Boolean,
-    onNavigate: (AppRoute) -> Unit,
-    onOpenSession: (String) -> Unit,
-    onMarkSessionReadToggle: (SessionSummary) -> Unit,
-    onRenameSession: (SessionSummary) -> Unit,
-    onArchiveSessionAll: (SessionSummary) -> Unit,
-    onArchiveSessionOnly: (SessionSummary) -> Unit,
-    onDeleteSession: (SessionSummary) -> Unit,
-) {
-    val colors = Palette.colors
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    val targetSessionId = child.sessionId
-    val showUnread = child.showsUnreadDot
-    val menuState = remember(child.step?.sessionId, child.session, child.step != null) {
-        SessionIdCopyActions.resolveChildRowContextMenu(
-            stepSessionId = child.step?.sessionId,
-            session = child.session,
-            isStepRow = child.step != null,
-        )
-    }
-    var menuOpen by rememberKeptOpen("menu:${child.id}")
-    var menuEverOpened by remember(child.id) { mutableStateOf(false) }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = ((child.level - 1).coerceAtLeast(0) * 12).dp)
-                .clip(RoundedCornerShape(10.dp))
-                .combinedClickable(
-                    enabled = targetSessionId != null || menuState.hasContextMenu,
-                    onClick = { targetSessionId?.let(onOpenSession) },
-                    onLongClick = if (menuState.hasContextMenu) {
-                        {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menuEverOpened = true
-                            menuOpen = true
-                        }
+        // Expandable child rows ("Started here", workflow steps, and sub-sessions), anchored as DustPart.Children
+        if (node.children.isNotEmpty()) {
+            HomeExpandableChildRows(
+                app = app,
+                node = node,
+                expanded = expanded,
+                showComputerPlace = showComputerPlace,
+                online = online,
+                dustKey = dustKey,
+                indentStart = 42.dp,
+                indentEnd = 16.dp,
+                onNavigate = onNavigate,
+                onOpenSession = { targetHostId, sid ->
+                    if (targetHostId == node.host.id) {
+                        onOpenSession(sid)
                     } else {
-                        null
-                    },
-                )
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            KettuIconView(icon = KettuIcon.Subsession, size = 13.dp, tint = colors.faint)
-            child.agentId?.let { AgentMark(agentId = it, size = 14.dp) }
-            Text(
-                text = child.step?.name ?: child.session?.displayTitle ?: "",
-                style = KettuType.facts.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = if (showUnread || child.waits) FontWeight.SemiBold else FontWeight.Normal,
-                ),
-                color = when {
-                    child.waits -> colors.att
-                    showUnread -> colors.ink
-                    else -> colors.ink2
+                        onNavigate(openChildSessionRoute(targetHostId, sid))
+                    }
                 },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (child.waits) {
-                AttentionDot(size = 7.dp)
-            } else if (child.running) {
-                DotMatrix(size = 11.dp, color = colors.fox)
-            } else if (child.waitsOnBackground) {
-                BackgroundTasksMark(session = child.session, size = 11.dp)
-            } else if (showUnread) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(colors.control),
-                )
-            }
-        }
-
-        if (menuState.hasContextMenu && (menuEverOpened || menuOpen)) {
-            val items = when (menuState.kind) {
-                ChildRowMenuKind.FULL_SESSION -> {
-                    val childSession = child.session
-                    if (childSession != null) {
-                        rememberHomeSessionContextMenuItems(
-                            app = app,
-                            host = host,
-                            session = childSession,
-                            hasKids = false,
-                            online = online,
-                            showComputerPlace = showComputerPlace,
-                            onNavigate = onNavigate,
-                            onOpenPinPlaces = {},
-                            onPinDirect = {},
-                            onMarkReadToggle = { onMarkSessionReadToggle(childSession) },
-                            onRename = { onRenameSession(childSession) },
-                            onArchiveAll = { onArchiveSessionAll(childSession) },
-                            onArchiveOnlyThis = { onArchiveSessionOnly(childSession) },
-                            onDelete = { onDeleteSession(childSession) },
-                        )
-                    } else {
-                        emptyList()
-                    }
-                }
-
-                ChildRowMenuKind.STEP_COPY_ONLY -> buildList {
-                    if (menuState.hasCopyResumeCommand) {
-                        val resumeCmd = menuState.resumeCommand!!
-                        add(
-                            KettuCouiMenuItem(
-                                id = "copy_resume",
-                                label = KettuStrings.t("Copy resume command"),
-                                icon = KettuIcon.Terminal,
-                                onClick = {
-                                    copyResumeCommandToClipboard(context = context, app = app, resumeCommand = resumeCmd)
-                                },
-                            ),
-                        )
-                    }
-                    if (menuState.hasCopySessionId) {
-                        val copySessionId = menuState.sessionId!!
-                        add(
-                            KettuCouiMenuItem(
-                                id = "copy_id",
-                                label = KettuStrings.t("Copy session ID"),
-                                icon = KettuIcon.Copy,
-                                onClick = {
-                                    copySessionIdToClipboard(context = context, app = app, sessionId = copySessionId)
-                                },
-                            ),
-                        )
-                    }
-                }
-
-                ChildRowMenuKind.NONE -> emptyList()
-            }
-            KettuCouiMoreMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                items = items,
+                onOpenTask = onOpenTask,
+                onMarkSessionReadToggle = onMarkSessionReadToggle,
+                onRenameSession = onRenameSession,
+                onArchiveSessionAll = onArchiveSessionAll,
+                onArchiveSessionOnly = onArchiveSessionOnly,
+                onDeleteSession = onDeleteSession,
             )
         }
     }
@@ -2490,7 +2343,7 @@ private fun ProjectNewSessionBar(
                         color = colors.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 120.dp),
+                        modifier = Modifier.widthIn(max = 148.dp),
                     )
                 }
             }
@@ -2866,7 +2719,13 @@ fun ProjectWorktreeSettingsScreen(
                         padding = PaddingValues(14.dp),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .kettuSwitchRow(
+                                    checked = waitForSetup,
+                                    enabled = !fieldsDisabled,
+                                    onCheckedChange = { waitForSetup = it },
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -2889,6 +2748,7 @@ fun ProjectWorktreeSettingsScreen(
                                 checked = waitForSetup,
                                 onCheckedChange = { waitForSetup = it },
                                 enabled = !fieldsDisabled,
+                                decorative = true,
                             )
                         }
                     }

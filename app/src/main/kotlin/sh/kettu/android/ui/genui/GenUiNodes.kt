@@ -83,6 +83,7 @@ import sh.kettu.android.ui.common.KettuCouiMoreMenu
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.requests.SelectableOptionCard
 import sh.kettu.android.ui.requests.resolveOptionCardColumns
@@ -1573,9 +1574,11 @@ private fun SwitchNodeView(node: GenUiNode.Switch, ctx: GenUiRenderContext) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = ctx.interactive) {
-                ctx.onChange(node.bind, GenUiValue.Bool(!checked))
-            }
+            .kettuSwitchRow(
+                checked = checked,
+                enabled = ctx.interactive,
+                onCheckedChange = { ctx.onChange(node.bind, GenUiValue.Bool(it)) },
+            )
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1602,6 +1605,7 @@ private fun SwitchNodeView(node: GenUiNode.Switch, ctx: GenUiRenderContext) {
             checked = checked,
             onCheckedChange = { ctx.onChange(node.bind, GenUiValue.Bool(it)) },
             enabled = ctx.interactive,
+            decorative = true,
         )
     }
 }

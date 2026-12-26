@@ -85,6 +85,7 @@ internal sealed class HomeRowEnd {
     data object Waits : HomeRowEnd()
     data class Runs(val live: Boolean, val step: String?) : HomeRowEnd()
     data class Failed(val limited: Boolean) : HomeRowEnd()
+    data object Interrupted : HomeRowEnd()
     data object Unread : HomeRowEnd()
     data class Time(val text: String) : HomeRowEnd()
     data class Pull(val pull: PullRequestRef, val unread: Boolean) : HomeRowEnd()
@@ -96,6 +97,7 @@ internal sealed class HomeRowEnd {
             if (task != null && task.status == TaskStatus.RUNNING) {
                 return if (task.error) Failed(false) else Time(task.at?.let { "$it/${task.steps.size}" }.orEmpty())
             }
+            if (node.isInterrupted) return Interrupted
             if (node.group == HomeGroup.Running) {
                 val plan = node.session?.activeRunPlan()
                 return Runs(node.hostState.isLive, plan?.let { "${it.number}/${it.total}" })
@@ -187,6 +189,20 @@ internal fun HomeRowEndView(end: HomeRowEnd, modifier: Modifier = Modifier) {
             maxLines = 1,
             softWrap = false,
         )
+        HomeRowEnd.Interrupted -> Row(
+            modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            KettuIconView(icon = KettuIcon.AlertCircle, size = 12.dp, tint = colors.warning)
+            Text(
+                KettuStrings.t("Interrupted"),
+                style = listText(14f, FontWeight.Medium),
+                color = colors.warning,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
         HomeRowEnd.Unread -> UnreadDot()
         is HomeRowEnd.Time -> Text(end.text, modifier, style = text, color = colors.ink3, maxLines = 1, softWrap = false)
         is HomeRowEnd.Pull -> Row(

@@ -80,6 +80,7 @@ import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.SwipeRevealRow
 import sh.kettu.android.ui.common.SwipeRowAction
+import sh.kettu.android.ui.common.swipeRevealSemantics
 import sh.kettu.android.ui.session.SessionBackButton
 import sh.kettu.kit.model.BotChannelReplyWait
 import sh.kettu.kit.model.BotGrantAsk
@@ -797,6 +798,7 @@ private fun BotTaskRequestRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
+            .swipeRevealSemantics()
             .clickable(onClick = onClick),
     ) {
         Column(

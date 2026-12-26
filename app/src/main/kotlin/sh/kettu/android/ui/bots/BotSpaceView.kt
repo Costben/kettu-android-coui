@@ -2,7 +2,6 @@ package sh.kettu.android.ui.bots
 
 import android.content.Intent
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -61,6 +60,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import sh.kettu.android.ui.common.BoundedFileRead
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.HostLinkVisual
@@ -69,6 +69,7 @@ import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.ViewerImage
+import sh.kettu.android.ui.common.readPickedUriBounded
 import sh.kettu.android.ui.common.shareImage
 import sh.kettu.android.ui.files.InlineMediaPlayer
 import sh.kettu.android.ui.hosts.shareOrOpenExportedFile
@@ -82,6 +83,7 @@ import sh.kettu.kit.model.BotWorkspaceFileContent
 import sh.kettu.kit.model.FilePath
 import sh.kettu.kit.model.MediaKind
 import sh.kettu.kit.model.MediaRead
+import sh.kettu.kit.remote.MAX_UPLOAD_BYTES
 import java.io.File
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import sh.kettu.android.ui.common.kettuCouiVerticalScroll
@@ -140,29 +142,30 @@ fun BotSpaceView(
         error = null
         scope.launch {
             val readResult = withContext(Dispatchers.IO) {
-                runCatching {
-                    val name = resolveDisplayName(context, uri) ?: "upload.bin"
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: error("Unable to read file")
-                    name to bytes
-                }
+                readPickedUriBounded(
+                    context = context,
+                    uri = uri,
+                    maxBytes = MAX_UPLOAD_BYTES,
+                    fallbackName = "upload.bin",
+                )
             }
-            readResult.onSuccess { (name, bytes) ->
-                if (bytes.size > 20 * 1024 * 1024) {
-                    uploading = false
-                    app.showToast(KettuStrings.tf("%@ exceeds the 20 MB limit.", name))
-                    return@onSuccess
+            when (readResult) {
+                is BoundedFileRead.Ok -> {
+                    host.botSpaceAdd(bot.id, readResult.name, readResult.bytes)
+                        .onSuccess {
+                            app.showToast(KettuStrings.tf("Added %@", readResult.name))
+                            reload()
+                        }
+                        .onFailure { err ->
+                            error = err.words() ?: KettuStrings.t("Upload failed")
+                        }
                 }
-                host.botSpaceAdd(bot.id, name, bytes)
-                    .onSuccess {
-                        app.showToast(KettuStrings.tf("Added %@", name))
-                        reload()
-                    }
-                    .onFailure { err ->
-                        error = err.words() ?: KettuStrings.t("Upload failed")
-                    }
-            }.onFailure { err ->
-                error = err.words() ?: KettuStrings.t("Failed to read selected file")
+                is BoundedFileRead.TooLarge -> {
+                    app.showToast(KettuStrings.tf("%@ exceeds the 20 MB limit.", readResult.name))
+                }
+                is BoundedFileRead.Unreadable -> {
+                    error = readResult.cause?.words() ?: KettuStrings.t("Failed to read selected file")
+                }
             }
             uploading = false
         }
@@ -863,8 +866,3 @@ private fun inferBotWorkspaceMime(path: String): String = when (path.substringAf
     "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     else -> "application/octet-stream"
 }
-
-private fun resolveDisplayName(context: android.content.Context, uri: Uri): String? =
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
-    } ?: uri.lastPathSegment?.substringAfterLast('/')

@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +52,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.words
+import java.util.concurrent.atomic.AtomicBoolean
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -59,6 +66,7 @@ import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuRaise
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.PlainTextField
+import sh.kettu.android.ui.common.sheetProtectedBody
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.ProjectIconPickerSheet
 import sh.kettu.android.ui.common.kettuRaised
@@ -149,10 +157,15 @@ fun EditProjectSheet(
     host: HostModel,
     project: Project,
     onDismiss: () -> Unit,
+    isParentPageStillShowing: (() -> Boolean)? = null,
     onRemoved: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
     val scope = rememberKeptScope()
+    val sheetActive = remember { AtomicBoolean(true) }
+    DisposableEffect(Unit) {
+        onDispose { sheetActive.set(false) }
+    }
     val hostState by host.state.collectAsState()
     val liveProject = remember(hostState.projects, project) {
         hostState.projects.firstOrNull { it.path == project.path } ?: project
@@ -391,6 +404,7 @@ fun EditProjectSheet(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .fillMaxWidth()
+                    .sheetProtectedBody()
                     .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp),
@@ -840,10 +854,17 @@ fun EditProjectSheet(
             host = host,
             project = liveProject,
             onDismiss = { askingRemove = false },
+            isOriginStillShowing = {
+                sheetActive.get() || (isParentPageStillShowing?.invoke() == true)
+            },
             onRemoved = {
-                askingRemove = false
-                onDismiss()
-                onRemoved?.invoke()
+                if (sheetActive.get()) {
+                    askingRemove = false
+                    onDismiss()
+                }
+                if (isParentPageStillShowing == null || isParentPageStillShowing.invoke()) {
+                    onRemoved?.invoke()
+                }
             },
         )
     }

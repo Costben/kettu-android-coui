@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,9 +45,13 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -72,6 +78,76 @@ data class SwipeRowAction(
 
 /** How much of the row's width a full swipe takes. */
 private const val FULL_SWIPE = 0.6f
+
+/**
+ * Builds TalkBack custom accessibility actions mirroring a [SwipeRevealRow]'s leading and trailing
+ * swipe actions in their exact order, routing each invocation through [onInvoke].
+ */
+internal fun buildSwipeAccessibilityActions(
+    leadingActions: List<SwipeRowAction>,
+    trailingActions: List<SwipeRowAction>,
+    onInvoke: (SwipeRowAction) -> Unit,
+): List<CustomAccessibilityAction> = buildList(leadingActions.size + trailingActions.size) {
+    for (action in leadingActions) {
+        if (action.label.isNotBlank()) {
+            add(
+                CustomAccessibilityAction(action.label) {
+                    onInvoke(action)
+                    true
+                },
+            )
+        }
+    }
+    for (action in trailingActions) {
+        if (action.label.isNotBlank()) {
+            add(
+                CustomAccessibilityAction(action.label) {
+                    onInvoke(action)
+                    true
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Custom accessibility actions provided by an enclosing [SwipeRevealRow] so the row's clickable
+ * semantics node can expose them directly on the focused TalkBack element (and merge them with
+ * any additional custom actions such as drag-reorder steps).
+ */
+internal val LocalSwipeRevealActions = compositionLocalOf<List<CustomAccessibilityAction>> {
+    emptyList()
+}
+
+/**
+ * Merges swipe actions ahead of any extra custom accessibility actions (such as drag-reorder
+ * steps) so neither overwrites the other on the same semantics node.
+ */
+internal fun mergeSwipeAccessibilityActions(
+    swipeActions: List<CustomAccessibilityAction>,
+    extraActions: List<CustomAccessibilityAction> = emptyList(),
+): List<CustomAccessibilityAction> = when {
+    swipeActions.isEmpty() -> extraActions
+    extraActions.isEmpty() -> swipeActions
+    else -> swipeActions + extraActions
+}
+
+/**
+ * Attaches the enclosing [SwipeRevealRow]'s custom accessibility actions to the same semantics
+ * node as the row's click/tap modifier, preserving [extraActions] after the swipe actions.
+ * Leaves the modifier untouched when neither list has any actions.
+ */
+@Composable
+internal fun Modifier.swipeRevealSemantics(
+    extraActions: List<CustomAccessibilityAction> = emptyList(),
+): Modifier {
+    val merged = mergeSwipeAccessibilityActions(LocalSwipeRevealActions.current, extraActions)
+    return if (merged.isNotEmpty()) {
+        this.semantics { customActions = merged }
+    } else {
+        this
+    }
+}
 
 private val EmptySwipeClose: () -> Unit = {}
 
@@ -104,8 +180,10 @@ fun SwipeRevealRow(
 ) {
     // 无任何侧滑动作时走零状态、零协程、零手势直通路径，降低首页大列表组合与滚动开销
     if (leadingActions.isEmpty() && trailingActions.isEmpty()) {
-        Box(modifier = modifier.fillMaxWidth()) {
-            content(false, EmptySwipeClose)
+        CompositionLocalProvider(LocalSwipeRevealActions provides emptyList()) {
+            Box(modifier = modifier.fillMaxWidth()) {
+                content(false, EmptySwipeClose)
+            }
         }
         return
     }
@@ -146,8 +224,10 @@ fun SwipeRevealRow(
             if (latestOpenedKey == itemKey) {
                 latestOnOpenedKeyChange(null)
             }
-            scope.launch {
-                offsetX.animateTo(0f, animationSpec = CouiSwipeRevealDefaults.itemSettleSpec)
+            if (offsetX.value != 0f || offsetX.isRunning) {
+                scope.launch {
+                    offsetX.animateTo(0f, animationSpec = CouiSwipeRevealDefaults.itemSettleSpec)
+                }
             }
         }
     }
@@ -166,6 +246,21 @@ fun SwipeRevealRow(
 
     // Counted here, as the offset itself is written a moment later and would lose quick moves.
     val dragged = remember(itemKey) { mutableFloatStateOf(0f) }
+
+    val invokeAction: (SwipeRowAction) -> Unit = remember(closeSelf) {
+        { action ->
+            closeSelf()
+            action.onClick()
+        }
+    }
+
+    val accessibilityActions = remember(leadingActions, trailingActions, invokeAction) {
+        buildSwipeAccessibilityActions(
+            leadingActions = leadingActions,
+            trailingActions = trailingActions,
+            onInvoke = invokeAction,
+        )
+    }
     val dragState = rememberDraggableState { delta ->
         val last = dragged.floatValue
         val raw = last + delta
@@ -244,10 +339,7 @@ fun SwipeRevealRow(
                 offsetXProvider = { offsetX.value },
                 rowWidthPx = rowWidth.toFloat(),
                 fullSwipeArmed = fullSwipeArmed,
-                onActionClick = { action ->
-                    closeSelf()
-                    action.onClick()
-                },
+                onActionClick = invokeAction,
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -260,10 +352,7 @@ fun SwipeRevealRow(
                 offsetXProvider = { offsetX.value },
                 rowWidthPx = rowWidth.toFloat(),
                 fullSwipeArmed = fullSwipeArmed,
-                onActionClick = { action ->
-                    closeSelf()
-                    action.onClick()
-                },
+                onActionClick = invokeAction,
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -322,7 +411,9 @@ fun SwipeRevealRow(
                     },
                 ),
         ) {
-            content(isRevealed, closeSelf)
+            CompositionLocalProvider(LocalSwipeRevealActions provides accessibilityActions) {
+                content(isRevealed, closeSelf)
+            }
         }
     }
 }

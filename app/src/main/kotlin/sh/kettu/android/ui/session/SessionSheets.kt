@@ -87,10 +87,14 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.common.kettuCouiGlassCapsule
 import sh.kettu.android.ui.common.kettuCouiPressMotion
+import sh.kettu.android.ui.common.resolveExportFileInDir
+import sh.kettu.android.ui.common.sanitizeExportFileName
+import sh.kettu.android.ui.common.sheetProtectedBody
 import sh.kettu.android.ui.common.turnsText
 import sh.kettu.kit.client.branches
 import sh.kettu.kit.client.delegate
@@ -195,7 +199,8 @@ internal fun SessionOutlineSheet(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 440.dp),
+                        .heightIn(max = 440.dp)
+                        .sheetProtectedBody(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     overscrollEffect = rememberCouiOverscrollEffect(),
                 ) {
@@ -392,6 +397,7 @@ internal fun SessionBranchesSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 420.dp)
+                            .sheetProtectedBody()
                             .kettuCouiVerticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -630,6 +636,13 @@ internal fun buildSessionExportJson(
     return ExportPrettyJson.encodeToString(JsonObject.serializer(), doc) + "\n"
 }
 
+internal fun buildSessionExportFilename(title: String, format: SessionExportFormat): String =
+    sanitizeExportFileName(
+        rawName = title,
+        extension = format.ext,
+        defaultStem = "conversation",
+    )
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SessionExportSheet(
@@ -655,12 +668,7 @@ internal fun SessionExportSheet(
         }
     }
     val safeFilename = remember(title, format) {
-        val base = title.ifBlank { "conversation" }
-            .replace(Regex("""[^\w\-. ]+"""), "_")
-            .trim()
-            .take(48)
-            .ifBlank { "conversation" }
-        "$base.${format.ext}"
+        buildSessionExportFilename(title, format)
     }
 
     val saveLauncher = rememberLauncherForActivityResult(
@@ -783,8 +791,15 @@ internal fun SessionExportSheet(
 
 private suspend fun shareTextFile(context: Context, filename: String, mimeType: String, content: String) {
     val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "shared-exports").apply { mkdirs() }
-        File(dir, filename).apply { writeText(content, Charsets.UTF_8) }
+        val dir = File(context.cacheDir, "shared-exports")
+        val ext = filename.substringAfterLast('.', "").ifBlank { "txt" }
+        val safeName = sanitizeExportFileName(
+            rawName = filename,
+            extension = ext,
+            defaultStem = "conversation",
+            lastSegmentOnly = true,
+        )
+        resolveExportFileInDir(dir, safeName).apply { writeText(content, Charsets.UTF_8) }
     }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1386,6 +1401,10 @@ internal fun SessionDelegateSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .kettuSwitchRow(
+                                    checked = separateWorktree,
+                                    onCheckedChange = { separateWorktree = it },
+                                )
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1405,6 +1424,7 @@ internal fun SessionDelegateSheet(
                             KettuSwitch(
                                 checked = separateWorktree,
                                 onCheckedChange = { separateWorktree = it },
+                                decorative = true,
                             )
                         }
                     }
@@ -1420,6 +1440,10 @@ internal fun SessionDelegateSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .kettuSwitchRow(
+                                checked = includeContext,
+                                onCheckedChange = { includeContext = it },
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1439,6 +1463,7 @@ internal fun SessionDelegateSheet(
                         KettuSwitch(
                             checked = includeContext,
                             onCheckedChange = { includeContext = it },
+                            decorative = true,
                         )
                     }
                     if (includeContext) {

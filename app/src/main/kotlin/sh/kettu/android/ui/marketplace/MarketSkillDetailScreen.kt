@@ -57,6 +57,7 @@ import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.kit.client.addSkill
 import sh.kettu.kit.client.checkSkillUpdates
@@ -404,9 +405,18 @@ fun MarketSkillDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MarketSectionHeader(title = KettuStrings.t("Who can use it"))
                     MarketGroupedCard {
+                        val onToggleAllAgents: (Boolean) -> Unit = { all ->
+                            val nextAgents = if (all) MarketAgents.All else MarketAgents.Some(allAgentIds)
+                            saveSkill(skill.copy(agents = nextAgents))
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .kettuSwitchRow(
+                                    checked = isAllAgents,
+                                    enabled = !busy,
+                                    onCheckedChange = onToggleAllAgents,
+                                )
                                 .padding(horizontal = 14.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -426,10 +436,8 @@ fun MarketSkillDetailScreen(
                             KettuSwitch(
                                 checked = isAllAgents,
                                 enabled = !busy,
-                                onCheckedChange = { all ->
-                                    val nextAgents = if (all) MarketAgents.All else MarketAgents.Some(allAgentIds)
-                                    saveSkill(skill.copy(agents = nextAgents))
-                                },
+                                onCheckedChange = onToggleAllAgents,
+                                decorative = true,
                             )
                         }
 
@@ -468,9 +476,30 @@ fun MarketSkillDetailScreen(
                                 .map { agentNames[it.agentId] ?: it.agentId }
                                 .distinct()
                                 .joinToString(", ")
+                            val onToggleTerminal: (Boolean) -> Unit = { on ->
+                                scope.launch {
+                                    busy = true
+                                    error = null
+                                    runCatching {
+                                        var latest = cliTargets
+                                        cliTargets.forEach { row ->
+                                            if (row.on != on) {
+                                                latest = host.client.setSkillTerminal(row.agentId, on)
+                                            }
+                                        }
+                                        terminalRows = latest
+                                    }.onFailure { error = it.words() }
+                                    busy = false
+                                }
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .kettuSwitchRow(
+                                        checked = terminalOn,
+                                        enabled = !busy,
+                                        onCheckedChange = onToggleTerminal,
+                                    )
                                     .padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -494,22 +523,8 @@ fun MarketSkillDetailScreen(
                                 KettuSwitch(
                                     checked = terminalOn,
                                     enabled = !busy,
-                                    onCheckedChange = { on ->
-                                        scope.launch {
-                                            busy = true
-                                            error = null
-                                            runCatching {
-                                                var latest = cliTargets
-                                                cliTargets.forEach { row ->
-                                                    if (row.on != on) {
-                                                        latest = host.client.setSkillTerminal(row.agentId, on)
-                                                    }
-                                                }
-                                                terminalRows = latest
-                                            }.onFailure { error = it.words() }
-                                            busy = false
-                                        }
-                                    },
+                                    onCheckedChange = onToggleTerminal,
+                                    decorative = true,
                                 )
                             }
                         }
@@ -564,9 +579,15 @@ fun MarketSkillDetailScreen(
             item(key = "skill_controls") {
                 val listingId = CommunityIds.listingOf(skill.id)
                 MarketGroupedCard {
+                    val onToggleSkillOn: (Boolean) -> Unit = { on -> saveSkill(skill.copy(on = on)) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .kettuSwitchRow(
+                                checked = skill.on,
+                                enabled = !busy,
+                                onCheckedChange = onToggleSkillOn,
+                            )
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -586,7 +607,8 @@ fun MarketSkillDetailScreen(
                         KettuSwitch(
                             checked = skill.on,
                             enabled = !busy,
-                            onCheckedChange = { on -> saveSkill(skill.copy(on = on)) },
+                            onCheckedChange = onToggleSkillOn,
+                            decorative = true,
                         )
                     }
 

@@ -108,6 +108,7 @@ import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.hosts.AccountPairingModalContent
@@ -220,6 +221,7 @@ fun WelcomeScreen(
     // Full-screen camera QR scanner state
     var scannerVisible by remember { mutableStateOf(false) }
     var scannerInitialLink by remember { mutableStateOf<String?>(null) }
+    var scannerConfirmExternal by remember { mutableStateOf(false) }
     var scannerOpens by remember { mutableIntStateOf(0) }
 
     // Notifications step preferences (4 switches matching g13-system/notify.html)
@@ -229,8 +231,12 @@ fun WelcomeScreen(
     var pairingInput by remember { mutableStateOf("") }
     var pairingError by remember { mutableStateOf<String?>(null) }
 
-    fun openScanner(initialLink: String? = null) {
+    fun openScanner(
+        initialLink: String? = null,
+        confirmExternalLink: Boolean = false,
+    ) {
         scannerInitialLink = initialLink
+        scannerConfirmExternal = confirmExternalLink
         scannerOpens++
         scannerVisible = true
     }
@@ -312,11 +318,14 @@ fun WelcomeScreen(
         }
     }
 
-    // Open an incoming pairing deep link immediately over onboarding.
+    // Open an incoming pairing deep link over onboarding (external links ask for confirmation first).
     LaunchedEffect(ui.openedPairingLink) {
         val link = ui.openedPairingLink ?: return@LaunchedEffect
         app.consumeOpenedPairingLink()
-        openScanner(link.code)
+        openScanner(
+            initialLink = link.code,
+            confirmExternalLink = link.fromExternalLink,
+        )
     }
 
     // Poll account computers on Computers or Install (account mode), matching iOS OnboardingInstall.watch().
@@ -586,17 +595,21 @@ fun WelcomeScreen(
                     app = app,
                     activity = activity,
                     initialLink = scannerInitialLink,
+                    confirmExternalLink = scannerConfirmExternal,
                     onBack = {
                         scannerVisible = false
                         scannerInitialLink = null
+                        scannerConfirmExternal = false
                     },
                     onNavigate = {
                         scannerVisible = false
                         scannerInitialLink = null
+                        scannerConfirmExternal = false
                     },
                     onPaired = {
                         scannerVisible = false
                         scannerInitialLink = null
+                        scannerConfirmExternal = false
                         pairingInput = ""
                         pairingError = null
                         if (step == WelcomeStep.Welcome) app.finishWelcome()
@@ -2403,6 +2416,7 @@ private fun NotifySwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .kettuSwitchRow(checked = checked, onCheckedChange = onCheckedChange)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2420,7 +2434,7 @@ private fun NotifySwitchRow(
             Text(text = title, style = KettuType.rowTitle.copy(fontSize = 15.sp), color = colors.ink)
             Text(text = subtitle, style = KettuType.facts, color = colors.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        KettuSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        KettuSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, decorative = true)
     }
 }
 

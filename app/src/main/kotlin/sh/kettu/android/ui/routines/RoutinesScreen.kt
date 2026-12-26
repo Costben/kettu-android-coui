@@ -112,6 +112,7 @@ import sh.kettu.android.ui.common.KettuPullToRefreshBox
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LocalCouiContentBackdrop
 import sh.kettu.android.ui.common.ProvideKettuCouiBackdrop
@@ -146,6 +147,7 @@ import sh.kettu.kit.model.ConfigOption
 import sh.kettu.kit.model.ConfigValue
 import sh.kettu.kit.model.PermissionScope
 import sh.kettu.kit.model.Project
+import sh.kettu.kit.model.ResolvedScheduleZone
 import sh.kettu.kit.model.Routine
 import sh.kettu.kit.model.RoutineChange
 import sh.kettu.kit.model.RoutineDraft
@@ -156,8 +158,10 @@ import sh.kettu.kit.model.RunStatus
 import sh.kettu.kit.model.RunTrigger
 import sh.kettu.kit.model.Schedule
 import sh.kettu.kit.model.ScheduleProblem
+import sh.kettu.kit.model.ScheduleZoneSource
 import sh.kettu.kit.model.ScheduledRun
 import sh.kettu.kit.model.menuAgents
+import sh.kettu.kit.model.resolveScheduleEvaluationZone
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -1330,6 +1334,7 @@ private fun RoutineRowCard(
                 checked = routine.enabled,
                 onCheckedChange = onToggleEnabled,
                 enabled = hostOnline && !switchBusy,
+                label = routine.name,
             )
         }
 
@@ -1729,6 +1734,7 @@ fun RoutineDetailScreen(
     }
     val formState by autoSave.state.collectAsState()
     val routine = formState.routine
+    var hostTimeZone by remember(host.id) { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
@@ -1791,6 +1797,7 @@ fun RoutineDetailScreen(
         reloading = true
         runCatching { host.client.routines() }
             .onSuccess { list ->
+                hostTimeZone = list.timeZone
                 val found = list.routines.firstOrNull { it.id == routineId }
                 if (found != null) {
                     autoSave.onRoutineSnapshot(found)
@@ -1825,6 +1832,7 @@ fun RoutineDetailScreen(
 
         val listResult = runCatching { host.client.routines() }
         listResult.onSuccess { list ->
+            hostTimeZone = list.timeZone
             val found = list.routines.firstOrNull { it.id == routineId }
             if (found != null) {
                 autoSave.onRoutineSnapshot(found, forceSyncForm = true)
@@ -2040,7 +2048,13 @@ fun RoutineDetailScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 // Enabled switch saves immediately
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .kettuSwitchRow(
+                                            checked = editEnabled,
+                                            enabled = host.isOnline,
+                                            onCheckedChange = { next -> autoSave.updateEnabled(next) },
+                                        ),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
@@ -2066,6 +2080,7 @@ fun RoutineDetailScreen(
                                             autoSave.updateEnabled(next)
                                         },
                                         enabled = host.isOnline,
+                                        decorative = true,
                                     )
                                 }
 
@@ -2103,11 +2118,13 @@ fun RoutineDetailScreen(
                         ScheduleEditorCard(
                             schedule = editSchedule,
                             onChange = { nextSchedule ->
-                                autoSave.updateSchedule(nextSchedule, nowMs)
+                                val nextZone = resolveScheduleEvaluationZone(nextSchedule.timeZone, hostTimeZone)
+                                autoSave.updateSchedule(nextSchedule, nowMs, nextZone.zoneId)
                             },
                             nowMs = nowMs,
                             isZh = isZh,
                             hostName = hState.name,
+                            hostTimeZone = hostTimeZone,
                             savedSchedule = routine?.schedule,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
@@ -2844,7 +2861,21 @@ fun NewRoutineScreen(
         }
     }
 
-    val scheduleProblem = remember(schedule, nowMs) { schedule.problem(nowMs) }
+    var hostTimeZone by remember(selectedHost?.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(selectedHost?.id, selectedHostOnline) {
+        val target = selectedHost
+        if (target == null || !selectedHostOnline) return@LaunchedEffect
+        runCatching { target.client.routines().timeZone }
+            .onSuccess { hostTimeZone = it }
+    }
+
+    val resolvedScheduleZone = remember(schedule.timeZone, hostTimeZone) {
+        resolveScheduleEvaluationZone(schedule.timeZone, hostTimeZone)
+    }
+    val scheduleProblem = remember(schedule, nowMs, resolvedScheduleZone.zoneId) {
+        schedule.problem(nowMs, resolvedScheduleZone.zoneId)
+    }
     val canSubmit = selectedHost != null &&
         selectedHostOnline &&
         name.trim().isNotEmpty() &&
@@ -3094,6 +3125,7 @@ fun NewRoutineScreen(
                 nowMs = nowMs,
                 isZh = isZh,
                 hostName = hState?.name,
+                hostTimeZone = hostTimeZone,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -3239,11 +3271,15 @@ private fun ScheduleEditorCard(
     nowMs: Double,
     isZh: Boolean,
     hostName: String? = null,
+    hostTimeZone: String? = null,
     savedSchedule: Schedule? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
-    val zoneId = remember { ZoneId.systemDefault() }
+    val resolvedZone = remember(schedule.timeZone, hostTimeZone) {
+        resolveScheduleEvaluationZone(schedule.timeZone, hostTimeZone)
+    }
+    val zoneId = resolvedZone.zoneId
     val locale = if (isZh) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH
 
     fun inferMode(s: Schedule): ScheduleMode = when (s) {
@@ -3265,8 +3301,8 @@ private fun ScheduleEditorCard(
         }
     }
 
-    val defaultTomorrow = remember {
-        LocalDateTime.now().plusDays(1).withHour(9).withMinute(0)
+    val defaultTomorrow = remember(zoneId) {
+        LocalDateTime.now(zoneId).plusDays(1).withHour(9).withMinute(0)
     }
     var onceDateText by remember {
         mutableStateOf(
@@ -3301,7 +3337,7 @@ private fun ScheduleEditorCard(
     var intervalMinutes by remember {
         mutableIntStateOf((schedule as? Schedule.Every)?.minutes ?: 60)
     }
-    val initialEveryFrom = remember(schedule) {
+    val initialEveryFrom = remember(schedule, zoneId) {
         val fromMs = (schedule as? Schedule.Every)?.from ?: nowMs
         Instant.ofEpochMilli(fromMs.toLong()).atZone(zoneId)
     }
@@ -3324,21 +3360,22 @@ private fun ScheduleEditorCard(
 
     fun emitForMode(targetMode: ScheduleMode) {
         val hhmm = formatHHmm(clockHour, clockMinute)
+        val explicitTz = schedule.timeZone
         val next: Schedule = when (targetMode) {
-            ScheduleMode.ONCE -> Schedule.Once("${onceDateText.trim()}T$hhmm")
-            ScheduleMode.DAILY -> Schedule.Weekly(days = listOf(0, 1, 2, 3, 4, 5, 6), time = hhmm)
-            ScheduleMode.WEEKLY -> Schedule.Weekly(days = weeklyDays.sorted(), time = hhmm)
+            ScheduleMode.ONCE -> Schedule.Once("${onceDateText.trim()}T$hhmm", timeZone = explicitTz)
+            ScheduleMode.DAILY -> Schedule.Weekly(days = listOf(0, 1, 2, 3, 4, 5, 6), time = hhmm, timeZone = explicitTz)
+            ScheduleMode.WEEKLY -> Schedule.Weekly(days = weeklyDays.sorted(), time = hhmm, timeZone = explicitTz)
             ScheduleMode.INTERVAL -> Schedule.Every(
                 minutes = intervalMinutes.coerceIn(Schedule.EVERY_RANGE.first, Schedule.EVERY_RANGE.last),
                 from = everyFromEpochMs(everyFromHour, everyFromMinute),
             )
-            ScheduleMode.CRON -> Schedule.CronExpr(cronText)
+            ScheduleMode.CRON -> Schedule.CronExpr(cronText, timeZone = explicitTz)
         }
         onChange(next)
     }
 
-    val problem = remember(schedule, nowMs) { schedule.problem(nowMs, zoneId) }
-    val nextThree = remember(schedule, nowMs) {
+    val problem = remember(schedule, nowMs, zoneId) { schedule.problem(nowMs, zoneId) }
+    val nextThree = remember(schedule, nowMs, zoneId) {
         if (problem == null) schedule.nextThreeRuns(nowMs, zoneId) else emptyList()
     }
 
@@ -3618,7 +3655,7 @@ private fun ScheduleEditorCard(
                                     )
                                 }
                                 Text(
-                                    text = formatFullDateTime(item.at, isZh),
+                                    text = formatFullDateTime(item.at, isZh, zoneId),
                                     style = KettuType.facts,
                                     color = colors.ink,
                                     modifier = Modifier.weight(1f),
@@ -3639,11 +3676,7 @@ private fun ScheduleEditorCard(
         }
 
         // Footnote: timezone note + "Not saved..." note when edited schedule is invalid
-        val zoneNote = if (!hostName.isNullOrBlank()) {
-            KettuStrings.tf("In %@’s time zone.", hostName)
-        } else {
-            KettuStrings.t("In local time.")
-        }
+        val zoneNote = scheduleZoneFootnote(hostName, resolvedZone)
         val wakeNote = KettuStrings.t("A run missed while the computer sleeps starts when it wakes.")
         Text(
             text = "$zoneNote $wakeNote",
@@ -3776,7 +3809,12 @@ private fun PermissionScopeSelector(
             onSelect = { onChange(scope.copy(level = it)) },
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .kettuSwitchRow(
+                    checked = scope.web,
+                    onCheckedChange = { onChange(scope.copy(web = it)) },
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -3788,6 +3826,7 @@ private fun PermissionScopeSelector(
             KettuSwitch(
                 checked = scope.web,
                 onCheckedChange = { onChange(scope.copy(web = it)) },
+                decorative = true,
             )
         }
     }
@@ -4248,8 +4287,32 @@ internal fun formatShortDateTime(atMs: Double, nowMs: Double, isZh: Boolean): St
     }
 }
 
-private fun formatFullDateTime(atMs: Double, isZh: Boolean): String {
-    val zone = ZoneId.systemDefault()
+internal fun scheduleZoneFootnote(
+    hostName: String?,
+    resolvedZone: ResolvedScheduleZone,
+): String = when (resolvedZone.source) {
+    ScheduleZoneSource.SCHEDULE -> KettuStrings.tf("In %@ time zone.", resolvedZone.zoneId.id)
+    ScheduleZoneSource.HOST -> if (!hostName.isNullOrBlank()) {
+        KettuStrings.tf("In %@’s time zone (%@).", hostName, resolvedZone.zoneId.id)
+    } else {
+        KettuStrings.tf("In %@ time zone.", resolvedZone.zoneId.id)
+    }
+    ScheduleZoneSource.PHONE_FALLBACK -> if (!hostName.isNullOrBlank()) {
+        KettuStrings.tf(
+            "Preview uses this phone's time zone (%@); %@ didn't report its time zone.",
+            resolvedZone.zoneId.id,
+            hostName,
+        )
+    } else {
+        KettuStrings.tf("Preview uses this phone's time zone (%@).", resolvedZone.zoneId.id)
+    }
+}
+
+private fun formatFullDateTime(
+    atMs: Double,
+    isZh: Boolean,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
     val target = Instant.ofEpochMilli(atMs.toLong()).atZone(zone)
     val pattern = if (isZh) "M月d日 E HH:mm" else "EEE, MMM d · HH:mm"
     return target.format(DateTimeFormatter.ofPattern(pattern, if (isZh) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH))

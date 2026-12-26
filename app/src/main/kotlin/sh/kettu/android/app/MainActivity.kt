@@ -20,6 +20,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -39,12 +42,15 @@ import sh.kettu.android.system.AppLockCover
 import sh.kettu.android.system.AppLockWindow
 import sh.kettu.android.system.AppShortcutsController
 import sh.kettu.android.system.AppUpdateDownloadService
+import sh.kettu.android.system.BiometricHelper
+import sh.kettu.android.system.InternalIntentAuth
 import sh.kettu.android.system.KettuLockCoverScreen
 import sh.kettu.android.system.KettuNotificationManager
 import sh.kettu.android.system.LiveUpdatesController
 import sh.kettu.android.system.RecentsPrivacyBlurOverlay
 import sh.kettu.android.system.SplashThemeSync
 import sh.kettu.android.system.Traces
+import sh.kettu.android.system.openDeviceSecuritySettings
 import sh.kettu.android.theme.KettuTheme
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.SystemBarsFollowTheme
@@ -213,6 +219,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         if ((BuildConfig.DEBUG || BuildConfig.BENCH) && intent.getBooleanExtra("kettu_bench_stream", false)) {
             appModel.playBenchTurn()
         }
@@ -221,6 +228,8 @@ class MainActivity : AppCompatActivity() {
             appModel.handleIncomingUri(uri)
             return
         }
+        // Only honor extra-driven actions when signed by Kettu's own notifications or widgets.
+        if (!InternalIntentAuth.verify(this, intent)) return
         val shortcutId = intent.getStringExtra(AppShortcutsController.EXTRA_SHORTCUT_ID)
         if (!shortcutId.isNullOrBlank() && appModel.handleShortcutUri(shortcutId)) {
             return
@@ -304,9 +313,12 @@ internal fun AppLockGate(
     val locked by lock.locked.collectAsState()
     val obscured by lock.obscured.collectAsState()
     val lockOn by lock.lockApp.collectAsState()
+    val lockFailure by lock.lockFailure.collectAsState()
     val cover = AppLockCover.of(locked = locked, obscured = obscured)
     val coveredKeyboard = remember { CoveredKeyboard() }
     val unlock = { lock.unlock(activity, KettuStrings.t("Unlock Kettu")) }
+    val openSecuritySettings: () -> Unit = { openDeviceSecuritySettings(activity) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lock) {
         val putAway = coveredKeyboard::putAway
@@ -317,6 +329,23 @@ internal fun AppLockGate(
     LifecycleResumeEffect(lock) {
         lock.onActive()
         onPauseOrDispose { lock.onInactive() }
+    }
+
+    // When returning from Android security settings after setting up a screen lock, clear the
+    // unavailability notice and immediately prompt to unlock.
+    DisposableEffect(lifecycleOwner, activity, lock) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                lock.locked.value &&
+                lock.lockFailure.value?.needsDeviceSetup == true &&
+                BiometricHelper.isAvailable(activity)
+            ) {
+                lock.clearLockFailure()
+                lock.unlock(activity, KettuStrings.t("Unlock Kettu"))
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -349,11 +378,20 @@ internal fun AppLockGate(
             enter = EnterTransition.None,
             exit = fadeOut(),
         ) {
-            KettuLockCoverScreen(onUnlock = unlock)
+            KettuLockCoverScreen(
+                onUnlock = unlock,
+                failure = lockFailure,
+                onOpenSecuritySettings = openSecuritySettings,
+            )
         }
 
         if (locked) {
-            AppLockWindow(onUnlock = unlock, onLeave = { activity.moveTaskToBack(true) })
+            AppLockWindow(
+                onUnlock = unlock,
+                onLeave = { activity.moveTaskToBack(true) },
+                failure = lockFailure,
+                onOpenSecuritySettings = openSecuritySettings,
+            )
         }
 
         LaunchedEffect(locked) {

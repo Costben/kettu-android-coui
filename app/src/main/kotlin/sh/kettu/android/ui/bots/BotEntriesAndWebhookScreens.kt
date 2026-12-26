@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
+import sh.kettu.android.system.copySensitiveText
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuMonoFont
@@ -66,7 +68,9 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.secretFieldKeyboardOptions
 import sh.kettu.android.ui.session.SessionBackButton
 import sh.kettu.kit.model.BotChannelBindingPatch
 import sh.kettu.kit.model.BotChannelGroupState
@@ -519,6 +523,11 @@ fun BotChannelEntryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .kettuSwitchRow(
+                                checked = binding?.enabled == true,
+                                enabled = isOnline,
+                                onCheckedChange = { updateBinding(BotChannelBindingPatch(enabled = it)) },
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -532,6 +541,7 @@ fun BotChannelEntryScreen(
                             checked = binding?.enabled == true,
                             enabled = isOnline,
                             onCheckedChange = { updateBinding(BotChannelBindingPatch(enabled = it)) },
+                            decorative = true,
                         )
                     }
                     HorizontalDivider(thickness = 0.5.dp, color = colors.lineSubtle)
@@ -898,6 +908,16 @@ fun BotWebhookDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .kettuSwitchRow(
+                                checked = webhook.enabled,
+                                enabled = isOnline,
+                                onCheckedChange = { on ->
+                                    scope.launch {
+                                        host.updateBotWebhook(bot.id, webhook.id, BotWebhookInput(enabled = on))
+                                            .onFailure { app.showToast(it.words() ?: KettuStrings.t("Save failed")) }
+                                    }
+                                },
+                            )
                             .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -918,6 +938,7 @@ fun BotWebhookDetailScreen(
                                         .onFailure { app.showToast(it.words() ?: KettuStrings.t("Save failed")) }
                                 }
                             },
+                            decorative = true,
                         )
                     }
                     if (webhook.authMode == BotWebhookAuthMode.TOKEN && !webhook.authHeader.isNullOrBlank()) {
@@ -1386,6 +1407,7 @@ fun BotWebhookSecretSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val matchedWebhook = remember(result) {
         result.webhookId?.let { id -> result.bot.webhooks?.firstOrNull { it.id == id } }
@@ -1471,7 +1493,7 @@ fun BotWebhookSecretSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            clipboard.setText(AnnotatedString(result.secret))
+                            copySensitiveText(context, secretSectionTitle, result.secret)
                             onCopied()
                         }
                         .padding(14.dp),

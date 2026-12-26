@@ -92,8 +92,9 @@ internal fun measureModelWithOriginNaturalWidth(
 
 /**
  * A model in one line: its origin muted before its name, then its [badge] and effort. When room is short the
- * source is cut first and then left out, next goes the effort, then the upstream is cut and left out, and the
- * name is cut last. Without an upstream the source stands in for it. A screen reader reads all of it.
+ * source is cut first and then left out, next the effort shortens (when [shortEffort] is shorter) and then
+ * drops, then the upstream is cut and left out, and the name is cut last. Without an upstream the source
+ * stands in for it. A screen reader always reads the full origin, model name, and effort.
  */
 @Composable
 internal fun ModelWithOrigin(
@@ -105,11 +106,13 @@ internal fun ModelWithOrigin(
     modifier: Modifier = Modifier,
     nameColor: Color = Palette.colors.ink,
     effort: String? = null,
+    shortEffort: String? = null,
     badge: @Composable () -> Unit = {},
 ) {
     val source = origin?.source.orEmpty()
     val upstream = origin?.upstream.orEmpty()
     val effortTextValue = effort.orEmpty()
+    val compactEffort = shortEffort?.takeIf { it.isNotBlank() && it != effort }.orEmpty()
     val tailTextValue = if (source.isNotEmpty() && upstream.isNotEmpty()) " \u00B7 $upstream" else ""
     val quiet: @Composable (String) -> Unit = { if (it.isNotEmpty()) CutText(it, quietStyle, quietColor) }
     val spoken = listOfNotNull(modelWords(origin?.text, name), effort).joinToString(" ")
@@ -124,6 +127,7 @@ internal fun ModelWithOrigin(
         textMeasurer,
         name,
         effortTextValue,
+        compactEffort,
         source,
         tailTextValue,
         upstream,
@@ -132,6 +136,7 @@ internal fun ModelWithOrigin(
     ) {
         val nameWidth = textMeasurer.measureSingleLineWidth(name, resolvedNameStyle)
         val effortWidth = textMeasurer.measureSingleLineWidth(effortTextValue, resolvedQuietStyle)
+        val shortEffortWidth = textMeasurer.measureSingleLineWidth(compactEffort, resolvedQuietStyle)
         val sourceWidth = textMeasurer.measureSingleLineWidth(source, resolvedQuietStyle)
         val tailWidth = textMeasurer.measureSingleLineWidth(tailTextValue, resolvedQuietStyle)
         val upstreamWidth = textMeasurer.measureSingleLineWidth(upstream, resolvedQuietStyle)
@@ -147,8 +152,10 @@ internal fun ModelWithOrigin(
                 height: Int,
             ): Int {
                 val gap = 5.dp.roundToPx()
-                val (_, badgeRow, effortText, sourceText, _) = measurables
-                val upstreamText = measurables[5]
+                val badgeRow = measurables[1]
+                val effortText = measurables[2]
+                val sourceText = measurables[4]
+                val upstreamText = measurables[6]
                 val badgeWidth = badgeRow.maxW(height)
                 val alone = nameWidth + if (badgeRow.isEmpty()) 0 else badgeWidth + gap
                 val whole = alone + if (effortText.isEmpty()) 0 else effortWidth + gap
@@ -163,7 +170,7 @@ internal fun ModelWithOrigin(
                 height: Int,
             ): Int {
                 val gap = 5.dp.roundToPx()
-                val (_, badgeRow) = measurables
+                val badgeRow = measurables[1]
                 val badgeWidth = badgeRow.minW(height)
                 return nameWidth + if (badgeRow.isEmpty()) 0 else badgeWidth + gap
             }
@@ -187,12 +194,21 @@ internal fun ModelWithOrigin(
                 val least = (quietStyle.fontSize * 2.4f).roundToPx()
                 val loose = constraints.copy(minWidth = 0, minHeight = 0)
                 fun List<Measurable>.cutTo(width: Int) = firstOrNull()?.measure(loose.copy(maxWidth = width.coerceAtLeast(0)))
-                val (nameText, badgeRow, effortText, sourceText, tailText) = measurables
-                val upstreamText = measurables[5]
+                val nameText = measurables[0]
+                val badgeRow = measurables[1]
+                val effortText = measurables[2]
+                val shortEffortText = measurables[3]
+                val sourceText = measurables[4]
+                val tailText = measurables[5]
+                val upstreamText = measurables[6]
 
                 val badgeAt = badgeRow.firstOrNull()?.measure(loose)
                 val alone = nameWidth + (badgeAt?.let { it.width + gap } ?: 0)
-                val whole = alone + if (effortText.isEmpty()) 0 else effortWidth + gap
+                val fullEffortCost = if (effortText.isEmpty()) 0 else effortWidth + gap
+                val shortEffortCost = if (shortEffortText.isEmpty()) fullEffortCost else shortEffortWidth + gap
+                val hasShortEffort = shortEffortText.isNotEmpty() && shortEffortCost < fullEffortCost
+                val whole = alone + fullEffortCost
+                val wholeShort = alone + shortEffortCost
                 val nearest = upstreamText.ifEmpty { sourceText }
                 val nearestWidth = if (upstreamText.isEmpty()) sourceWidth else upstreamWidth
                 val cutSource = minOf(least, sourceWidth)
@@ -200,33 +216,63 @@ internal fun ModelWithOrigin(
                 // No more than all of it takes, for a parent that asks without a limit.
                 val room = minOf(loose.maxWidth, whole + if (nearest.isEmpty()) 0 else originWidth + gap)
                 val besideWhole = room - whole - gap
+                val besideWholeShort = room - wholeShort - gap
                 val besideAlone = room - alone - gap
 
+                // 0 = omit effort, 1 = short effort, 2 = full effort.
                 val lead: List<Placeable>
-                val withEffort: Boolean
+                val effortTier: Int
                 when {
                     nearest.isEmpty() -> {
                         lead = emptyList()
-                        withEffort = whole <= room
+                        effortTier = when {
+                            whole <= room -> 2
+                            hasShortEffort && wholeShort <= room -> 1
+                            else -> 0
+                        }
                     }
                     sourceText.isNotEmpty() && cutSource + tailWidth <= besideWhole -> {
                         lead = listOfNotNull(sourceText.cutTo(besideWhole - tailWidth), tailText.cutTo(tailWidth))
-                        withEffort = true
+                        effortTier = 2
                     }
                     upstreamText.isNotEmpty() && upstreamWidth <= besideWhole -> {
                         lead = listOfNotNull(upstreamText.cutTo(besideWhole))
-                        withEffort = true
+                        effortTier = 2
+                    }
+                    hasShortEffort && sourceText.isNotEmpty() && cutSource + tailWidth <= besideWholeShort -> {
+                        lead = listOfNotNull(sourceText.cutTo(besideWholeShort - tailWidth), tailText.cutTo(tailWidth))
+                        effortTier = 1
+                    }
+                    hasShortEffort && upstreamText.isNotEmpty() && upstreamWidth <= besideWholeShort -> {
+                        lead = listOfNotNull(upstreamText.cutTo(besideWholeShort))
+                        effortTier = 1
+                    }
+                    hasShortEffort && minOf(least, nearestWidth) <= besideWholeShort -> {
+                        lead = listOfNotNull(nearest.cutTo(besideWholeShort))
+                        effortTier = 1
                     }
                     minOf(least, nearestWidth) <= besideAlone -> {
                         lead = listOfNotNull(nearest.cutTo(besideAlone))
-                        withEffort = false
+                        effortTier = 0
+                    }
+                    whole <= room -> {
+                        lead = emptyList()
+                        effortTier = 2
+                    }
+                    hasShortEffort && wholeShort <= room -> {
+                        lead = emptyList()
+                        effortTier = 1
                     }
                     else -> {
                         lead = emptyList()
-                        withEffort = whole <= room
+                        effortTier = 0
                     }
                 }
-                val effortAt = if (withEffort) effortText.cutTo(room) else null
+                val effortAt = when (effortTier) {
+                    2 -> effortText.cutTo(room)
+                    1 -> shortEffortText.cutTo(room)
+                    else -> null
+                }
                 val leadWidth = lead.sumOf { it.width }
                 val start = if (lead.isEmpty()) 0 else leadWidth + gap
                 val after = listOfNotNull(badgeAt, effortAt)
@@ -255,6 +301,7 @@ internal fun ModelWithOrigin(
             { CutText(name, nameStyle, nameColor) },
             badge,
             { quiet(effortTextValue) },
+            { quiet(compactEffort) },
             { quiet(source) },
             { quiet(tailTextValue) },
             { quiet(upstream) },

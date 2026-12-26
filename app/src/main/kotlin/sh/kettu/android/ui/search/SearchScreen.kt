@@ -1,4 +1,7 @@
 package sh.kettu.android.ui.search
+import sh.kettu.android.ui.common.findCaseInsensitiveMatchSpans
+import sh.kettu.android.ui.common.topSafeInsetPadding
+import java.util.Locale
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -109,6 +112,7 @@ import sh.kettu.android.ui.common.topSafeInsetPadding
 import sh.kettu.android.ui.home.botRoute
 import sh.kettu.android.ui.home.formatRelativeClock
 import sh.kettu.android.ui.home.listText
+import sh.kettu.android.ui.artifacts.artifactKindShortName
 import sh.kettu.android.ui.home.projectDisplayName
 import sh.kettu.android.ui.home.toSegmentStates
 import sh.kettu.android.ui.routines.formatShortDateTime
@@ -812,20 +816,46 @@ private fun PlaceLine(words: String?, host: String?, platform: String?) {
     }
 }
 
+/** Maps case-insensitive search token matches back to original character offsets. */
+internal fun buildHighlightedText(
+    text: String,
+    query: String,
+    highlightColor: Color,
+): AnnotatedString {
+    val tokens = query.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    if (tokens.isEmpty() || text.isEmpty()) return AnnotatedString(text)
+    val spans = findCaseInsensitiveMatchSpans(text, tokens, Locale.getDefault())
+    if (spans.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        val style = SpanStyle(
+            background = highlightColor,
+            fontWeight = FontWeight.SemiBold,
+        )
+        for (span in spans) {
+            addStyle(
+                style = style,
+                start = span.start,
+                end = span.end,
+            )
+        }
+    }
+}
+
 /** The text with each word found marked in yellow. */
 @Composable
 private fun marked(text: String, words: List<String>): AnnotatedString {
-    if (words.isEmpty()) return AnnotatedString(text)
+    if (words.isEmpty() || text.isEmpty()) return AnnotatedString(text)
     val mark = SpanStyle(background = Palette.colors.searchMark, color = Palette.colors.ink)
     return remember(text, words, mark) {
-        val folded = fold(text)
-        buildAnnotatedString {
-            append(text)
-            for (word in words) {
-                var at = folded.indexOf(word)
-                while (at >= 0) {
-                    addStyle(mark, at, at + word.length)
-                    at = folded.indexOf(word, at + word.length)
+        val spans = findCaseInsensitiveMatchSpans(text, words, Locale.getDefault())
+        if (spans.isEmpty()) {
+            AnnotatedString(text)
+        } else {
+            buildAnnotatedString {
+                append(text)
+                for (span in spans) {
+                    addStyle(mark, span.start, span.end)
                 }
             }
         }

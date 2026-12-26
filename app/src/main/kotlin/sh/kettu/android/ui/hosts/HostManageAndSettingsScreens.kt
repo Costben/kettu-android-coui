@@ -42,11 +42,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +87,7 @@ import sh.kettu.android.app.runCatchingActive
 import sh.kettu.android.app.words
 import sh.kettu.android.system.rememberNotificationAccess
 import sh.kettu.android.theme.AgentMark
+import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.agentColorValue
 import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
@@ -107,9 +110,11 @@ import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.collectKeyedHostStates
 import sh.kettu.android.ui.common.rememberKettuHaptics
 import sh.kettu.android.ui.remotedesktop.RemoteDesktopSettingsSection
 import sh.kettu.android.ui.remotedesktop.rememberRemoteDesktopStatus
@@ -1081,7 +1086,12 @@ private fun HostHarnessesManagePage(
                 )
                 if (!target.uninstallCommand.isNullOrBlank()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .kettuSwitchRow(
+                                checked = uninstallRemoveProgram,
+                                onCheckedChange = { uninstallRemoveProgram = it },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -1094,6 +1104,7 @@ private fun HostHarnessesManagePage(
                         KettuSwitch(
                             checked = uninstallRemoveProgram,
                             onCheckedChange = { uninstallRemoveProgram = it },
+                            decorative = true,
                         )
                     }
                 }
@@ -1217,7 +1228,13 @@ private fun HarnessItemCard(
         if (agent.listedInstalled && agent.pkg != null) {
             Spacer(Modifier.height(10.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .kettuSwitchRow(
+                        checked = autoUpdate,
+                        enabled = !busy && !isRunning,
+                        onCheckedChange = onToggleAutoUpdate,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -1230,6 +1247,7 @@ private fun HarnessItemCard(
                     checked = autoUpdate,
                     enabled = !busy && !isRunning,
                     onCheckedChange = onToggleAutoUpdate,
+                    decorative = true,
                 )
             }
         }
@@ -6009,9 +6027,15 @@ private fun MemoryImportSheet(
 
                     sources.forEach { src ->
                         val picked = src.id in selectedSources
+                        val onToggleSource: (Boolean) -> Unit = { on ->
+                            if (on && src.id !in selectedSources) selectedSources.add(src.id)
+                            else if (!on) selectedSources.remove(src.id)
+                        }
                         KettuCard(modifier = Modifier.fillMaxWidth(), backgroundColor = colors.subtle) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .kettuSwitchRow(checked = picked, onCheckedChange = onToggleSource),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -6029,10 +6053,8 @@ private fun MemoryImportSheet(
                                 }
                                 KettuSwitch(
                                     checked = picked,
-                                    onCheckedChange = { on ->
-                                        if (on && src.id !in selectedSources) selectedSources.add(src.id)
-                                        else if (!on) selectedSources.remove(src.id)
-                                    },
+                                    onCheckedChange = onToggleSource,
+                                    decorative = true,
                                 )
                             }
                         }
@@ -6053,8 +6075,18 @@ private fun MemoryImportSheet(
                                     Spacer(Modifier.height(6.dp))
                                 }
                                 val toGlobal = globalWritable && entry.key in globalKeys
+                                val onToggleGlobal: (Boolean) -> Unit = { on ->
+                                    if (on && entry.key !in globalKeys) globalKeys.add(entry.key)
+                                    else if (!on) globalKeys.remove(entry.key)
+                                }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .kettuSwitchRow(
+                                            checked = toGlobal,
+                                            enabled = !importing && globalWritable,
+                                            onCheckedChange = onToggleGlobal,
+                                        ),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
@@ -6079,10 +6111,8 @@ private fun MemoryImportSheet(
                                     KettuSwitch(
                                         checked = toGlobal,
                                         enabled = !importing && globalWritable,
-                                        onCheckedChange = { on ->
-                                            if (on && entry.key !in globalKeys) globalKeys.add(entry.key)
-                                            else if (!on) globalKeys.remove(entry.key)
-                                        },
+                                        onCheckedChange = onToggleGlobal,
+                                        decorative = true,
                                     )
                                 }
                             }
@@ -7321,9 +7351,29 @@ fun AgentDetailScreen(
 
                 // 顶部概览与启用开关
                 item {
+                    val onToggleAgentEnabled: (Boolean) -> Unit = { enable ->
+                        val curDisabled = settings?.disabledAgents.orEmpty().toMutableList()
+                        if (enable) curDisabled.remove(a.id)
+                        else if (a.id !in curDisabled) curDisabled.add(a.id)
+                        busy = true
+                        scope.launch {
+                            runCatching {
+                                settings = host.client.updateHostSettings(HostSettingsPatch().disabledAgents(curDisabled))
+                                host.refreshAll()
+                                reload()
+                            }.onFailure { error = it.words() }
+                            busy = false
+                        }
+                    }
                     KettuCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .kettuSwitchRow(
+                                    checked = isEnabled,
+                                    enabled = host.isOnline && !busy,
+                                    onCheckedChange = onToggleAgentEnabled,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -7348,20 +7398,8 @@ fun AgentDetailScreen(
                             KettuSwitch(
                                 checked = isEnabled,
                                 enabled = host.isOnline && !busy,
-                                onCheckedChange = { enable ->
-                                    val curDisabled = settings?.disabledAgents.orEmpty().toMutableList()
-                                    if (enable) curDisabled.remove(a.id)
-                                    else if (a.id !in curDisabled) curDisabled.add(a.id)
-                                    busy = true
-                                    scope.launch {
-                                        runCatching {
-                                            settings = host.client.updateHostSettings(HostSettingsPatch().disabledAgents(curDisabled))
-                                            host.refreshAll()
-                                            reload()
-                                        }.onFailure { error = it.words() }
-                                        busy = false
-                                    }
-                                },
+                                onCheckedChange = onToggleAgentEnabled,
+                                decorative = true,
                             )
                         }
 
@@ -8252,7 +8290,12 @@ fun AgentDetailScreen(
                 )
                 if ((isAdded && a.configDir?.created == true) || (!isAdded && !a.uninstallCommand.isNullOrBlank())) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .kettuSwitchRow(
+                                checked = removeTrashDir,
+                                onCheckedChange = { removeTrashDir = it },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -8262,7 +8305,7 @@ fun AgentDetailScreen(
                             color = colors.ink,
                             modifier = Modifier.weight(1f),
                         )
-                        KettuSwitch(checked = removeTrashDir, onCheckedChange = { removeTrashDir = it })
+                        KettuSwitch(checked = removeTrashDir, onCheckedChange = { removeTrashDir = it }, decorative = true)
                     }
                 }
             }
@@ -8281,8 +8324,247 @@ fun HostSettingsScreen(
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
 ) {
+    HostSettingsScreen(
+        app = app,
+        initialHostId = host.id,
+        onBack = onBack,
+        onNavigate = onNavigate,
+    )
+}
+
+@Composable
+fun HostSettingsScreen(
+    app: AppModel,
+    initialHostId: String,
+    onBack: () -> Unit,
+    onNavigate: (AppRoute) -> Unit,
+) {
     val _lang = LocalLanguageVersion.current
+    val appState by app.state.collectAsState()
+    val hostPairs = collectKeyedHostStates(appState.hosts)
+
+    var activeHostId by rememberSaveable(initialHostId) { mutableStateOf(initialHostId) }
+    var showHostPicker by remember { mutableStateOf(false) }
+    val requestGuard = remember(initialHostId) { HostSettingsRequestGuard(activeHostId) }
+
+    val activeHostPair = hostPairs.firstOrNull { (candidate, _) -> candidate.id == activeHostId }
+    var lastKnownHostName by rememberSaveable(initialHostId) { mutableStateOf<String?>(null) }
+    var lastKnownPlatform by rememberSaveable(initialHostId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeHostPair?.first?.id, activeHostPair?.second?.name, activeHostPair?.second?.platform) {
+        if (activeHostPair != null) {
+            lastKnownHostName = activeHostPair.second.name
+            lastKnownPlatform = activeHostPair.second.platform
+        }
+    }
+
+    val resolution = remember(activeHostId, hostPairs) {
+        resolveHostSettingsTarget(
+            activeHostId = activeHostId,
+            hosts = hostPairs.map { (candidate, state) ->
+                HostSettingsCandidate(
+                    hostId = candidate.id,
+                    name = state.name,
+                    platform = state.platform,
+                    linkVisual = state.effectiveLinkVisual(),
+                )
+            },
+        )
+    }
+
+    fun selectHost(nextHostId: String) {
+        showHostPicker = false
+        if (nextHostId == activeHostId) return
+        requestGuard.switchTo(nextHostId)
+        activeHostId = nextHostId
+    }
+
+    if (activeHostPair == null) {
+        HostSettingsRemovedState(
+            subtitle = lastKnownHostName,
+            subtitlePlatform = lastKnownPlatform,
+            canSwitchHost = resolution.canSwitchHost,
+            onOpenHostPicker = { showHostPicker = true },
+            onBack = onBack,
+        )
+    } else {
+        key(activeHostPair.first.id) {
+            HostSettingsHostContent(
+                app = app,
+                host = activeHostPair.first,
+                requestGuard = requestGuard,
+                canSwitchHost = resolution.canSwitchHost,
+                hasOtherOnlineHost = resolution.hasOtherOnlineHost,
+                onOpenHostPicker = { showHostPicker = true },
+                onBack = onBack,
+                onNavigate = onNavigate,
+            )
+        }
+    }
+
+    if (showHostPicker && resolution.choices.isNotEmpty()) {
+        HostSettingsSwitchSheet(
+            choices = resolution.choices,
+            onSelect = ::selectHost,
+            onDismiss = { showHostPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun HostSettingsRemovedState(
+    subtitle: String?,
+    subtitlePlatform: String?,
+    canSwitchHost: Boolean,
+    onOpenHostPicker: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = Palette.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.desk)
+            .navigationBarsPadding(),
+    ) {
+        HostPageTopBar(
+            title = KettuStrings.t("Host settings"),
+            subtitle = subtitle,
+            subtitlePlatform = subtitlePlatform,
+            subtitleOnClick = if (canSwitchHost) onOpenHostPicker else null,
+            onBack = onBack,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            KettuIconView(icon = KettuIcon.Laptop, size = 34.dp, tint = colors.ink3)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = KettuStrings.t("This computer is no longer paired."),
+                style = KettuType.rowTitle,
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (canSwitchHost) {
+                    KettuButton(
+                        text = KettuStrings.t("Switch computer"),
+                        onClick = onOpenHostPicker,
+                    )
+                }
+                KettuButton(
+                    text = KettuStrings.t("Back"),
+                    style = KettuButtonStyle.Subtle,
+                    onClick = onBack,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HostSettingsSwitchSheet(
+    choices: List<HostSettingsChoice>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = Palette.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.desk,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = KettuStrings.t("Switch computer"),
+                style = KettuType.navTitle,
+                color = colors.ink,
+            )
+            Text(
+                text = KettuStrings.t("Choose which computer's settings to view or edit."),
+                style = KettuType.facts,
+                color = colors.ink3,
+            )
+            Spacer(Modifier.height(2.dp))
+            KettuCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+                Column(modifier = Modifier.kettuCouiVerticalScroll(rememberScrollState())) {
+                    choices.forEachIndexed { idx, choice ->
+                        if (idx > 0) HostCardDivider()
+                        val reasonKey = choice.disabledReasonKey
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (choice.selectable) 1f else 0.55f)
+                                .clickable(enabled = choice.selectable) {
+                                    onSelect(choice.hostId)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            HostSystemIcon(
+                                system = choice.platform,
+                                size = 18.dp,
+                                tint = if (choice.selectable) colors.ink2 else colors.ink3,
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = choice.name,
+                                    style = KettuType.rowTitle,
+                                    color = if (choice.selectable) colors.ink else colors.ink3,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ConnectionStatusDot(state = choice.linkVisual, size = 7.dp)
+                                    Text(
+                                        text = if (reasonKey != null) {
+                                            KettuStrings.t(reasonKey)
+                                        } else {
+                                            KettuStrings.t("Online")
+                                        },
+                                        style = KettuType.tag,
+                                        color = if (choice.online) colors.success else colors.ink3,
+                                    )
+                                }
+                            }
+                            if (choice.selected) {
+                                KettuIconView(icon = KettuIcon.Check, size = 16.dp, tint = colors.control)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun HostSettingsHostContent(
+    app: AppModel,
+    host: HostModel,
+    requestGuard: HostSettingsRequestGuard,
+    canSwitchHost: Boolean,
+    hasOtherOnlineHost: Boolean,
+    onOpenHostPicker: () -> Unit,
+    onBack: () -> Unit,
+    onNavigate: (AppRoute) -> Unit,
+) {
     val hostUi by host.state.collectAsState()
+    val isOnline = hostUi.effectiveLinkVisual() == HostLinkVisual.Online
     val colors = Palette.colors
     val scope = rememberCoroutineScope()
 
@@ -8297,7 +8579,7 @@ fun HostSettingsScreen(
     var gitTools by remember(host.id) { mutableStateOf<GitTools?>(null) }
     var memoryOvState by remember(host.id) { mutableStateOf(OptimisticOverlayState<MemoryOverview?>(null)) }
     val memoryOv = memoryOvState.effective
-    var loading by remember(host.id) { mutableStateOf(true) }
+    var loading by remember(host.id) { mutableStateOf(isOnline) }
     var savingPinnedModel by remember(host.id) { mutableStateOf(false) }
     var savingShell by remember(host.id) { mutableStateOf(false) }
     var savingProxy by remember(host.id) { mutableStateOf(false) }
@@ -8308,7 +8590,7 @@ fun HostSettingsScreen(
     val workflowMutex = remember(host.id) { Mutex() }
     var error by remember(host.id) { mutableStateOf<String?>(null) }
 
-    // 可编辑文本草稿
+    // Editable text drafts scoped strictly to this computer.
     var shellDraft by remember(host.id) { mutableStateOf("") }
     var worktreeRootDraft by remember(host.id) { mutableStateOf("") }
     var proxyUrlDraft by remember(host.id) { mutableStateOf("") }
@@ -8316,18 +8598,27 @@ fun HostSettingsScreen(
     var pinnedAgentId by remember(host.id) { mutableStateOf("") }
     var pinnedModel by remember(host.id) { mutableStateOf("") }
 
-    // 危险确认弹窗
-    var confirmClearUsage by remember { mutableStateOf(false) }
-    var confirmRemoveAllSessions by remember { mutableStateOf(false) }
-    var showDefaultAgentDialog by remember { mutableStateOf(false) }
+    // Confirmation and picker dialogs scoped strictly to this computer.
+    var confirmClearUsage by remember(host.id) { mutableStateOf(false) }
+    var confirmRemoveAllSessions by remember(host.id) { mutableStateOf(false) }
+    var showDefaultAgentDialog by remember(host.id) { mutableStateOf(false) }
 
     suspend fun reload() {
+        val targetHost = host
+        val ticket = requestGuard.beginLoad()
+        if (!targetHost.isOnline) {
+            if (requestGuard.isCurrentLoad(ticket)) {
+                loading = false
+            }
+            return
+        }
         loading = true
         error = null
-        runCatching {
-            val cfg = host.client.hostSettings()
+        runCatchingActive {
+            val cfg = targetHost.client.hostSettings()
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
             settingsState = settingsState.reset(cfg)
-            host.applyHostSettings(cfg)
+            targetHost.applyHostSettings(cfg)
             shellDraft = cfg.terminal.shellPath.orEmpty()
             worktreeRootDraft = cfg.git.worktreeRoot.orEmpty()
             (cfg.proxy as? HostSettings.Proxy.Custom)?.let {
@@ -8338,36 +8629,66 @@ fun HostSettingsScreen(
                 pinnedAgentId = it.agentId
                 pinnedModel = it.model
             }
-            val fetchedDetails = runCatching { host.client.hostDetails() }.getOrNull()
+            val fetchedDetails = runCatchingActive { targetHost.client.hostDetails() }.getOrNull()
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
             if (fetchedDetails != null) details = fetchedDetails
             if (fetchedDetails?.diagnostics != false) {
-                runCatching { host.client.diagnosticsStatus() }.getOrNull()?.let { st ->
+                val st = runCatchingActive { targetHost.client.diagnosticsStatus() }.getOrNull()
+                if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
+                if (st != null) {
                     diagnostics = st
-                    host.applyDiagnosticsStatus(st)
+                    targetHost.applyDiagnosticsStatus(st)
                 }
             }
-            lightAgents = runCatching { host.client.lightAgents() }.getOrDefault(emptyList())
-            workflowCfgState = workflowCfgState.reset(runCatching { host.client.workflowSettings() }.getOrNull())
-            usageCfg = runCatching { host.client.usageStatus() }.getOrNull()
-            gitTools = runCatching { host.client.gitTools() }.getOrNull()
-            memoryOvState = memoryOvState.reset(runCatching { host.client.memoryOverview() }.getOrNull())
-        }.onFailure { error = it.words() ?: KettuStrings.t("Could not load host settings") }
-        loading = false
+            val fetchedLight = runCatchingActive { targetHost.client.lightAgents() }.getOrDefault(emptyList())
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
+            lightAgents = fetchedLight
+            val fetchedWf = runCatchingActive { targetHost.client.workflowSettings() }.getOrNull()
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
+            workflowCfgState = workflowCfgState.reset(fetchedWf)
+            val fetchedUsage = runCatchingActive { targetHost.client.usageStatus() }.getOrNull()
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
+            usageCfg = fetchedUsage
+            val fetchedGit = runCatchingActive { targetHost.client.gitTools() }.getOrNull()
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
+            gitTools = fetchedGit
+            val fetchedMem = runCatchingActive { targetHost.client.memoryOverview() }.getOrNull()
+            if (!requestGuard.isCurrentLoad(ticket)) return@runCatchingActive
+            memoryOvState = memoryOvState.reset(fetchedMem)
+        }.onFailure { err ->
+            if (requestGuard.isCurrentLoad(ticket) && targetHost.isOnline) {
+                error = err.words() ?: KettuStrings.t("Could not load host settings")
+            }
+        }
+        if (requestGuard.isCurrentLoad(ticket)) {
+            loading = false
+        }
     }
 
-    LaunchedEffect(host.id) { reload() }
+    LaunchedEffect(host.id, isOnline) {
+        if (isOnline) {
+            reload()
+        } else {
+            loading = false
+            showDefaultAgentDialog = false
+            confirmClearUsage = false
+            confirmRemoveAllSessions = false
+        }
+    }
 
     LaunchedEffect(host.id) {
-        host.channel.events.collect { raw ->
+        val targetHost = host
+        targetHost.channel.events.collect { raw ->
+            if (!requestGuard.isCurrentHost(targetHost.id)) return@collect
             val obj = raw.payload as? JsonObject ?: return@collect
             when (val ev = HostAdminEvent.fromJson(obj)) {
                 is HostAdminEvent.SettingsChanged -> {
                     settingsState = settingsState.onServerSnapshot(ev.settings)
-                    host.applyHostSettings(ev.settings)
+                    targetHost.applyHostSettings(ev.settings)
                 }
                 is HostAdminEvent.DiagnosticsChanged -> {
                     diagnostics = ev.status
-                    host.applyDiagnosticsStatus(ev.status)
+                    targetHost.applyDiagnosticsStatus(ev.status)
                 }
                 else -> Unit
             }
@@ -8381,6 +8702,9 @@ fun HostSettingsScreen(
         toast: String? = null,
         onPendingChange: ((Boolean) -> Unit)? = null,
     ) {
+        if (!isOnline) return
+        val targetHost = host
+        val ticket = requestGuard.beginSave()
         error = null
         val token = if (optimistic != null) {
             val (nextState, nextToken) = settingsState.begin(key) { current -> current?.let(optimistic) }
@@ -8393,16 +8717,19 @@ fun HostSettingsScreen(
         scope.launch {
             try {
                 settingsMutex.withLock {
-                    runCatching {
-                        val updated = host.client.updateHostSettings(patch)
+                    if (!requestGuard.isCurrentHost(ticket)) return@withLock
+                    runCatchingActive {
+                        val updated = targetHost.client.updateHostSettings(patch)
+                        if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
                         settingsState = if (token != null) {
                             settingsState.commit(key, token, updated)
                         } else {
                             settingsState.onServerSnapshot(updated)
                         }
-                        host.applyHostSettings(updated)
+                        targetHost.applyHostSettings(updated)
                         if (toast != null) app.showToast(toast)
                     }.onFailure { err ->
+                        if (!requestGuard.isCurrentHost(ticket)) return@onFailure
                         if (token != null) {
                             settingsState = settingsState.rollback(key, token)
                         }
@@ -8410,20 +8737,29 @@ fun HostSettingsScreen(
                     }
                 }
             } finally {
-                onPendingChange?.invoke(false)
+                if (requestGuard.isCurrentHost(ticket)) {
+                    onPendingChange?.invoke(false)
+                }
             }
         }
+    }
+
+    val offlineMessage = if (hasOtherOnlineHost) {
+        KettuStrings.tf("%@ is offline. Connect it to load or save settings, or switch to another online computer.", hostUi.name)
+    } else {
+        KettuStrings.tf("%@ is offline. Connect it to load or save settings.", hostUi.name)
     }
 
     HostBlurredPage(
         title = KettuStrings.t("Host settings"),
         subtitle = hostUi.name,
         subtitlePlatform = hostUi.platform,
+        subtitleOnClick = if (canSwitchHost) onOpenHostPicker else null,
         onBack = onBack,
         trailing = {
             HostTopBarIconButton(
                 icon = KettuIcon.Refresh,
-                enabled = !loading,
+                enabled = !loading && isOnline,
                 onClick = { scope.launch { reload() } },
             )
         },
@@ -8439,11 +8775,56 @@ fun HostSettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (!isOnline && settings != null) {
+                item {
+                    HostBanner(
+                        title = KettuStrings.t("Computer is offline"),
+                        text = offlineMessage,
+                        tone = "warn",
+                        actionLabel = if (hasOtherOnlineHost) KettuStrings.t("Switch computer") else null,
+                        onAction = if (hasOtherOnlineHost) onOpenHostPicker else null,
+                    )
+                }
+            }
+
             if (!error.isNullOrBlank()) {
                 item { HostBanner(text = error!!, tone = "danger") }
             }
 
-            if (loading && settings == null) {
+            if (!isOnline && settings == null) {
+                item {
+                    KettuCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            KettuIconView(icon = KettuIcon.Laptop, size = 30.dp, tint = colors.ink3)
+                            Text(
+                                text = KettuStrings.t("Computer is offline"),
+                                style = KettuType.rowTitle,
+                                color = colors.ink,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = offlineMessage,
+                                style = KettuType.facts,
+                                color = colors.ink3,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (hasOtherOnlineHost) {
+                                Spacer(Modifier.height(2.dp))
+                                KettuButton(
+                                    text = KettuStrings.t("Switch computer"),
+                                    onClick = onOpenHostPicker,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (loading && settings == null) {
                 item { HostLoadingCard(KettuStrings.t("Loading host settings…")) }
             } else if (settings != null) {
                 val cfg = settings!!
@@ -8461,7 +8842,8 @@ fun HostSettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { showDefaultAgentDialog = true },
+                                    .alpha(if (isOnline) 1f else 0.5f)
+                                    .clickable(enabled = isOnline) { showDefaultAgentDialog = true },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -8495,6 +8877,7 @@ fun HostSettingsScreen(
                             title = KettuStrings.t("Auto-generate session titles"),
                             subtitle = KettuStrings.t("Use a fast background model to name new sessions"),
                             checked = cfg.general.sessionTitles,
+                            enabled = isOnline,
                             onCheckedChange = { on ->
                                 savePatch(
                                     key = "sessionTitles",
@@ -8514,6 +8897,7 @@ fun HostSettingsScreen(
                                     "After a turn, the empty box shows what you might say next. Tap the end button or swipe right to use it; press Tab on a hardware keyboard.",
                                 ),
                                 checked = suggestOn,
+                                enabled = isOnline,
                                 onCheckedChange = { on ->
                                     savePatch(
                                         key = "promptSuggestions",
@@ -8544,6 +8928,7 @@ fun HostSettingsScreen(
                                 ),
                                 selected = lmMode,
                                 onSelect = { picked ->
+                                    if (!isOnline) return@KettuSegmentedControl
                                     when (picked) {
                                         "small" -> savePatch(
                                             key = "lightModel",
@@ -8573,7 +8958,7 @@ fun HostSettingsScreen(
                                         }
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().alpha(if (isOnline) 1f else 0.5f),
                             )
                             if (lmMode == "pinned") {
                                 Spacer(Modifier.height(8.dp))
@@ -8588,7 +8973,7 @@ fun HostSettingsScreen(
                                             MemoryScopeChip(
                                                 label = la.name,
                                                 selected = pinnedAgentId == la.agentId,
-                                                onClick = { pinnedAgentId = la.agentId },
+                                                onClick = { if (isOnline) pinnedAgentId = la.agentId },
                                             )
                                         }
                                     }
@@ -8604,12 +8989,13 @@ fun HostSettingsScreen(
                                         onValueChange = { pinnedModel = it },
                                         placeholder = KettuStrings.t("Model ID (e.g. claude-haiku-4-5)"),
                                         mono = true,
+                                        enabled = isOnline,
                                         modifier = Modifier.weight(1f),
                                     )
                                     KettuButton(
                                         text = KettuStrings.t("Save"),
                                         compact = true,
-                                        enabled = !savingPinnedModel && pinnedAgentId.isNotBlank() && pinnedModel.trim().isNotEmpty(),
+                                        enabled = isOnline && !savingPinnedModel && pinnedAgentId.isNotBlank() && pinnedModel.trim().isNotEmpty(),
                                         onClick = {
                                             val pinned = HostSettings.LightModel.Pinned(pinnedAgentId, pinnedModel.trim())
                                             savePatch(
@@ -8640,6 +9026,7 @@ fun HostSettingsScreen(
                                 ),
                                 selected = idle.release,
                                 onSelect = { mode ->
+                                    if (!isOnline) return@KettuSegmentedControl
                                     val nextIdle = idle.copy(release = mode)
                                     savePatch(
                                         key = "idleSessions",
@@ -8647,7 +9034,7 @@ fun HostSettingsScreen(
                                         optimistic = { cur -> cur.copy(idleSessions = nextIdle) },
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().alpha(if (isOnline) 1f else 0.5f),
                             )
                             if (idle.release == "custom") {
                                 Spacer(Modifier.height(8.dp))
@@ -8666,6 +9053,7 @@ fun HostSettingsScreen(
                                             label = KettuStrings.tf("%lldm", m),
                                             selected = idle.outOfView == m,
                                             onClick = {
+                                                if (!isOnline) return@MemoryScopeChip
                                                 val nextIdle = idle.copy(outOfView = m)
                                                 savePatch(
                                                     key = "idleSessions",
@@ -8691,14 +9079,18 @@ fun HostSettingsScreen(
                             onValueChange = { shellDraft = it },
                             placeholder = KettuStrings.t("System default shell (e.g. /bin/zsh)"),
                             mono = true,
+                            enabled = isOnline,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KettuButton(
                                 text = KettuStrings.t("Save shell"),
                                 compact = true,
-                                enabled = !savingShell && shellDraft.trim().isNotEmpty(),
+                                enabled = isOnline && !savingShell && shellDraft.trim().isNotEmpty(),
                                 onClick = {
+                                    if (!isOnline) return@KettuButton
+                                    val targetHost = host
+                                    val ticket = requestGuard.beginSave()
                                     val nextShell = shellDraft.trim()
                                     val (nextState, token) = settingsState.begin("shell") { cur ->
                                         cur?.copy(terminal = cur.terminal.copy(shellPath = nextShell))
@@ -8709,18 +9101,23 @@ fun HostSettingsScreen(
                                     scope.launch {
                                         try {
                                             settingsMutex.withLock {
-                                                runCatching {
-                                                    val updated = host.client.setShellPath(nextShell)
+                                                if (!requestGuard.isCurrentHost(ticket)) return@withLock
+                                                runCatchingActive {
+                                                    val updated = targetHost.client.setShellPath(nextShell)
+                                                    if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
                                                     settingsState = settingsState.commit("shell", token, updated)
-                                                    host.applyHostSettings(updated)
+                                                    targetHost.applyHostSettings(updated)
                                                     app.showToast(KettuStrings.t("Shell path updated"))
                                                 }.onFailure { err ->
+                                                    if (!requestGuard.isCurrentHost(ticket)) return@onFailure
                                                     settingsState = settingsState.rollback("shell", token)
                                                     error = err.words()
                                                 }
                                             }
                                         } finally {
-                                            savingShell = false
+                                            if (requestGuard.isCurrentHost(ticket)) {
+                                                savingShell = false
+                                            }
                                         }
                                     }
                                 },
@@ -8730,7 +9127,7 @@ fun HostSettingsScreen(
                                     text = KettuStrings.t("Use default"),
                                     style = KettuButtonStyle.Subtle,
                                     compact = true,
-                                    enabled = !savingShell,
+                                    enabled = isOnline && !savingShell,
                                     onClick = {
                                         shellDraft = ""
                                         savePatch(
@@ -8759,6 +9156,7 @@ fun HostSettingsScreen(
                             options = listOf(false to KettuStrings.t("Environment"), true to KettuStrings.t("Custom")),
                             selected = isCustomProxy,
                             onSelect = { custom ->
+                                if (!isOnline) return@KettuSegmentedControl
                                 if (!custom) {
                                     savePatch(
                                         key = "proxy",
@@ -8771,7 +9169,7 @@ fun HostSettingsScreen(
                                     }.first
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().alpha(if (isOnline) 1f else 0.5f),
                         )
                         if (isCustomProxy) {
                             Spacer(Modifier.height(8.dp))
@@ -8780,6 +9178,7 @@ fun HostSettingsScreen(
                                 onValueChange = { proxyUrlDraft = it },
                                 placeholder = "http://127.0.0.1:7890",
                                 mono = true,
+                                enabled = isOnline,
                             )
                             Spacer(Modifier.height(6.dp))
                             HostTextField(
@@ -8787,12 +9186,13 @@ fun HostSettingsScreen(
                                 onValueChange = { noProxyDraft = it },
                                 placeholder = KettuStrings.t("NO_PROXY hosts (comma-separated)"),
                                 mono = true,
+                                enabled = isOnline,
                             )
                             Spacer(Modifier.height(8.dp))
                             KettuButton(
                                 text = KettuStrings.t("Save proxy"),
                                 compact = true,
-                                enabled = !savingProxy && proxyUrlDraft.trim().isNotEmpty(),
+                                enabled = isOnline && !savingProxy && proxyUrlDraft.trim().isNotEmpty(),
                                 onClick = {
                                     val customProxy = HostSettings.Proxy.Custom(proxyUrlDraft.trim(), noProxyDraft.trim())
                                     savePatch(
@@ -8811,18 +9211,21 @@ fun HostSettingsScreen(
                         HostNavRow(
                             title = if (KettuStrings.isChinese()) "远程与中继" else "Remote & Relay",
                             icon = KettuIcon.Relay,
+                            enabled = isOnline,
                             onClick = { onNavigate(AppRoute.HostManage(host.id, HostManagePage.RemoteAccess)) },
                         )
                         HostCardDivider()
                         HostNavRow(
                             title = if (KettuStrings.isChinese()) "云与同步" else "Cloud & Sync",
                             icon = KettuIcon.Cloud,
+                            enabled = isOnline,
                             onClick = { onNavigate(AppRoute.HostManage(host.id, HostManagePage.CloudSync)) },
                         )
                         HostCardDivider()
                         HostNavRow(
                             title = KettuStrings.t("Sharing"),
                             icon = KettuIcon.Share,
+                            enabled = isOnline,
                             onClick = { onNavigate(AppRoute.HostManage(host.id, HostManagePage.Sharing)) },
                         )
                         HostCardDivider()
@@ -8830,6 +9233,7 @@ fun HostSettingsScreen(
                             title = KettuStrings.t("Computer use"),
                             icon = KettuIcon.Cursor,
                             value = if (cfg.effectiveComputerUse.enabled) KettuStrings.t("On") else KettuStrings.t("Off"),
+                            enabled = isOnline,
                             onClick = { onNavigate(AppRoute.HostManage(host.id, HostManagePage.ComputerUse)) },
                         )
                     }
@@ -8845,7 +9249,11 @@ fun HostSettingsScreen(
                                 HostSwitchRow(
                                     title = KettuStrings.t("Enable host memory"),
                                     checked = ov.enabled,
+                                    enabled = isOnline,
                                     onCheckedChange = { on ->
+                                        if (!isOnline) return@HostSwitchRow
+                                        val targetHost = host
+                                        val ticket = requestGuard.beginSave()
                                         val (nextState, token) = memoryOvState.begin("memoryEnabled") { cur ->
                                             cur?.copy(enabled = on)
                                         }
@@ -8853,11 +9261,14 @@ fun HostSettingsScreen(
                                         error = null
                                         scope.launch {
                                             memoryMutex.withLock {
-                                                runCatching {
-                                                    host.client.setMemoryEnabled(on)
-                                                    val updated = host.client.memoryOverview()
+                                                if (!requestGuard.isCurrentHost(ticket)) return@withLock
+                                                runCatchingActive {
+                                                    targetHost.client.setMemoryEnabled(on)
+                                                    val updated = targetHost.client.memoryOverview()
+                                                    if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
                                                     memoryOvState = memoryOvState.commit("memoryEnabled", token, updated)
                                                 }.onFailure { err ->
+                                                    if (!requestGuard.isCurrentHost(ticket)) return@onFailure
                                                     memoryOvState = memoryOvState.rollback("memoryEnabled", token)
                                                     error = err.words()
                                                 }
@@ -8876,6 +9287,7 @@ fun HostSettingsScreen(
                                 value = if (allBuiltinCountsKnown) {
                                     "${ov.global.size + ov.projects.sumOf { it.count }}"
                                 } else null,
+                                enabled = isOnline,
                                 onClick = { onNavigate(AppRoute.HostManage(host.id, HostManagePage.Memory)) },
                             )
                         }
@@ -8891,6 +9303,7 @@ fun HostSettingsScreen(
                             title = KettuStrings.t("Read agent logs from computer"),
                             subtitle = KettuStrings.t("Include terminal & external sessions in Usage stats"),
                             checked = cfg.usage.fromComputer,
+                            enabled = isOnline,
                             onCheckedChange = { on ->
                                 savePatch(
                                     key = "usageFromComputer",
@@ -8911,13 +9324,23 @@ fun HostSettingsScreen(
                                     icon = KettuIcon.Refresh,
                                     style = KettuButtonStyle.Subtle,
                                     compact = true,
+                                    enabled = isOnline,
                                     onClick = {
+                                        if (!isOnline) return@KettuButton
+                                        val targetHost = host
+                                        val ticket = requestGuard.beginSave()
                                         scope.launch {
-                                            runCatching {
-                                                host.client.syncUsage()
+                                            runCatchingActive {
+                                                targetHost.client.syncUsage()
+                                                if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
                                                 app.showToast(KettuStrings.t("Usage sync started"))
-                                                usageCfg = runCatching { host.client.usageStatus() }.getOrNull()
-                                            }.onFailure { error = it.words() }
+                                                val refreshed = runCatchingActive { targetHost.client.usageStatus() }.getOrNull()
+                                                if (requestGuard.isCurrentHost(ticket)) {
+                                                    usageCfg = refreshed
+                                                }
+                                            }.onFailure { err ->
+                                                if (requestGuard.isCurrentHost(ticket)) error = err.words()
+                                            }
                                         }
                                     },
                                 )
@@ -8925,6 +9348,7 @@ fun HostSettingsScreen(
                                     text = KettuStrings.t("Clear usage"),
                                     style = KettuButtonStyle.Danger,
                                     compact = true,
+                                    enabled = isOnline,
                                     onClick = { confirmClearUsage = true },
                                 )
                             }
@@ -8952,12 +9376,20 @@ fun HostSettingsScreen(
                                             text = KettuStrings.t("Reimport"),
                                             style = KettuButtonStyle.Ghost,
                                             compact = true,
+                                            enabled = isOnline,
                                             onClick = {
+                                                if (!isOnline) return@KettuButton
+                                                val targetHost = host
+                                                val ticket = requestGuard.beginSave()
                                                 scope.launch {
-                                                    runCatching {
-                                                        host.client.reimportUsage(log.agentId)
-                                                        app.showToast(KettuStrings.t("Reimporting logs…"))
-                                                    }.onFailure { error = it.words() }
+                                                    runCatchingActive {
+                                                        targetHost.client.reimportUsage(log.agentId)
+                                                        if (requestGuard.isCurrentHost(ticket)) {
+                                                            app.showToast(KettuStrings.t("Reimporting logs…"))
+                                                        }
+                                                    }.onFailure { err ->
+                                                        if (requestGuard.isCurrentHost(ticket)) error = err.words()
+                                                    }
                                                 }
                                             },
                                         )
@@ -8978,7 +9410,11 @@ fun HostSettingsScreen(
                                 title = KettuStrings.t("Suggest workflows automatically"),
                                 subtitle = KettuStrings.t("Allow agents to propose multi-step workflows for large tasks"),
                                 checked = wf.suggest,
+                                enabled = isOnline,
                                 onCheckedChange = { on ->
+                                    if (!isOnline) return@HostSwitchRow
+                                    val targetHost = host
+                                    val ticket = requestGuard.beginSave()
                                     val (nextState, token) = workflowCfgState.begin("workflowSuggest") { cur ->
                                         cur?.copy(suggest = on)
                                     }
@@ -8986,10 +9422,13 @@ fun HostSettingsScreen(
                                     error = null
                                     scope.launch {
                                         workflowMutex.withLock {
-                                            runCatching {
-                                                val updated = host.client.setWorkflowSettings(suggest = on)
+                                            if (!requestGuard.isCurrentHost(ticket)) return@withLock
+                                            runCatchingActive {
+                                                val updated = targetHost.client.setWorkflowSettings(suggest = on)
+                                                if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
                                                 workflowCfgState = workflowCfgState.commit("workflowSuggest", token, updated)
                                             }.onFailure { err ->
+                                                if (!requestGuard.isCurrentHost(ticket)) return@onFailure
                                                 workflowCfgState = workflowCfgState.rollback("workflowSuggest", token)
                                                 error = err.words()
                                             }
@@ -9004,9 +9443,46 @@ fun HostSettingsScreen(
                                 Text(text = KettuStrings.t("Auto-pick eligible agents"), style = KettuType.facts, color = colors.ink3)
                                 Spacer(Modifier.height(6.dp))
                                 wf.agents.forEach { ag ->
+                                    val onToggleAutoPick: (Boolean) -> Unit = { on ->
+                                        if (isOnline) {
+                                            val targetHost = host
+                                            val ticket = requestGuard.beginSave()
+                                            val key = "workflowAutoPick:${ag.agentId}"
+                                            val (nextState, token) = workflowCfgState.begin(key) { cur ->
+                                                cur?.copy(
+                                                    agents = cur.agents.map { item ->
+                                                        if (item.agentId == ag.agentId) item.copy(allowed = on) else item
+                                                    },
+                                                )
+                                            }
+                                            workflowCfgState = nextState
+                                            error = null
+                                            scope.launch {
+                                                workflowMutex.withLock {
+                                                    if (!requestGuard.isCurrentHost(ticket)) return@withLock
+                                                    runCatchingActive {
+                                                        val updated = targetHost.client.setWorkflowSettings(
+                                                            autoPick = mapOf(ag.agentId to on),
+                                                        )
+                                                        if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
+                                                        workflowCfgState = workflowCfgState.commit(key, token, updated)
+                                                    }.onFailure { err ->
+                                                        if (!requestGuard.isCurrentHost(ticket)) return@onFailure
+                                                        workflowCfgState = workflowCfgState.rollback(key, token)
+                                                        error = err.message
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .kettuSwitchRow(
+                                                checked = ag.allowed,
+                                                enabled = isOnline,
+                                                onCheckedChange = onToggleAutoPick,
+                                            )
                                             .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -9014,31 +9490,9 @@ fun HostSettingsScreen(
                                         Text(text = ag.agentId, style = KettuType.facts, color = colors.ink)
                                         KettuSwitch(
                                             checked = ag.allowed,
-                                            onCheckedChange = { on ->
-                                                val key = "workflowAutoPick:${ag.agentId}"
-                                                val (nextState, token) = workflowCfgState.begin(key) { cur ->
-                                                    cur?.copy(
-                                                        agents = cur.agents.map { item ->
-                                                            if (item.agentId == ag.agentId) item.copy(allowed = on) else item
-                                                        },
-                                                    )
-                                                }
-                                                workflowCfgState = nextState
-                                                error = null
-                                                scope.launch {
-                                                    workflowMutex.withLock {
-                                                        runCatching {
-                                                            val updated = host.client.setWorkflowSettings(
-                                                                autoPick = mapOf(ag.agentId to on),
-                                                            )
-                                                            workflowCfgState = workflowCfgState.commit(key, token, updated)
-                                                        }.onFailure { err ->
-                                                            workflowCfgState = workflowCfgState.rollback(key, token)
-                                                            error = err.words()
-                                                        }
-                                                    }
-                                                }
-                                            },
+                                            enabled = isOnline,
+                                            onCheckedChange = onToggleAutoPick,
+                                            decorative = true,
                                         )
                                     }
                                 }
@@ -9063,6 +9517,7 @@ fun HostSettingsScreen(
                                         label = n.toString(),
                                         selected = wfLimit.maxWorkingSteps == n,
                                         onClick = {
+                                            if (!isOnline) return@MemoryScopeChip
                                             savePatch(
                                                 key = "maxWorkingSteps",
                                                 patch = HostSettingsPatch().maxWorkingSteps(n),
@@ -9087,6 +9542,7 @@ fun HostSettingsScreen(
                             title = KettuStrings.t("Background git fetch"),
                             subtitle = KettuStrings.t("Keep ahead/behind branch status up to date"),
                             checked = cfg.git.backgroundFetch,
+                            enabled = isOnline,
                             onCheckedChange = { on ->
                                 savePatch(
                                     key = "backgroundFetch",
@@ -9101,13 +9557,14 @@ fun HostSettingsScreen(
                             onValueChange = { worktreeRootDraft = it },
                             placeholder = KettuStrings.t("Worktree root folder (blank = beside each project)"),
                             mono = true,
+                            enabled = isOnline,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KettuButton(
                                 text = KettuStrings.t("Save worktree root"),
                                 compact = true,
-                                enabled = !savingWorktreeRoot,
+                                enabled = isOnline && !savingWorktreeRoot,
                                 onClick = {
                                     val nextRoot = worktreeRootDraft.trim().ifBlank { null }
                                     savePatch(
@@ -9135,19 +9592,32 @@ fun HostSettingsScreen(
 
                 // 7.5. Advanced Diagnostics & Debug Mode (1:1 parity with iOS HostDiagnosticsSections)
                 item {
+                    val targetHost = host
                     HostDiagnosticsSection(
                         app = app,
-                        host = host,
+                        host = targetHost,
                         details = details ?: hostUi.hostDetails,
                         settings = cfg,
                         diagnostics = diagnostics ?: hostUi.diagnosticsStatus,
                         onSettingsUpdated = { updated ->
-                            settingsState = settingsState.onServerSnapshot(updated)
-                            host.applyHostSettings(updated)
+                            if (requestGuard.isCurrentHost(targetHost.id)) {
+                                settingsState = settingsState.onServerSnapshot(updated)
+                                targetHost.applyHostSettings(updated)
+                            }
                         },
-                        onDiagnosticsUpdated = { updated -> diagnostics = updated },
-                        onError = { msg -> error = msg },
+                        onDiagnosticsUpdated = { updated ->
+                            if (requestGuard.isCurrentHost(targetHost.id)) {
+                                diagnostics = updated
+                            }
+                        },
+                        onError = { msg ->
+                            if (requestGuard.isCurrentHost(targetHost.id)) {
+                                error = msg
+                            }
+                        },
                         onNavigate = onNavigate,
+                        isOnline = isOnline,
+                        isCurrentHost = { requestGuard.isCurrentHost(targetHost.id) },
                     )
                 }
 
@@ -9169,7 +9639,7 @@ fun HostSettingsScreen(
                             icon = KettuIcon.Trash,
                             style = KettuButtonStyle.Danger,
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !deletingAllSessions,
+                            enabled = isOnline && !deletingAllSessions,
                             onClick = { confirmRemoveAllSessions = true },
                         )
                     }
@@ -9244,12 +9714,21 @@ fun HostSettingsScreen(
             dismissLabel = KettuStrings.t("Cancel"),
             onConfirm = {
                 confirmClearUsage = false
+                if (!isOnline) return@KettuCouiDialog
+                val targetHost = host
+                val ticket = requestGuard.beginSave()
                 scope.launch {
-                    runCatching {
-                        host.client.clearUsageRecord()
+                    runCatchingActive {
+                        targetHost.client.clearUsageRecord()
+                        if (!requestGuard.isCurrentHost(ticket)) return@runCatchingActive
                         app.showToast(KettuStrings.t("Usage cleared"))
-                        usageCfg = runCatching { host.client.usageStatus() }.getOrNull()
-                    }.onFailure { error = it.words() }
+                        val refreshed = runCatchingActive { targetHost.client.usageStatus() }.getOrNull()
+                        if (requestGuard.isCurrentHost(ticket)) {
+                            usageCfg = refreshed
+                        }
+                    }.onFailure { err ->
+                        if (requestGuard.isCurrentHost(ticket)) error = err.words()
+                    }
                 }
             },
         )
@@ -9265,16 +9744,25 @@ fun HostSettingsScreen(
             dismissLabel = KettuStrings.t("Cancel"),
             onConfirm = {
                 confirmRemoveAllSessions = false
+                if (!isOnline) return@KettuCouiDialog
+                val targetHost = host
+                val ticket = requestGuard.beginSave()
                 deletingAllSessions = true
                 scope.launch {
                     try {
-                        runCatching {
-                            host.client.removeAllSessions()
-                            host.refreshAll()
-                            app.showToast(KettuStrings.t("All sessions deleted"))
-                        }.onFailure { error = it.words() }
+                        runCatchingActive {
+                            targetHost.client.removeAllSessions()
+                            targetHost.refreshAll()
+                            if (requestGuard.isCurrentHost(ticket)) {
+                                app.showToast(KettuStrings.t("All sessions deleted"))
+                            }
+                        }.onFailure { err ->
+                            if (requestGuard.isCurrentHost(ticket)) error = err.words()
+                        }
                     } finally {
-                        deletingAllSessions = false
+                        if (requestGuard.isCurrentHost(ticket)) {
+                            deletingAllSessions = false
+                        }
                     }
                 }
             },
@@ -9713,7 +10201,12 @@ internal fun HostSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (subtitle.isNullOrBlank()) 48.dp else 56.dp),
+            .heightIn(min = if (subtitle.isNullOrBlank()) 48.dp else 56.dp)
+            .kettuSwitchRow(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = onCheckedChange,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -9724,7 +10217,7 @@ internal fun HostSwitchRow(
                 Text(text = subtitle, style = KettuType.facts, color = colors.ink3)
             }
         }
-        KettuSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        KettuSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, decorative = true)
     }
 }
 

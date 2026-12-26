@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +72,7 @@ import sh.kettu.android.ui.common.rememberKeptLive
 import sh.kettu.android.ui.common.rememberKeptOpen
 import sh.kettu.android.ui.common.rememberKeptScope
 import sh.kettu.android.ui.common.rememberKeptState
+import sh.kettu.android.ui.common.sheetProtectedBody
 import sh.kettu.kit.client.completePath
 import sh.kettu.kit.client.fsMkdir
 import sh.kettu.kit.client.listDrives
@@ -552,7 +558,8 @@ private fun ProjectFolderBrowserContent(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .sheetProtectedBody(),
         ) {
             when {
                 loading -> {
@@ -584,7 +591,7 @@ private fun ProjectFolderBrowserContent(
                     }
                 }
                 atDrives -> {
-                    LazyColumn(modifier = Modifier.fillMaxWidth(), overscrollEffect = rememberCouiOverscrollEffect()) {
+                    LazyColumn(modifier = Modifier.fillMaxSize(), overscrollEffect = rememberCouiOverscrollEffect()) {
                         items(LazyListKeyUtils.deduplicateByKey(listedDrives.orEmpty()) { it }, key = { "drive:$it" }) { drive ->
                             Row(
                                 modifier = Modifier
@@ -616,7 +623,7 @@ private fun ProjectFolderBrowserContent(
                 }
                 else -> {
                     val entries = completion?.entries.orEmpty()
-                    LazyColumn(modifier = Modifier.fillMaxWidth(), overscrollEffect = rememberCouiOverscrollEffect()) {
+                    LazyColumn(modifier = Modifier.fillMaxSize(), overscrollEffect = rememberCouiOverscrollEffect()) {
                         if (!editingPath && parentPath != null) {
                             item(key = "__parent") {
                                 Row(

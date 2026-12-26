@@ -87,6 +87,7 @@ import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.SwipeRevealRow
 import sh.kettu.android.ui.common.SwipeRowAction
 import sh.kettu.android.ui.common.WorkflowSegmentedRing
+import sh.kettu.android.ui.common.collectSliceAsState
 import sh.kettu.android.ui.common.dustAnchor
 import sh.kettu.android.ui.common.popAnchor
 import sh.kettu.android.ui.common.rememberKettuHaptics
@@ -573,6 +574,9 @@ internal fun HomeNodeRow(
     val host = node.host
     val session = node.session
     val task = node.task
+    val hasChildren = node.children.isNotEmpty()
+    val foldedParents by actions.app.state.collectSliceAsState { it.foldedParents }
+    val expanded = hasChildren && isHomeNodeExpanded(node, foldedParents)
     val press = remember { MutableInteractionSource() }
     val key = when {
         session != null -> DustKey.session(host.id, session.id)
@@ -641,7 +645,42 @@ internal fun HomeNodeRow(
                 selected = selected,
                 press = press,
                 spacing = if (place == HomeNodePlace.Top) 10.dp else 9.dp,
-            ) { HomeNodeLabel(node, nowMs, place, computer) }
+            ) {
+                HomeNodeLabel(
+                    node = node,
+                    nowMs = nowMs,
+                    place = place,
+                    computer = computer,
+                    expanded = expanded,
+                    onToggleExpand = { actions.app.toggleFoldParent(node.id) },
+                )
+            }
+        }
+        if (hasChildren) {
+            HomeExpandableChildRows(
+                app = actions.app,
+                node = node,
+                expanded = expanded,
+                showComputerPlace = false,
+                online = node.hostState.isLive,
+                dustKey = key,
+                indentStart = place.leading + 27.dp,
+                indentEnd = 16.dp,
+                onNavigate = { route -> actions.open(route) },
+                onOpenSession = { targetHostId, sid ->
+                    if (targetHostId == host.id) {
+                        actions.openSession(host, sid)
+                    } else {
+                        actions.open(openChildSessionRoute(targetHostId, sid))
+                    }
+                },
+                onOpenTask = { tid -> actions.openTask(host, tid) },
+                onMarkSessionReadToggle = { s -> host.markSessionUnread(s.id, !s.isUnread) },
+                onRenameSession = { s -> actions.asks.renamingSession = host to s },
+                onArchiveSessionAll = { s -> actions.archive(host, s) },
+                onArchiveSessionOnly = { s -> archiveSessionWithUndo(actions.app, host, s, cascadeChildren = false) },
+                onDeleteSession = { s -> actions.asks.deletingSession = host to s },
+            )
         }
         if (session != null) SwarmMembers(actions, node, place)
     }
@@ -673,6 +712,8 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeNodeLabel(
     nowMs: Long,
     place: HomeNodePlace = HomeNodePlace.Project,
     computer: String? = null,
+    expanded: Boolean = false,
+    onToggleExpand: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
     val session = node.session
@@ -697,6 +738,15 @@ internal fun androidx.compose.foundation.layout.RowScope.HomeNodeLabel(
     ) {
         LineText(node.title, listText(16f), colors.ink, Modifier.weight(1f, fill = false))
         if (computer != null) LineText(computer, listText(15f), colors.faint, Modifier.widthIn(max = PlaceMaxWidth))
+        if (node.children.isNotEmpty() && onToggleExpand != null) {
+            HomeNodeExpandPill(
+                count = node.children.size,
+                expanded = expanded,
+                isTask = node.isTask,
+                compact = true,
+                onToggle = onToggleExpand,
+            )
+        }
         if (session != null && session.id in node.host.cachedNotificationChoices.muted) {
             KettuIconView(
                 KettuIcon.BellOff,

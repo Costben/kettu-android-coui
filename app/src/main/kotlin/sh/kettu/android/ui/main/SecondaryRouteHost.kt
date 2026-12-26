@@ -421,6 +421,7 @@ fun SecondaryRouteHost(
                 app = app,
                 activity = activity,
                 initialLink = route.initialLink,
+                confirmExternalLink = route.confirmExternalLink,
                 onBack = onBack,
                 onNavigate = onNavigate,
             )
@@ -467,12 +468,12 @@ fun SecondaryRouteHost(
         }
 
         is AppRoute.HostSettings -> {
-            val host = resolveHost(route.hostId)
-            if (host != null) {
-                HostSettingsScreen(app = app, host = host, onBack = onBack, onNavigate = onNavigate)
-            } else {
-                HostMissingFallback(onBack = onBack)
-            }
+            HostSettingsScreen(
+                app = app,
+                initialHostId = route.hostId,
+                onBack = onBack,
+                onNavigate = onNavigate,
+            )
         }
 
         is AppRoute.ArchivedSessions -> {

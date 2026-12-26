@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -65,6 +66,7 @@ import sh.kettu.android.ui.common.KettuFormTextField
 import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.sheetProtectedBody
 import sh.kettu.android.ui.common.ProjectIconMark
 import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.ui.common.keepsFocus
@@ -172,7 +174,9 @@ internal fun NewSessionComputerSheet(
                 )
             } else {
                 KettuCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sheetProtectedBody(),
                     cornerRadius = 16.dp,
                     padding = PaddingValues(0.dp),
                 ) {
@@ -332,6 +336,15 @@ internal fun NewSessionProjectSheet(
                 onClose = onDismiss,
             )
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .sheetProtectedBody()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             PickerSearchField(
                 query = query,
                 onQueryChange = { query = it },
@@ -549,6 +562,7 @@ internal fun NewSessionProjectSheet(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -621,6 +635,15 @@ internal fun NewSessionAgentSheet(
                 onClose = onDismiss,
             )
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .sheetProtectedBody()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             Text(
                 text = KettuStrings.t("Agents"),
                 style = KettuType.section.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
@@ -928,6 +951,7 @@ internal fun NewSessionAgentSheet(
                     )
                     KettuIconView(icon = KettuIcon.ChevronRight, size = 15.dp, tint = colors.faint)
                 }
+            }
             }
         }
     }

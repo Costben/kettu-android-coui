@@ -637,6 +637,7 @@ private fun BotDirectoryCard(
                 checked = !bot.paused,
                 enabled = isOnline,
                 onCheckedChange = { active -> onTogglePaused(!active) },
+                label = bot.name,
             )
         }
 

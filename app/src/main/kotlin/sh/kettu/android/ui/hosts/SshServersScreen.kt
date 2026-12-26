@@ -58,6 +58,7 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.tabular
+import sh.kettu.android.ui.common.BoundedFileRead
 import sh.kettu.android.ui.common.KettuCouiDialog
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
@@ -68,6 +69,7 @@ import sh.kettu.android.ui.common.KettuSegmentedControl
 import sh.kettu.android.ui.common.KettuSwitch
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.ModalBottomSheet
+import sh.kettu.android.ui.common.readPickedUriBounded
 import sh.kettu.kit.client.deleteSshCredential
 import sh.kettu.kit.client.deleteSshServers
 import sh.kettu.kit.client.exportSshAudit
@@ -105,6 +107,9 @@ import java.util.Date
 import java.util.Locale
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import sh.kettu.android.ui.common.kettuCouiVerticalScroll
+
+/** Maximum size accepted when loading a local SSH private key file (matches desktop 64 KiB cap). */
+internal const val SSH_KEY_FILE_MAX_BYTES: Int = 64 * 1024
 
 private sealed class SshSubView {
     data object Root : SshSubView()
@@ -1327,10 +1332,26 @@ private fun SshCredentialsSubPage(
         val keyFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 scope.launch {
-                    val text = withContext(Dispatchers.IO) {
-                        runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() }.getOrNull()
+                    val readResult = withContext(Dispatchers.IO) {
+                        readPickedUriBounded(
+                            context = context,
+                            uri = uri,
+                            maxBytes = SSH_KEY_FILE_MAX_BYTES,
+                            fallbackName = "id_key",
+                        )
                     }
-                    if (!text.isNullOrBlank()) privateKey = text
+                    when (readResult) {
+                        is BoundedFileRead.Ok -> {
+                            val text = readResult.bytes.toString(Charsets.UTF_8)
+                            if (text.isNotBlank()) privateKey = text
+                        }
+                        is BoundedFileRead.TooLarge -> {
+                            app.showToast(KettuStrings.t("File is too large"))
+                        }
+                        is BoundedFileRead.Unreadable -> {
+                            app.showToast(KettuStrings.t("Failed to read selected file"))
+                        }
+                    }
                 }
             }
         }

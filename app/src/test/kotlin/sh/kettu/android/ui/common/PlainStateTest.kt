@@ -20,8 +20,9 @@ class PlainStateTest {
         "HomeSessionActions.kt" to "work",
         "HomeScreen.kt" to "nowMs height",
         "HomeRows.kt" to "chatsMiddle row",
+        "HomeChildRows.kt" to "menuEverOpened",
         "ComputerDrawer.kt" to "now",
-        "AnswerPause.kt" to "ended",
+        "AnswerPause.kt" to "ended tick",
         "NewSessionScreen.kt" to "savedDraftId",
         // Closed by a touch anywhere, as a scroll would.
         "ArchivedSessionsScreen.kt" to "openedSwipeKey",

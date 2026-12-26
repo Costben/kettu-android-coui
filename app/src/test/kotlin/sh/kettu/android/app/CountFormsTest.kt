@@ -74,7 +74,7 @@ class CountFormsTest {
     @Test
     fun `every form reads as its own text for several`() {
         // These keys are singular, or bend the word themselves.
-        val singular = setOf("%lld Bot", "%lld session", "%lld routine", "%lld workflow", "^[%lld running](inflect: true)")
+        val singular = setOf("%lld Bot", "%lld Bot working", "%lld session", "%lld routine", "%lld workflow", "^[%lld running](inflect: true)")
         val words = Regex("""\{([^{}|]*)\|([^{}|]*)\}""")
         COUNT_FORMS.filterKeys { it !in singular }.forEach { (key, form) ->
             assertEquals(KettuStrings.t(key), words.replace(form) { it.groupValues[2] })

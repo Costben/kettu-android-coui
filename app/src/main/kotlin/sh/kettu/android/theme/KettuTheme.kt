@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -49,6 +50,7 @@ import sh.kettu.android.ui.common.KettuPressIndication
 import sh.kettu.kit.model.KettuColorModePolicy
 import sh.kettu.kit.model.KettuColorModePreference
 import sh.kettu.kit.model.KettuResolvedRadii
+import kotlin.math.roundToInt
 
 /** In-app appearance mode (follow system, light, or dark). */
 enum class AppearanceMode(val key: String) {
@@ -102,6 +104,31 @@ enum class DisplayScaleStep(val index: Int, val scale: Float, val percentLabel: 
     }
 }
 
+internal const val MIN_EFFECTIVE_FONT_SCALE: Float = 0.75f
+internal const val MAX_MULTIPLIED_FONT_SCALE: Float = 2.35f
+
+/**
+ * Multiplies the OS [systemFontScale] by the chosen in-app [TextSizeStep] factor instead of
+ * replacing it with an absolute value.
+ *
+ * - Default system font scale (`1.0f`) keeps every step (`0.85..1.30`) identical across upgrades.
+ * - Large system scales (e.g. `2.0f`) scale proportionally while staying within readable and
+ *   layout-safe bounds (`[MIN_EFFECTIVE_FONT_SCALE, max(base, MAX_MULTIPLIED_FONT_SCALE)]`).
+ */
+internal fun resolveEffectiveFontScale(
+    systemFontScale: Float,
+    step: TextSizeStep?,
+): Float {
+    val base = systemFontScale.takeIf { it.isFinite() && it > 0f } ?: 1.0f
+    if (step == null) return base
+    val upperBound = maxOf(base, MAX_MULTIPLIED_FONT_SCALE)
+    return (base * step.scale).coerceIn(MIN_EFFECTIVE_FONT_SCALE, upperBound)
+}
+
+internal fun displayedTextSizePercent(
+    systemFontScale: Float,
+    step: TextSizeStep?,
+): Int = (resolveEffectiveFontScale(systemFontScale, step) * 100f).roundToInt()
 @OptIn(ExperimentalTextApi::class)
 val KettuMonoFont = FontFamily(
     Font(
@@ -519,13 +546,13 @@ fun KettuTheme(
         buildCouiTypography(kettuTypography, activeFonts)
     }
 
-    // Text size and in-app DPI scale stay controlled by the user's Appearance settings; themes never override them.
+    // Text size multiplies the OS font scale and in-app DPI scale adjusts density; themes never override them.
     val currentDensity = LocalDensity.current
-    val effectiveDensity = if (textSizeStep != null || displayScaleStep != null) {
-        Density(
-            density = currentDensity.density * (displayScaleStep?.scale ?: 1f),
-            fontScale = textSizeStep?.scale ?: currentDensity.fontScale,
-        )
+    val systemFontScale = LocalConfiguration.current.fontScale
+    val effectiveFontScale = resolveEffectiveFontScale(systemFontScale, textSizeStep)
+    val effectiveDensityValue = currentDensity.density * (displayScaleStep?.scale ?: 1f)
+    val effectiveDensity = if (effectiveFontScale != currentDensity.fontScale || displayScaleStep != null) {
+        Density(density = effectiveDensityValue, fontScale = effectiveFontScale)
     } else {
         currentDensity
     }

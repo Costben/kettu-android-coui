@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.ui.common.KettuCouiDialog
@@ -66,10 +65,10 @@ fun ProjectRemovalDialog(
     host: HostModel,
     project: Project?,
     onDismiss: () -> Unit,
+    isOriginStillShowing: () -> Boolean = { true },
     onRemoved: () -> Unit = {},
 ) {
     if (project == null) return
-    val scope = rememberKeptScope()
     var stopping by remember(host.id, project.path) { mutableStateOf<List<RunningWork>>(emptyList()) }
     var ready by remember(host.id, project.path) { mutableStateOf(false) }
 
@@ -94,11 +93,11 @@ fun ProjectRemovalDialog(
         confirmDestructive = true,
         onConfirm = {
             onDismiss()
-            scope.launch {
-                host.removeProject(project.path)
-                    .onSuccess { onRemoved() }
-                    .onFailure { host.reportActionError(it) }
-            }
+            host.removeProjectAsync(
+                path = project.path,
+                isOriginStillShowing = isOriginStillShowing,
+                onRemoved = onRemoved,
+            )
         },
     )
 }

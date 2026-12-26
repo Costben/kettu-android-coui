@@ -51,6 +51,7 @@ import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.ModalBottomSheet
 import sh.kettu.android.ui.projects.ProjectRpcActions
 import sh.kettu.kit.client.gitChanges
@@ -264,6 +265,7 @@ private fun Others(count: Int, stop: Boolean, onStop: (Boolean) -> Unit, removab
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .kettuSwitchRow(checked = stop, onCheckedChange = onStop)
             .padding(start = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -276,7 +278,7 @@ private fun Others(count: Int, stop: Boolean, onStop: (Boolean) -> Unit, removab
             color = colors.ink,
             modifier = Modifier.weight(1f),
         )
-        KettuSwitch(checked = stop, onCheckedChange = onStop)
+        KettuSwitch(checked = stop, onCheckedChange = onStop, decorative = true)
     }
 }
 

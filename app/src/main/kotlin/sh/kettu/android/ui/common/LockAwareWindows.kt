@@ -14,6 +14,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,24 +50,35 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -92,10 +105,12 @@ import com.itos.coui.sheet.CouiSheetButton
 import com.itos.coui.sheet.CouiSheetDefaults
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.system.AppLockCover
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
+import kotlin.math.abs
 
 // Sheets, dialogs and menus are windows of their own, above the cover drawn over the content, so
 // the app uses these instead of Material's and Compose's: each is out of sight and out of reach
@@ -212,10 +227,12 @@ private fun View.addAndRemoveWindow() {
 @Composable
 fun KettuSheetDragHandle(modifier: Modifier = Modifier) {
     val colors = Palette.colors
+    val closeLabel = KettuStrings.t("Close")
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 6.dp),
+            .semantics { contentDescription = closeLabel }
+            .padding(top = 10.dp, bottom = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -226,6 +243,89 @@ fun KettuSheetDragHandle(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/**
+ * Shared nested-scroll barrier placed inside [ModalBottomSheet] so downward scroll overscroll
+ * and residual downward fling velocity from any scrollable list (`LazyColumn`, `LazyVerticalGrid`,
+ * `verticalScroll`) never propagate up to Material 3's sheet drag-to-dismiss connection.
+ *
+ * - Upward scroll (`available.y < 0`) is left untouched so partially expanded sheets can expand.
+ * - Horizontal scroll/fling (`x`) is left untouched so pagers and horizontal strips work normally.
+ * - Direct vertical drags started on the top drag handle or a non-scrollable header/title row
+ *   still drag and dismiss the sheet via Material 3's sheet draggable.
+ */
+internal object SheetScrollDismissBarrier : NestedScrollConnection {
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = if (available.y > 0f) Offset(0f, available.y) else Offset.Zero
+
+    override suspend fun onPostFling(
+        consumed: Velocity,
+        available: Velocity,
+    ): Velocity = if (available.y > 0f) Velocity(0f, available.y) else Velocity.Zero
+}
+
+internal enum class SheetBodyDragDecision {
+    UNDECIDED,
+    CONSUME_VERTICAL,
+    RELEASE_HORIZONTAL,
+}
+
+internal fun decideSheetBodyDrag(
+    totalDx: Float,
+    totalDy: Float,
+    touchSlop: Float,
+): SheetBodyDragDecision {
+    val absX = abs(totalDx)
+    val absY = abs(totalDy)
+    return when {
+        absY >= touchSlop && absY >= absX -> SheetBodyDragDecision.CONSUME_VERTICAL
+        absX >= touchSlop && absX > absY -> SheetBodyDragDecision.RELEASE_HORIZONTAL
+        else -> SheetBodyDragDecision.UNDECIDED
+    }
+}
+
+/**
+ * Protects a bottom sheet's list/body container so vertical drags or flings started inside it
+ * never drag or dismiss the enclosing [ModalBottomSheet] — even when the list is short, empty,
+ * or loading and exposes non-scrollable space below the items.
+ *
+ * Descendant scrollables (`LazyColumn`, `verticalScroll`, `horizontalScroll`) run first in
+ * [PointerEventPass.Main] and continue scrolling normally; taps, clicks, long-presses, and
+ * horizontal drags are never consumed. Only dragging from the sheet's top drag handle or header
+ * dismisses the sheet.
+ */
+fun Modifier.sheetProtectedBody(): Modifier = this
+    .nestedScroll(SheetScrollDismissBarrier)
+    .pointerInput(Unit) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var lockedVertical = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                if (change.isConsumed) {
+                    // A descendant (scrollable list, slider, text selection) already claimed it.
+                    break
+                }
+                if (!lockedVertical) {
+                    val total = change.position - down.position
+                    when (decideSheetBodyDrag(total.x, total.y, touchSlop)) {
+                        SheetBodyDragDecision.CONSUME_VERTICAL -> lockedVertical = true
+                        SheetBodyDragDecision.RELEASE_HORIZONTAL -> break
+                        SheetBodyDragDecision.UNDECIDED -> Unit
+                    }
+                }
+                if (lockedVertical) {
+                    change.consume()
+                }
+            }
+        }
+    }
 
 /**
  * Computes the top breathing clearance (in dp) applied to every [ModalBottomSheet] so tall sheets
@@ -391,7 +491,6 @@ fun ModalBottomSheet(
         }
         return
     }
-
     val visibleState = remember { mutableStateOf(true) }
     var dismissing by remember { mutableStateOf(false) }
     val latestOnDismiss by rememberUpdatedState(onDismissRequest)
@@ -454,7 +553,12 @@ fun ModalBottomSheet(
             LocalInsideCouiTopAppBarSurface provides false,
             LocalCouiContentBackdrop provides null,
         ) {
-            content()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .nestedScroll(SheetScrollDismissBarrier),
+                content = content,
+            )
         }
     }
 }

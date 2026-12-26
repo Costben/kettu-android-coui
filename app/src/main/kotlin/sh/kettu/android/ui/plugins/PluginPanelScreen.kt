@@ -71,6 +71,7 @@ import sh.kettu.android.ui.common.KettuGlassStyle
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.KettuMarkdown
 import sh.kettu.android.ui.common.KettuSwitch
+import sh.kettu.android.ui.common.kettuSwitchRow
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.ui.common.kettuGlass
@@ -815,9 +816,15 @@ private fun PluginFormViewBody(
             when (field.type) {
                 "switch" -> {
                     val checked = (current as? PluginFormValue.BoolVal)?.value ?: false
+                    val onToggleField: (Boolean) -> Unit = { values[field.key] = PluginFormValue.BoolVal(it) }
                     KettuCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .kettuSwitchRow(
+                                    checked = checked,
+                                    onCheckedChange = onToggleField,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -827,7 +834,8 @@ private fun PluginFormViewBody(
                             }
                             KettuSwitch(
                                 checked = checked,
-                                onCheckedChange = { values[field.key] = PluginFormValue.BoolVal(it) },
+                                onCheckedChange = onToggleField,
+                                decorative = true,
                             )
                         }
                     }
