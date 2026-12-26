@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +32,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -385,6 +389,11 @@ fun ModalBottomSheet(
     val isWideTabletSheet = sheetMaxWidth != Dp.Unspecified && sheetMaxWidth > CouiSheetDefaults.maxWidth
 
     if (isWideTabletSheet) {
+        val statusAndCutoutTop = WindowInsets.statusBars
+            .union(WindowInsets.displayCutout)
+            .asPaddingValues()
+            .calculateTopPadding()
+        val topClearance = computeSheetTopClearanceDp(statusAndCutoutTop.value).dp
         val enterProgress = remember { Animatable(0f) }
         LaunchedEffect(Unit) {
             enterProgress.animateTo(
@@ -452,6 +461,7 @@ fun ModalBottomSheet(
                 )
                 Box(
                     modifier = Modifier
+                        .padding(top = topClearance)
                         .padding(horizontal = 16.dp)
                         .widthIn(max = sheetMaxWidth)
                         .fillMaxWidth()
@@ -483,7 +493,12 @@ fun ModalBottomSheet(
                             LocalInsideCouiTopAppBarSurface provides false,
                             LocalCouiContentBackdrop provides null,
                         ) {
-                            content()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .nestedScroll(SheetScrollDismissBarrier),
+                                content = content,
+                            )
                         }
                     }
                 }

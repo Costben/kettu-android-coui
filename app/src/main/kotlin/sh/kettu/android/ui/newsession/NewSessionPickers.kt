@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -325,9 +324,7 @@ internal fun NewSessionProjectSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .navigationBarsPadding()
-                .kettuCouiVerticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SheetHeaderRow(
@@ -341,7 +338,7 @@ internal fun NewSessionProjectSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .sheetProtectedBody()
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -624,9 +621,7 @@ internal fun NewSessionAgentSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .kettuCouiVerticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SheetHeaderRow(
@@ -640,7 +635,7 @@ internal fun NewSessionAgentSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .sheetProtectedBody()
-                    .verticalScroll(rememberScrollState())
+                    .kettuCouiVerticalScroll(rememberScrollState())
                     .padding(bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
