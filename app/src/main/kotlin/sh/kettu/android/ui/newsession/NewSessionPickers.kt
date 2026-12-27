@@ -759,18 +759,24 @@ internal fun NewSessionAgentSheet(
                             }
                         }
 
-                        if (ringGroups.isNotEmpty()) {
-                            AgentLimitRings(
-                                ringGroups = ringGroups,
-                                showRemaining = planDisplayMode.showsRemaining,
-                            )
-                        }
+                        val showSelectedCheck = isSelected && !isBusy && !needsSignIn && !isOutdated && !isTurnedOff && !isNotInstalled
 
                         if (isUsable && status.id == configuredDefaultAgentId && !needsSignIn) {
                             KettuTag(
                                 text = KettuStrings.t("Default"),
                                 color = colors.ink3,
                                 background = colors.subtle,
+                            )
+                        }
+
+                        if (showSelectedCheck) {
+                            KettuIconView(icon = KettuIcon.Check, size = 17.dp, tint = colors.control)
+                        }
+
+                        if (ringGroups.isNotEmpty()) {
+                            AgentLimitRings(
+                                ringGroups = ringGroups,
+                                showRemaining = planDisplayMode.showsRemaining,
                             )
                         }
 
@@ -841,9 +847,6 @@ internal fun NewSessionAgentSheet(
                                         }
                                     },
                                 )
-                            }
-                            isSelected -> {
-                                KettuIconView(icon = KettuIcon.Check, size = 17.dp, tint = colors.control)
                             }
                         }
                     }

@@ -1760,19 +1760,14 @@ fun ModelPickerSheet(
                                                 )
                                             }
                                         }
+                                        if (isCurrent) {
+                                            KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.control)
+                                        }
                                         if (ringGroups.isNotEmpty()) {
                                             AgentLimitRings(
                                                 ringGroups = ringGroups,
                                                 showRemaining = planDisplayMode.showsRemaining,
                                             )
-                                        }
-                                        Box(
-                                            modifier = Modifier.width(16.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (isCurrent) {
-                                                KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.control)
-                                            }
                                         }
                                     }
                                 }
