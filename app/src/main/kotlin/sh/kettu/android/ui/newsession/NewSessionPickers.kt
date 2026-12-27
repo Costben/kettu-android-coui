@@ -26,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -73,7 +74,9 @@ import sh.kettu.android.ui.common.rememberKept
 import sh.kettu.android.ui.common.rememberKeptOpen
 import sh.kettu.android.ui.common.rememberKeptScope
 import sh.kettu.android.ui.common.rememberKeptState
+import sh.kettu.android.ui.composer.AgentLimitRings
 import sh.kettu.android.ui.composer.PluginMentionGroup
+import sh.kettu.android.ui.composer.agentLimitRingGroups
 import sh.kettu.android.ui.main.pickerConnection
 import sh.kettu.android.ui.projects.ProjectRpcActions
 import sh.kettu.kit.client.installAgent
@@ -84,6 +87,7 @@ import sh.kettu.kit.model.BranchName
 import sh.kettu.kit.model.CommandOrigin
 import sh.kettu.kit.model.GitStatus
 import sh.kettu.kit.model.KettuRole
+import sh.kettu.kit.model.PlanLimitDisplayMode
 import sh.kettu.kit.model.PluginMentionItem
 import sh.kettu.kit.model.Project
 import sh.kettu.kit.model.ProjectWorktreeSettings
@@ -587,6 +591,7 @@ internal fun NewSessionAgentSheet(
     val colors = Palette.colors
     val scope = rememberKeptScope()
     val busyAgents = rememberKept("busy:${host.id}") { mutableStateMapOf<String, Boolean>() }
+    val planDisplayMode = host.app?.state?.collectAsState()?.value?.planLimitDisplayMode ?: PlanLimitDisplayMode.USED
 
     val usableAgents = remember(hostState.agents) { hostState.agents.menuAgents() }
     val configuredDefaultAgentId = remember(
@@ -651,6 +656,7 @@ internal fun NewSessionAgentSheet(
                 cornerRadius = 16.dp,
                 padding = PaddingValues(0.dp),
             ) {
+                val nowMs = System.currentTimeMillis().toDouble()
                 allListed.forEachIndexed { idx, status ->
                     if (idx > 0) {
                         HorizontalDivider(
@@ -682,6 +688,11 @@ internal fun NewSessionAgentSheet(
                     val usageTag = if (isUsable && !needsSignIn && !officialDisabled) {
                         NewSessionAgentFormat.usageWarningTag(status)
                     } else null
+                    val ringGroups = if (isUsable && !needsSignIn && !officialDisabled && !isBusy) {
+                        agentLimitRingGroups(status.limits, nowMs)
+                    } else {
+                        emptyList()
+                    }
 
                     Row(
                         modifier = Modifier
@@ -746,6 +757,13 @@ internal fun NewSessionAgentSheet(
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
+                        }
+
+                        if (ringGroups.isNotEmpty()) {
+                            AgentLimitRings(
+                                ringGroups = ringGroups,
+                                showRemaining = planDisplayMode.showsRemaining,
+                            )
                         }
 
                         if (isUsable && status.id == configuredDefaultAgentId && !needsSignIn) {

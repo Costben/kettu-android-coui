@@ -460,6 +460,7 @@ fun ModelPickerSheet(
     val haptics = rememberKettuHaptics()
     val density = LocalDensity.current
     val hostState by host.state.collectAsState()
+    val planDisplayMode = host.app?.state?.collectAsState()?.value?.planLimitDisplayMode ?: PlanLimitDisplayMode.USED
 
     var level by rememberKeptState("models-level") { ModelPickerLevel.Main }
     var searchQuery by rememberKeptState("models") { "" }
@@ -1669,6 +1670,11 @@ fun ModelPickerSheet(
                                     val itemOfficialDisabled = hostState.isOfficialDisabled(item.id)
                                     val itemHasBoundProviders = hostState.boundProviders(item.id).isNotEmpty()
                                     val tightest = if (itemOfficialDisabled) null else item.limits.tightest(nowMs)
+                                    val ringGroups = if (itemOfficialDisabled) {
+                                        emptyList()
+                                    } else {
+                                        agentLimitRingGroups(item.limits, nowMs)
+                                    }
                                     val warnTag: Pair<String, Boolean>? = when {
                                         itemOfficialDisabled && !itemHasBoundProviders ->
                                             KettuStrings.t("No sources") to false
@@ -1754,8 +1760,19 @@ fun ModelPickerSheet(
                                                 )
                                             }
                                         }
-                                        if (isCurrent) {
-                                            KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.control)
+                                        if (ringGroups.isNotEmpty()) {
+                                            AgentLimitRings(
+                                                ringGroups = ringGroups,
+                                                showRemaining = planDisplayMode.showsRemaining,
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier.width(16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (isCurrent) {
+                                                KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.control)
+                                            }
                                         }
                                     }
                                 }
@@ -1768,6 +1785,46 @@ fun ModelPickerSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun AgentLimitRings(
+    ringGroups: List<List<Float>>,
+    showRemaining: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (ringGroups.isEmpty()) return
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        ringGroups.forEach { ratios ->
+            ConcentricLimitRings(
+                ratios = ratios,
+                size = 22.dp,
+                strokeWidth = 2.2.dp,
+                ringGap = 1.8.dp,
+                showRemaining = showRemaining,
+            )
+        }
+    }
+}
+
+internal fun agentLimitRingGroups(limits: List<PlanLimit>, nowMs: Double): List<List<Float>> {
+    val groups = limits.cardGroups(nowMs)
+    if (groups.isEmpty()) return emptyList()
+    val selectedGroups = if (groups.usesModelGroupPresentation()) {
+        groups.take(3)
+    } else {
+        listOf(groups.first())
+    }
+    return selectedGroups.mapNotNull { group ->
+        val ratios = group.windows.take(2).map { w ->
+            if (w.reached) 1f else (w.percent.coerceIn(0, 100) / 100f)
+        }
+        ratios.takeIf { it.isNotEmpty() }
     }
 }
 

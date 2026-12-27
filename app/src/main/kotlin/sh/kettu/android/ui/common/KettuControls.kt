@@ -687,13 +687,14 @@ fun ConcentricLimitRings(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     strokeWidth: Dp = 4.5.dp,
+    ringGap: Dp = 2.5.dp,
     showRemaining: Boolean = false,
 ) {
     val colors = Palette.colors
     val safeRatios = if (ratios.isEmpty()) listOf(0f) else ratios.take(4)
     Canvas(modifier = modifier.size(size)) {
         val sw = strokeWidth.toPx()
-        val gap = 2.5.dp.toPx()
+        val gap = ringGap.toPx()
         safeRatios.forEachIndexed { idx, raw ->
             val used = raw.coerceIn(0f, 1f)
             val display = if (showRemaining) (1f - used).coerceIn(0f, 1f) else used
