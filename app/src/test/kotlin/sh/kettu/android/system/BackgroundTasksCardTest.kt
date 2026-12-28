@@ -61,9 +61,9 @@ class BackgroundTasksCardTest {
         assertEquals(BackgroundWords.replied(2), content.body)
         assertFalse(showsLiveClock(waiting))
 
-        // Long after the reply it still waits, and is done when the last task ends.
+        // Long after the reply it still waits, and collapses to IDLE when the last task ends.
         assertEquals(LiveUpdatePhase.BACKGROUND, reduce(replied(tasks = 1), at = 600_000L).phase)
-        assertEquals(LiveUpdatePhase.DONE, reduce(replied(tasks = 0), at = 601_000L).phase)
+        assertEquals(LiveUpdatePhase.IDLE, reduce(replied(tasks = 0), at = 601_000L).phase)
     }
 
     @Test
@@ -114,10 +114,9 @@ class BackgroundTasksCardTest {
     }
 
     @Test
-    fun `a done card that was put away stays away when its reply is told again`() {
+    fun `a completed turn collapses to idle and stays away when its reply is told again`() {
         reduce(running, at = 2_000L)
-        assertEquals(LiveUpdatePhase.DONE, reduce(replied(tasks = 0), at = 6_000L).phase)
-        reducer.dismissTransient("h:s")
+        assertEquals(LiveUpdatePhase.IDLE, reduce(replied(tasks = 0), at = 6_000L).phase)
         assertEquals(LiveUpdatePhase.IDLE, reduce(replied(tasks = 1), at = 7_000L).phase)
         assertFalse(reducer.hasBackgroundCard(replied(tasks = 1)))
         assertTrue(reducer.hasBackgroundCard(replied(tasks = 1, endedAt = 9_000.0)))
@@ -139,7 +138,7 @@ class BackgroundTasksCardTest {
 
         // Much later it still does not claim to be done, until the computer says so.
         assertTrue(reduce(replied(tasks = 2), at = 90_000_000L, released = setOf("h")).lastKnown)
-        assertEquals(LiveUpdatePhase.DONE, reduce(replied(tasks = 0), at = 90_001_000L, foreground = true).phase)
+        assertEquals(LiveUpdatePhase.IDLE, reduce(replied(tasks = 0), at = 90_001_000L, foreground = true).phase)
     }
 
     @Test

@@ -132,7 +132,7 @@ class LiveUpdateReducerTest {
     }
 
     @Test
-    fun `foreground suppression still suppresses transient DONE cards when session is viewed`() {
+    fun `normal turn completion collapses the live update to idle in foreground and background`() {
         val reducer = LiveUpdateReducer()
         val runningViewed = snapshot(
             sessionId = "s-1",
@@ -161,7 +161,7 @@ class LiveUpdateReducerTest {
         )
         assertEquals(LiveUpdatePhase.IDLE, afterFinish.phase)
 
-        // Finishing in background enters transient DONE, and opening the session in foreground clears it.
+        // Finishing in background also collapses to IDLE so only the standard TURN_ENDED notification shows.
         val runningBg = snapshot(
             sessionId = "s-2",
             title = "Migrate DB",
@@ -184,15 +184,60 @@ class LiveUpdateReducerTest {
             showLockScreenDetails = true,
             nowMs = 6_500L,
         )
-        assertEquals(LiveUpdatePhase.DONE, doneState.phase)
+        assertEquals(LiveUpdatePhase.IDLE, doneState.phase)
+    }
 
-        val clearedOnOpen = reducer.reduce(
-            sessions = listOf(finishedBg.copy(isShowingInForeground = true)),
-            appInForeground = true,
-            showLockScreenDetails = true,
-            nowMs = 7_000L,
+    @Test
+    fun `error turn completion still shows transient error card in background`() {
+        val reducer = LiveUpdateReducer()
+        val runningBg = snapshot(
+            sessionId = "s-err",
+            title = "Deploy prod",
+            turnStartedAtMs = 1_000L,
+            isShowingInForeground = false,
         )
-        assertEquals(LiveUpdatePhase.IDLE, clearedOnOpen.phase)
+        reducer.reduce(
+            sessions = listOf(runningBg),
+            appInForeground = false,
+            showLockScreenDetails = true,
+            nowMs = 2_000L,
+        )
+        val failedBg = runningBg.copy(
+            status = SessionStatus.FAILED,
+            lastTurn = LastTurn(reason = LastTurn.Reason.FAILED, endedAt = 3_000.0, error = "Build failed"),
+        )
+        val errorState = reducer.reduce(
+            sessions = listOf(failedBg),
+            appInForeground = false,
+            showLockScreenDetails = true,
+            nowMs = 3_500L,
+        )
+        assertEquals(LiveUpdatePhase.ERROR, errorState.phase)
+        assertEquals("Build failed", errorState.leadError)
+    }
+
+    @Test
+    fun `missing active session collapses to idle without posting a done card`() {
+        val reducer = LiveUpdateReducer()
+        val runningBg = snapshot(
+            sessionId = "s-gone",
+            title = "Workflow step",
+            turnStartedAtMs = 1_000L,
+            isShowingInForeground = false,
+        )
+        reducer.reduce(
+            sessions = listOf(runningBg),
+            appInForeground = false,
+            showLockScreenDetails = true,
+            nowMs = 2_000L,
+        )
+        val afterRemoval = reducer.reduce(
+            sessions = emptyList(),
+            appInForeground = false,
+            showLockScreenDetails = true,
+            nowMs = 3_000L,
+        )
+        assertEquals(LiveUpdatePhase.IDLE, afterRemoval.phase)
     }
 
     @Test
@@ -318,7 +363,7 @@ class LiveUpdateReducerTest {
             showLockScreenDetails = true,
             nowMs = 3_500L,
         )
-        assertEquals(LiveUpdatePhase.DONE, finished.phase)
-        assertEquals(PlanProgress(done = 6, total = 6), finished.leadPlan)
+        assertEquals(LiveUpdatePhase.IDLE, finished.phase)
+        assertNull(finished.leadPlan)
     }
 }

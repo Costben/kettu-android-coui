@@ -727,8 +727,8 @@ class LiveUpdatesControllerTest {
             assertEquals("Working…", content.body)
         }
 
-        // 6/6 finished in DONE phase -> Done chip and explicit Completed 6/6 steps summary.
-        val doneState = reducer.reduce(
+        // 6/6 finished transitions the reducer to IDLE so no duplicate DONE notification is posted.
+        val afterFinish = reducer.reduce(
             sessions = listOf(
                 LiveSessionSnapshot(
                     hostId = "host-1",
@@ -747,7 +747,20 @@ class LiveUpdatesControllerTest {
             showLockScreenDetails = true,
             nowMs = 11_500L,
         )
-        assertEquals(LiveUpdatePhase.DONE, doneState.phase)
+        assertEquals(LiveUpdatePhase.IDLE, afterFinish.phase)
+
+        // Pure DONE rendering helpers remain consistent for preview / explicit DONE states.
+        val doneState = LiveUpdateState(
+            phase = LiveUpdatePhase.DONE,
+            leadKey = "host-1:s-plan",
+            leadHostId = "host-1",
+            leadHostName = "MacBook Pro",
+            leadSessionId = "s-plan",
+            leadAgentId = "codex~main",
+            leadAgentName = "Codex",
+            leadTitle = "Export pipeline verification",
+            leadPlan = PlanProgress(done = 6, total = 6),
+        )
         assertEquals(LiveTerminalBarSpec.FullSuccess, resolveTerminalProgressBarSpec(doneState))
         withLocale("en") {
             val content = buildLiveUpdateContent(doneState, nowMs = 11_500L)

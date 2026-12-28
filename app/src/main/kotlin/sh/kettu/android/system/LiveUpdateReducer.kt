@@ -417,9 +417,7 @@ class LiveUpdateReducer {
         val planItems: List<PlanItem>,
         val hostOnline: Boolean,
         val hostDetailsAllowed: Boolean,
-        /** 曾活跃会话从快照列表中消失后生成的 DONE 瞬态，允许在 TTL 内保留而不被立即裁剪。 */
-        val allowMissingSession: Boolean = false,
-        /** 曾活跃会话因归档离场生成的 DONE/ERROR 瞬态，允许在 TTL 内跳过 archived 过滤。 */
+        /** 曾活跃会话因归档离场生成的 ERROR 瞬态，允许在 TTL 内跳过 archived 过滤。 */
         val allowArchivedSession: Boolean = false,
     ) {
         val terminalId: String get() = terminalKey.removePrefix("$key:")
@@ -460,12 +458,8 @@ class LiveUpdateReducer {
             val prev = trackedActive[key] ?: continue
             val current = byKey[key]
             if (current == null) {
-                // 曾经活跃的会话从快照列表消失（例如 workflow 步骤完成被归档移出）：按 DONE 瞬态收口，避免静默残留。
+                // Previously active session disappeared (e.g., workflow step archived out): collapse without a duplicate DONE card.
                 trackedActive.remove(key)
-                val candidate = buildMissingSessionDoneTransition(prev, appInForeground, nowMs)
-                if (candidate != null) {
-                    newestTransition = pickPreferredTransition(newestTransition, candidate)
-                }
                 continue
             }
             if (!current.hasLiveSnapshot) {
@@ -521,7 +515,7 @@ class LiveUpdateReducer {
             transient = newestTransition
         }
 
-        // 清理已消失会话的辅助缓存（保留刚为消失活跃会话生成的 DONE 瞬态，直至其 30s TTL 到期或手动销卡）。
+        // Prune auxiliary caches for removed sessions.
         pruneRemovedAuxState(byKey.keys)
 
         // 2. 收集当前全部有效且新鲜未超时的活跃会话（WAITING + RUNNING）。
@@ -1017,7 +1011,7 @@ class LiveUpdateReducer {
             stickyLeadKey = null
         }
         val currentTransient = transient
-        if (currentTransient != null && !currentTransient.allowMissingSession && currentTransient.key !in presentKeys) {
+        if (currentTransient != null && currentTransient.key !in presentKeys) {
             transient = null
         }
     }
@@ -1056,7 +1050,14 @@ class LiveUpdateReducer {
         }
 
         val isError = isTerminalError(current)
-        val allowedByHost = if (isError) current.choices.errors else current.choices.turnEnded
+        if (!isError) {
+            // Normal turn completion collapses the Live Update so only the standard TURN_ENDED notification is posted.
+            val endedAt = current.lastTurn?.endedAt?.toLong()?.takeIf { it > 0L } ?: nowMs
+            dismissedTerminals[key] = terminalId(endedAt, current.lastTurn?.reason)
+            recordCompletedPlanIfFull(key, current.plan, digests[key]?.planItems.orEmpty(), prev.turnStartedAtMs)
+            return null
+        }
+        val allowedByHost = current.choices.errors
         if (!allowedByHost) {
             return null
         }
@@ -1067,8 +1068,8 @@ class LiveUpdateReducer {
             return null
         }
 
-        val phase = if (isError) LiveUpdatePhase.ERROR else LiveUpdatePhase.DONE
-        val ttl = if (isError) ERROR_TTL_MS else DONE_TTL_MS
+        val phase = LiveUpdatePhase.ERROR
+        val ttl = ERROR_TTL_MS
         val digest = digests[key]
         val planItems = digest?.planItems.orEmpty()
         val showCompletedPlan = shouldShowPlanOnTerminal(key, current.plan, planItems, prev.turnStartedAtMs)
@@ -1097,45 +1098,6 @@ class LiveUpdateReducer {
             hostOnline = current.hostOnline,
             hostDetailsAllowed = current.choices.details,
             allowArchivedSession = allowArchivedSession,
-        )
-    }
-
-    /** 为突然从列表消失的曾活跃会话构造 DONE 自动退场瞬态，防止卡片静默滞留。 */
-    private fun buildMissingSessionDoneTransition(
-        prev: TrackedActive,
-        appInForeground: Boolean,
-        nowMs: Long,
-    ): TransientRecord? {
-        if (!prev.hostOnline || !prev.choices.turnEnded) return null
-        if (appInForeground && prev.wasShowingInForeground) return null
-
-        val tId = terminalId(nowMs, LastTurn.Reason.END_TURN)
-        if (dismissedTerminals[prev.key] == tId) return null
-
-        val showPlan = prev.planCompleted && prev.plan != null && prev.plan.total > 0
-        return TransientRecord(
-            phase = LiveUpdatePhase.DONE,
-            key = prev.key,
-            hostId = prev.hostId,
-            hostName = prev.hostName,
-            sessionId = prev.sessionId,
-            agentId = prev.agentId,
-            agentName = prev.agentName,
-            title = prev.title,
-            description = prev.description,
-            error = null,
-            limitLabel = null,
-            limitResetsAtMs = null,
-            startedAtMs = prev.startedAtMs,
-            endedAtMs = nowMs,
-            expiresAtMs = nowMs + DONE_TTL_MS,
-            promptTurnKey = "${prev.key}:${buildActiveTurnKey(prev.turnStartedAtMs)}",
-            terminalKey = "${prev.key}:$tId",
-            plan = if (showPlan) prev.plan else null,
-            planItems = emptyList(),
-            hostOnline = false,
-            hostDetailsAllowed = prev.choices.details,
-            allowMissingSession = true,
         )
     }
 
