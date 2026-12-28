@@ -204,6 +204,7 @@ import sh.kettu.android.ui.common.PinActionRunner
 import sh.kettu.android.ui.common.PinPlacesBottomSheet
 import sh.kettu.android.ui.common.PinSheetRequest
 import sh.kettu.android.ui.common.PlanProgressRing
+import sh.kettu.android.ui.common.ReplyGalleryMedia
 import sh.kettu.android.ui.common.showsComputerPinPlace
 import sh.kettu.android.ui.common.SessionIdCopyActions
 import sh.kettu.android.ui.common.ViewerImage
@@ -1092,14 +1093,23 @@ fun SessionScreen(
         onOpenUrl = { url -> pendingExternalUrl = url },
     )
 
-    // Opens a picture (including sent image attachments) with the conversation's other pictures to swipe through.
+    // Opens a picture (including sent image attachments and `ui gallery` cards) with the conversation's other pictures to swipe through.
     val openImage: (ConversationImage, ByteArray?) -> Unit = { picked, preloadedBytes ->
+        val defaultMediaProject = sessionProjectRoots.firstOrNull() ?: projectFolder
         viewingImages = buildViewerGallery(
             entries = sessionModel.state.value.entries,
             expandedTools = expandedTools,
             picked = picked,
             preloadedFullBytes = preloadedBytes,
-            loadBytes = { item -> loadConversationImageBytes(host, sessionRef.sessionId, item) },
+            loadBytes = { item ->
+                loadConversationImageBytes(
+                    host = host,
+                    sessionId = sessionRef.sessionId,
+                    image = item,
+                    projectPath = defaultMediaProject,
+                    projectRoots = sessionProjectRoots,
+                )
+            },
         )
     }
 
@@ -1621,6 +1631,8 @@ fun SessionScreen(
                                             showSideChat = true
                                         },
                                         showStreamingSpinner = turnSpinnerOwner.showsAgentReplySpinner(entry.id),
+                                        projectPath = sessionProjectRoots.firstOrNull() ?: projectFolder,
+                                        projectRoots = sessionProjectRoots,
                                     )
 
                                     is ThreadEntry.Subagent -> SubagentCard(
@@ -3428,13 +3440,33 @@ fun SessionScreen(
             }
         }
         CompositionLocalProvider(LocalThreadRefs provides sideChatRefs) {
+            val sideDefaultMediaProject = sessionProjectRoots.firstOrNull() ?: projectFolder
             SideChatSheet(
                 sessionModel = sessionModel,
                 host = host,
                 sessionId = sessionRef.sessionId,
                 sideChat = sessionState.sideChat,
                 initialQuote = sideChatInitialQuote,
+                projectPath = sideDefaultMediaProject,
+                projectRoots = sessionProjectRoots,
+                isOnline = isOnline,
                 onLinkClick = { url -> handleMarkdownLink(url, closeSideChat = true) },
+                onOpenImage = { picked, preloadedBytes ->
+                    viewingImages = buildSideChatViewerGallery(
+                        entries = sessionModel.state.value.sideChat?.entries.orEmpty(),
+                        picked = picked,
+                        preloadedFullBytes = preloadedBytes,
+                        loadBytes = { item ->
+                            loadConversationImageBytes(
+                                host = host,
+                                sessionId = sessionRef.sessionId,
+                                image = item,
+                                projectPath = sideDefaultMediaProject,
+                                projectRoots = sessionProjectRoots,
+                            )
+                        },
+                    )
+                },
                 onDismiss = {
                     showSideChat = false
                     sideChatInitialQuote = null
@@ -4229,10 +4261,25 @@ private fun SideChatSheet(
     sessionId: String,
     sideChat: SideChatView?,
     initialQuote: String?,
+    projectPath: String,
+    projectRoots: List<String>,
+    isOnline: Boolean,
     onLinkClick: (String) -> Unit,
+    onOpenImage: (ConversationImage, ByteArray?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Palette.colors
+    val latestOnOpenImage by rememberUpdatedState(onOpenImage)
+    val galleryMedia = remember(host.id, sessionId, projectPath, projectRoots, isOnline) {
+        createSessionGalleryMedia(
+            host = host,
+            sessionId = sessionId,
+            projectPath = projectPath,
+            projectRoots = projectRoots,
+            isOnline = isOnline,
+            onOpenImage = { image, preloadedBytes -> latestOnOpenImage(image, preloadedBytes) },
+        )
+    }
 
     var agents by remember(sessionId) { mutableStateOf<List<SideChatAgent>>(emptyList()) }
     var selectedAgentId by remember(sessionId) { mutableStateOf(sideChat?.answerAgent) }
@@ -4391,7 +4438,11 @@ private fun SideChatSheet(
                     }
                 } else {
                     entries.forEach { item ->
-                        SideChatTurnCard(entry = item, onLinkClick = onLinkClick)
+                        SideChatTurnCard(
+                            entry = item,
+                            galleryMedia = galleryMedia,
+                            onLinkClick = onLinkClick,
+                        )
                     }
                 }
             }
@@ -4480,6 +4531,7 @@ private fun SideChatSheet(
 @Composable
 private fun SideChatTurnCard(
     entry: SideChatEntry,
+    galleryMedia: ReplyGalleryMedia?,
     onLinkClick: (String) -> Unit,
 ) {
     val colors = Palette.colors
@@ -4521,6 +4573,8 @@ private fun SideChatTurnCard(
             KettuMarkdown(
                 markdown = entry.answer,
                 onLinkClick = onLinkClick,
+                streaming = entry.status == SideChatEntry.Status.ANSWERING,
+                galleryMedia = galleryMedia,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

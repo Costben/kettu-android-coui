@@ -24,6 +24,7 @@ class PlainStateTest {
         "ComputerDrawer.kt" to "now",
         "AnswerPause.kt" to "ended tick",
         "NewSessionScreen.kt" to "savedDraftId",
+        "ReplyGalleryCard.kt" to "bytes loading failed decodeFailed retryNonce",
         // Closed by a touch anywhere, as a scroll would.
         "ArchivedSessionsScreen.kt" to "openedSwipeKey",
         "BotAvatarPickerSheet.kt" to "lastZoomHapticTick",
