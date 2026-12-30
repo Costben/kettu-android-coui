@@ -2449,10 +2449,7 @@ fun RoutineDetailScreen(
 
         // Overlaid COUI-Kit progressive blur top bar with 3 uniform neutral/icon action buttons.
         ProvideKettuCouiBackdrop(detailBackdrop) {
-            CompositionLocalProvider(
-                LocalInsideCouiTopAppBarSurface provides true,
-            ) {
-                KettuBlurredTopBarContainer(
+            KettuBlurredTopBarContainer(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
@@ -2554,7 +2551,6 @@ fun RoutineDetailScreen(
                         tint = colors.dangerStrong,
                     )
                 }
-            }
             }
         }
     }
@@ -3170,10 +3166,7 @@ fun NewRoutineScreen(
         }
 
         ProvideKettuCouiBackdrop(newRoutineBackdrop) {
-            CompositionLocalProvider(
-                LocalInsideCouiTopAppBarSurface provides true,
-            ) {
-                KettuBlurredTopBarContainer(
+            KettuBlurredTopBarContainer(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
@@ -3212,7 +3205,6 @@ fun NewRoutineScreen(
                         onClick = { createAndOpen() },
                     )
                 }
-            }
             }
         }
     }
