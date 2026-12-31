@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -442,22 +443,12 @@ internal fun NewSessionProjectDrawer(
                                     key = host.id,
                                     label = "$name$suffix",
                                     icon = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(dotColor),
-                                            )
-                                            HostSystemIcon(
-                                                system = st?.platform,
-                                                size = 14.dp,
-                                                tint = iconTint,
-                                            )
-                                        }
+                                        HostChipLeadingIcon(
+                                            platform = st?.platform,
+                                            dotColor = dotColor,
+                                            ringColor = if (isViewed) colors.inkFill else colors.app,
+                                            iconTint = iconTint,
+                                        )
                                     },
                                 )
                             }
@@ -514,22 +505,12 @@ internal fun NewSessionProjectDrawer(
                                     },
                                     modifier = Modifier.alpha(if (online) 1f else 0.7f),
                                     leading = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(dotColor),
-                                            )
-                                            HostSystemIcon(
-                                                system = st?.platform,
-                                                size = 14.dp,
-                                                tint = if (isViewed) colors.primaryInk else colors.ink2,
-                                            )
-                                        }
+                                        HostChipLeadingIcon(
+                                            platform = st?.platform,
+                                            dotColor = dotColor,
+                                            ringColor = if (isViewed) colors.primaryBg else colors.subtle,
+                                            iconTint = if (isViewed) colors.primaryInk else colors.ink2,
+                                        )
                                     },
                                 )
                             }
@@ -1006,6 +987,41 @@ internal fun NewSessionProjectDrawer(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HostChipLeadingIcon(
+    platform: String?,
+    dotColor: Color,
+    ringColor: Color,
+    iconTint: Color,
+) {
+    Box(
+        modifier = Modifier.size(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        HostSystemIcon(
+            system = platform,
+            size = 14.dp,
+            tint = iconTint,
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 1.dp, y = (-1).dp)
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(ringColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
         }
     }
 }
