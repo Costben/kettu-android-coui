@@ -1,9 +1,9 @@
 {
-  "version": "0.0.48-coui",
-  "tag": "v0.0.48-coui",
-  "publishedAt": 1798606944560,
-  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.48-coui/Kettu-0.0.48-coui.apk",
-  "size": 74677597,
-  "sha256": "7f66e363fa5b28f72a00129304730d736dc954e38dab3e8a150ba2cacf4b8813",
-  "notes": "## English\n- **Routines**: Restored the COUI progressive-blur top bar on the routine detail and new routine screens.\n- **COUI adaptation**: Synced upstream v0.0.48 while preserving COUI build configuration and cold-start connection test coverage.\n- **Sessions**: Hides legacy background-ended notice cards in session threads (#1001).\n- **Reply cards**: Preserves numeric-prefixed image filenames (such as `1.png`, `2.png`) in `ui gallery` tables instead of stripping them as list ordinals (#966, #999, thanks @songxff, @chiamsun).\n- **MCP**: Preserves Windows path backslashes when parsing and saving MCP server commands (#983, #998, thanks @qq01-hub, @chiamsun).\n\n## 简体中文\n- **定时任务**：修复定时任务详情页与新建页顶栏渐进模糊失效的问题。\n- **COUI 适配**：同步上游 v0.0.48，同时保留 COUI 构建配置与冷启动网络状态测试适配。\n- **会话**：在会话消息流中隐藏旧版后台结束提示卡片（#1001）。\n- **回复卡片**：在 `ui gallery` 表格中保留以数字编号命名的图片文件名（如 `1.png`、`2.png`），不再误作序号裁切（#966、#999，感谢 @songxff、@chiamsun）。\n- **MCP**：解析并保存 MCP 服务器命令时保留 Windows 路径中的反斜杠（#983、#998，感谢 @qq01-hub、@chiamsun）。"
+  "version": "0.0.49-coui",
+  "tag": "v0.0.49-coui",
+  "publishedAt": 1798722994328,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.49-coui/Kettu-0.0.49-coui.apk",
+  "size": 74743133,
+  "sha256": "9af28448629be4b42eb5de97e394b9462a95051fae666ff60bc236329095accf",
+  "notes": "## English\n- **New session**: Write-first new session screen with a COUI project sheet featuring progressive top/bottom blur, a liquid-glass \"No project\" capsule pinned to the bottom, and full-size host icons with corner status dots.\n- **COUI adaptation**: Synced upstream v0.0.49 while preserving COUI build configuration, menus, and COUI error copy.\n- **Workflows**: Supports user-held workflow steps and calm workflow stop confirmation, and clears stale stuck workflow indicators (#1038).\n- **Context**: Uses the effective auto-compaction window across composer and context sheets and fixes the reserve-based auto-compaction label (#1036).\n- **Terminal**: Preserves main-screen bottom lines and scrollback when shrinking the terminal height while an alternate-screen program is active (#886, #1004, thanks @Yezh1i, @chiamsun).\n\n## 简体中文\n- **新建会话**：改为书写优先的新建会话页，项目与电脑选择面板采用 COUI 叠加布局与上下渐进模糊，「无项目」固定为底部液态玻璃胶囊，电脑标签内系统图标完整显示并在右上角显示状态圆点。\n- **COUI 适配**：同步上游 v0.0.49，保留 COUI 构建配置与组件样式，工作流停止确认、错误提示与菜单接入 COUI 适配。\n- **工作流** 支持工作流步骤的人工接管状态与平稳停止确认，并修复滞留卡住状态未清理的问题（#1038）。\n- **上下文** 在输入框与上下文面板中统一按生效自动压缩上限计算占比，并修复按剩余量触发自动压缩的提示文案（#1036）。\n- **终端** 修复全屏备用屏幕程序运行期间缩短终端高度时，丢失主屏幕底部内容与回滚历史的问题（#886、#1004，感谢 @Yezh1i、@chiamsun）。"
 }
