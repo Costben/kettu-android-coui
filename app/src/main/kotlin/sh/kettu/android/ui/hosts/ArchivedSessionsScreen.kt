@@ -9,12 +9,14 @@ import sh.kettu.android.ui.common.rememberKeptScope
 import sh.kettu.android.ui.common.rememberKeptState
 import sh.kettu.android.ui.common.topSafeInsetPadding
 
-import androidx.compose.foundation.BorderStroke
+import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import sh.kettu.android.ui.common.kettuCouiHorizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,19 +27,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
-import sh.kettu.android.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,20 +50,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonColors
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.chip.ChipTabButton
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
+import com.itos.coui.scroll.rememberCouiOverscrollEffect
+import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.shape.CouiShape
 import kotlinx.coroutines.launch
 import sh.kettu.android.app.AppModel
 import sh.kettu.android.app.AppRoute
@@ -77,29 +95,40 @@ import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.LocalLanguageVersion
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.theme.ThemeBackgroundLayer
-import sh.kettu.android.ui.common.KettuChipTab
-import sh.kettu.android.ui.common.KettuCouiDialog
-import com.itos.coui.menu.couiMenuAnchor
-import com.itos.coui.menu.rememberCouiMenuAnchor
-import sh.kettu.android.ui.common.KettuCouiMenuItem
-import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.DashedFolderMark
 import sh.kettu.android.ui.common.DustKey
 import sh.kettu.android.ui.common.DustPart
+import sh.kettu.android.ui.common.HorizontalDivider
 import sh.kettu.android.ui.common.HostLinkVisual
+import sh.kettu.android.ui.common.KettuBlurredOverlayScaffold
 import sh.kettu.android.ui.common.KettuButton
 import sh.kettu.android.ui.common.KettuButtonStyle
-import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.KettuCheckbox
+import sh.kettu.android.ui.common.KettuChipTab
+import sh.kettu.android.ui.common.KettuCouiDialog
+import sh.kettu.android.ui.common.KettuCouiMenuItem
+import sh.kettu.android.ui.common.KettuCouiMoreMenu
+import sh.kettu.android.ui.common.KettuRaise
+import sh.kettu.android.ui.common.KettuSearchField
+import sh.kettu.android.ui.common.KettuSectionHeader
 import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.LocalDustCoordinator
-import sh.kettu.android.ui.common.DashedFolderMark
 import sh.kettu.android.ui.common.ProjectIconMark
+import sh.kettu.android.ui.common.SectionAction
 import sh.kettu.android.ui.common.SessionIdCopyActions
 import sh.kettu.android.ui.common.SwipeRevealRow
 import sh.kettu.android.ui.common.SwipeRowAction
-import sh.kettu.android.ui.common.swipeRevealSemantics
 import sh.kettu.android.ui.common.copySessionIdToClipboard
 import sh.kettu.android.ui.common.dustAnchor
+import sh.kettu.android.ui.common.kettuCouiGlassCapsule
+import sh.kettu.android.ui.common.kettuCouiListPressFeedback
+import sh.kettu.android.ui.common.kettuCouiPressMotion
+import sh.kettu.android.ui.common.kettuRaised
+import sh.kettu.android.ui.common.rememberKettuCouiBackdrop
+import sh.kettu.android.ui.common.rememberLazyListScrolledState
+import sh.kettu.android.ui.common.rememberMinScrollBottomPadding
+import sh.kettu.android.ui.common.swipeRevealSemantics
 import sh.kettu.android.ui.home.SessionAgentBubble
 import sh.kettu.android.ui.home.displayTitle
 import sh.kettu.android.ui.home.formatRelativeClock
@@ -110,7 +139,6 @@ import sh.kettu.kit.model.ArchivedProjectFilter
 import sh.kettu.kit.model.ArchivedSessionsModel
 import sh.kettu.kit.model.KettuThemeBackgroundRegion
 import sh.kettu.kit.model.SessionSummary
-import com.itos.coui.scroll.rememberCouiOverscrollEffect
 
 /**
  * Redesigned Archived Sessions screen (1:1 parity with iOS `ArchivedSessionsView.swift` PR #122):
@@ -153,7 +181,13 @@ fun ArchivedSessionsRedesignScreen(
     }
     var agentFilter by rememberKeptState<String?>("agent-filter") { null }
     var query by rememberKeptState("query") { "" }
-    val typing = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    val topBarScrolled by rememberLazyListScrolledState(listState)
+    val topBarVeilAlpha by animateFloatAsState(
+        targetValue = if (allArchived.isNotEmpty() && topBarScrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "archivedCouiTopBarVeil",
+    )
     var selecting by rememberKeptState("selecting:${host.id}") { false }
     var selectedIds by rememberKeptState("selected:${host.id}") { emptySet<String>() }
     var deletingOne by rememberKeptLive<SessionSummary?>("delete") { null }
@@ -252,95 +286,96 @@ fun ArchivedSessionsRedesignScreen(
         }
     }
 
-    sh.kettu.android.ui.common.KettuBlurredOverlayScaffold(
+    KettuBlurredOverlayScaffold(
         surfaceColor = colors.app,
+        backgroundAlpha = topBarVeilAlpha,
         topBar = {
-            Row(
+            ArchivedTitleBetween(
                 modifier = Modifier
                     .fillMaxWidth()
                     .topSafeInsetPadding()
                     .height(54.dp)
                     .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (selecting) {
-                    TextButton(onClick = ::exitSelection) {
-                        Text(KettuStrings.t("Cancel"), color = colors.ink2)
+                leading = {
+                    if (selecting) {
+                        ArchivedTopBarPill(
+                            label = KettuStrings.t("Cancel"),
+                            color = colors.ink2,
+                            onClick = ::exitSelection,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    } else {
+                        SessionBackButton(otherWaitingCount = 0, onClick = onBack)
                     }
-                } else {
-                    SessionBackButton(otherWaitingCount = 0, onClick = onBack)
-                }
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = if (selecting) {
-                            if (activeSelectedIds.isNotEmpty()) {
-                                KettuStrings.tf("%d selected", activeSelectedIds.size)
-                            } else {
-                                KettuStrings.t("Select sessions")
-                            }
-                        } else {
-                            KettuStrings.t("Archived sessions")
-                        },
-                        style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = colors.ink,
-                        maxLines = 1,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                },
+                title = {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        HostSystemIcon(system = hostState.platform, size = 11.dp, tint = colors.ink3)
-                        val countSuffix = when {
-                            selecting -> when (val pf = projectFilter) {
-                                ArchivedProjectFilter.All -> null
-                                ArchivedProjectFilter.NoProject -> KettuStrings.t("No project")
-                                is ArchivedProjectFilter.Project -> hostState.projectName(pf.path)
-                            }
-                            hasActiveFilter -> KettuStrings.tf("%d matches", shown.size)
-                            else -> allArchived.size.toString()
-                        }
                         Text(
-                            text = if (countSuffix != null) "${hostState.name} · $countSuffix" else hostState.name,
-                            style = KettuType.tag,
-                            color = colors.ink3,
+                            text = if (selecting) {
+                                if (activeSelectedIds.isNotEmpty()) {
+                                    KettuStrings.tf("%d selected", activeSelectedIds.size)
+                                } else {
+                                    KettuStrings.t("Select sessions")
+                                }
+                            } else {
+                                KettuStrings.t("Archived sessions")
+                            },
+                            style = KettuType.navTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                            color = colors.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            HostSystemIcon(system = hostState.platform, size = 11.dp, tint = colors.ink3)
+                            val countSuffix = when {
+                                selecting -> when (val pf = projectFilter) {
+                                    ArchivedProjectFilter.All -> null
+                                    ArchivedProjectFilter.NoProject -> KettuStrings.t("No project")
+                                    is ArchivedProjectFilter.Project -> hostState.projectName(pf.path)
+                                }
+                                hasActiveFilter -> KettuStrings.tf("%d matches", shown.size)
+                                else -> allArchived.size.toString()
+                            }
+                            Text(
+                                text = if (countSuffix != null) "${hostState.name} · $countSuffix" else hostState.name,
+                                style = KettuType.tag,
+                                color = colors.ink3,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                }
-
-                if (selecting) {
-                    val allSelected = shown.isNotEmpty() && activeSelectedIds.size == shown.size
-                    TextButton(
-                        enabled = shown.isNotEmpty(),
-                        onClick = {
-                            selectedIds = if (allSelected) emptySet() else shown.map { it.id }.toSet()
-                        },
-                    ) {
-                        Text(
-                            text = if (allSelected) KettuStrings.t("None") else KettuStrings.t("All"),
+                },
+                trailing = {
+                    if (selecting) {
+                        val allSelected = shown.isNotEmpty() && activeSelectedIds.size == shown.size
+                        ArchivedTopBarPill(
+                            label = if (allSelected) KettuStrings.t("None") else KettuStrings.t("All"),
                             color = if (shown.isNotEmpty()) colors.primaryInk else colors.faint,
+                            enabled = shown.isNotEmpty(),
+                            onClick = {
+                                selectedIds = if (allSelected) emptySet() else shown.map { it.id }.toSet()
+                            },
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
+                    } else if (allArchived.isNotEmpty()) {
+                        ArchivedTopBarPill(
+                            label = KettuStrings.t("Select"),
+                            color = colors.primaryInk,
+                            onClick = {
+                                selectedIds = emptySet()
+                                selecting = true
+                            },
+                            modifier = Modifier.padding(end = 4.dp),
                         )
                     }
-                } else if (allArchived.isNotEmpty()) {
-                    TextButton(
-                        onClick = {
-                            selectedIds = emptySet()
-                            selecting = true
-                        },
-                    ) {
-                        Text(KettuStrings.t("Select"), color = colors.primaryInk)
-                    }
-                } else {
-                    Spacer(modifier = Modifier.width(48.dp))
-                }
-            }
+                },
+            )
         },
         overlayContent = {
             if (selecting) {
@@ -351,10 +386,10 @@ fun ArchivedSessionsRedesignScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 12.dp)
-                        .kettuCouiGlassCapsule(shadowElevation = 8.dp, cornerRadius = 24.dp, continuousCorners = true)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .kettuCouiGlassCapsule(shadowElevation = 8.dp, cornerRadius = 25.dp, continuousCorners = true)
+                        .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = KettuStrings.tf("%d selected", count),
@@ -385,175 +420,12 @@ fun ArchivedSessionsRedesignScreen(
         },
     ) { topOverlayPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-        ThemeBackgroundLayer(region = KettuThemeBackgroundRegion.WINDOW)
-        Column(modifier = Modifier.fillMaxSize().padding(top = topOverlayPadding)) {
-            // Search bar (borderless COUI SearchBar)
-            if (allArchived.isNotEmpty()) {
+            ThemeBackgroundLayer(region = KettuThemeBackgroundRegion.WINDOW)
+            if (allArchived.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    sh.kettu.android.ui.common.KettuSearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        placeholder = KettuStrings.tf("Search %d archived", allArchived.size),
-                        surfaceColor = colors.app,
-                    )
-                }
-            }
-
-            // Horizontal Project & Agent filter chips (hidden in batch select mode)
-            if (!selecting && allArchived.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .kettuCouiHorizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Project filter chip + DropdownMenu
-                    if (projectFacets.size > 1 ||
-                        projectFacets.firstOrNull()?.filter == ArchivedProjectFilter.NoProject ||
-                        projectFilter != ArchivedProjectFilter.All
-                    ) {
-                        val active = projectFilter != ArchivedProjectFilter.All
-                        val projectAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
-                        Box(modifier = Modifier.couiMenuAnchor(projectAnchor)) {
-                            ArchivedFilterChip(
-                                active = active,
-                                label = when (val pf = projectFilter) {
-                                    ArchivedProjectFilter.All -> KettuStrings.t("Project")
-                                    ArchivedProjectFilter.NoProject -> KettuStrings.t("No project")
-                                    is ArchivedProjectFilter.Project -> hostState.projectName(pf.path)
-                                },
-                                leading = {
-                                    when (val pf = projectFilter) {
-                                        ArchivedProjectFilter.All -> KettuIconView(icon = KettuIcon.Folder, size = 14.dp, tint = colors.ink2)
-                                        ArchivedProjectFilter.NoProject -> DashedFolderMark(size = 14.dp, color = colors.primaryInk)
-                                        is ArchivedProjectFilter.Project -> ProjectIconMark(
-                                            icon = hostState.projectIcon(pf.path),
-                                            size = 14.dp,
-                                            isRepository = hostState.project(pf.path)?.isRepository == true,
-                                        )
-                                    }
-                                },
-                                onClick = { projectMenuOpen = true },
-                                onClear = if (active) {
-                                    { projectFilter = ArchivedProjectFilter.All }
-                                } else null,
-                            )
-                            KettuCouiMoreMenu(
-                                expanded = projectMenuOpen,
-                                onDismissRequest = { projectMenuOpen = false },
-                                anchor = projectAnchor,
-                                showSelectionCheckmark = true,
-                                items = buildList {
-                                    add(
-                                        KettuCouiMenuItem(
-                                            id = "__all__",
-                                            label = KettuStrings.tf("All projects (%d)", allArchived.size),
-                                            selected = projectFilter == ArchivedProjectFilter.All,
-                                            onClick = { projectFilter = ArchivedProjectFilter.All },
-                                        ),
-                                    )
-                                    projectFacets.forEachIndexed { idx, facet ->
-                                        add(
-                                            KettuCouiMenuItem(
-                                                id = "proj_${idx}_${facet.name}",
-                                                label = "${facet.name} (${facet.count})",
-                                                selected = projectFilter == facet.filter,
-                                                dividerBefore = idx == 0,
-                                                leadingContent = { size ->
-                                                    when (val f = facet.filter) {
-                                                        ArchivedProjectFilter.NoProject -> DashedFolderMark(
-                                                            size = 15.dp.coerceAtMost(size),
-                                                            color = colors.iconInk,
-                                                        )
-                                                        is ArchivedProjectFilter.Project -> ProjectIconMark(
-                                                            icon = hostState.projectIcon(f.path),
-                                                            size = 15.dp.coerceAtMost(size),
-                                                            isRepository = hostState.project(f.path)?.isRepository == true,
-                                                        )
-                                                        ArchivedProjectFilter.All -> KettuIconView(
-                                                            icon = KettuIcon.Folder,
-                                                            size = 15.dp.coerceAtMost(size),
-                                                            tint = colors.ink2,
-                                                        )
-                                                    }
-                                                },
-                                                onClick = { projectFilter = facet.filter },
-                                            ),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    // Agent filter chip + DropdownMenu
-                    if (agentFacets.size > 1 || agentFilter != null) {
-                        val active = agentFilter != null
-                        val agentAnchor = com.itos.coui.menu.rememberCouiMenuAnchor()
-                        Box(modifier = Modifier.couiMenuAnchor(agentAnchor)) {
-                            ArchivedFilterChip(
-                                active = active,
-                                label = agentFilter?.let { hostState.agentName(it) } ?: KettuStrings.t("Agent"),
-                                leading = {
-                                    val af = agentFilter
-                                    if (af != null) {
-                                        AgentMark(agentId = af, size = 14.dp)
-                                    } else {
-                                        KettuIconView(icon = KettuIcon.Bot, size = 14.dp, tint = colors.ink2)
-                                    }
-                                },
-                                onClick = { agentMenuOpen = true },
-                                onClear = if (active) {
-                                    { agentFilter = null }
-                                } else null,
-                            )
-                            KettuCouiMoreMenu(
-                                expanded = agentMenuOpen,
-                                onDismissRequest = { agentMenuOpen = false },
-                                anchor = agentAnchor,
-                                showSelectionCheckmark = true,
-                                items = buildList {
-                                    add(
-                                        KettuCouiMenuItem(
-                                            id = "__all_agents__",
-                                            label = KettuStrings.t("All agents"),
-                                            selected = agentFilter == null,
-                                            onClick = { agentFilter = null },
-                                        ),
-                                    )
-                                    agentFacets.forEachIndexed { idx, facet ->
-                                        add(
-                                            KettuCouiMenuItem(
-                                                id = facet.agentId,
-                                                label = "${facet.name} (${facet.count})",
-                                                selected = agentFilter == facet.agentId,
-                                                dividerBefore = idx == 0,
-                                                leadingContent = { size ->
-                                                    AgentMark(agentId = facet.agentId, size = 15.dp.coerceAtMost(size))
-                                                },
-                                                onClick = { agentFilter = facet.agentId },
-                                            ),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Empty state or date-grouped archived sessions list
-            if (shown.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .fillMaxSize()
+                        .padding(top = topOverlayPadding, start = 24.dp, end = 24.dp, bottom = 28.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(
@@ -561,129 +433,310 @@ fun ArchivedSessionsRedesignScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         KettuIconView(
-                            icon = if (hasActiveFilter) KettuIcon.Search else KettuIcon.Archive,
+                            icon = KettuIcon.Archive,
                             size = 30.dp,
                             tint = colors.ink3,
                         )
                         Text(
-                            text = if (hasActiveFilter) {
-                                KettuStrings.t("No matching archived sessions")
-                            } else {
-                                KettuStrings.t("No archived sessions")
-                            },
+                            text = KettuStrings.t("No archived sessions"),
                             style = KettuType.rowTitle,
                             color = colors.ink,
                         )
-                        if (hasActiveFilter) {
-                            KettuButton(
-                                text = KettuStrings.t("Clear filters"),
-                                style = KettuButtonStyle.Subtle,
-                                compact = true,
-                                onClick = {
-                                    projectFilter = ArchivedProjectFilter.All
-                                    agentFilter = null
-                                    query = ""
-                                },
-                            )
-                        }
                     }
                 }
             } else {
+                val baseBottomPadding = if (selecting) 104.dp else 28.dp
+                val extraBottomPadding = rememberMinScrollBottomPadding(listState, baseBottomPadding)
+                val cardRadius = if (Palette.radii.hasCustomRadius) Palette.radii.card.dp else 20.dp
                 LazyColumn(
+                    state = listState,
                     overscrollEffect = rememberCouiOverscrollEffect(),
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .keepsClosingTap(),
-                    contentPadding = PaddingValues(bottom = if (selecting) 104.dp else 28.dp),
+                    contentPadding = PaddingValues(
+                        top = topOverlayPadding + 4.dp,
+                        bottom = baseBottomPadding + extraBottomPadding,
+                    ),
                 ) {
-                    val uniqueGroups = LazyListKeyUtils.deduplicateAcrossSections(
-                        sections = groups.map { it.bucket to it.sessions },
-                        keyOf = { it.id },
-                    )
-                    uniqueGroups.forEach { (bucket, groupSessions) ->
-                        item(key = "grp_$bucket") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = archivedBucketTitle(bucket),
-                                    style = KettuType.section.copy(fontSize = 14.sp),
-                                    color = colors.ink2,
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = groupSessions.size.toString(),
-                                    style = KettuType.facts,
-                                    color = colors.ink3,
-                                )
-                                Spacer(modifier = Modifier.weight(1f))
-                                if (selecting) {
-                                    val groupIds = groupSessions.map { it.id }.toSet()
-                                    val allInGroup = groupIds.all { it in selectedIds }
-                                    Text(
-                                        text = if (allInGroup) KettuStrings.t("Deselect") else KettuStrings.t("Select"),
-                                        style = KettuType.facts.copy(fontWeight = FontWeight.Medium),
-                                        color = colors.primaryInk,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                selectedIds = if (allInGroup) {
-                                                    selectedIds - groupIds
-                                                } else {
-                                                    selectedIds + groupIds
-                                                }
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
+                    // Scrollable COUI SearchBar glides smoothly under progressive-blur TopAppBarSurface
+                    // (CouiSearchBar already applies 16dp horizontal margin and 6dp vertical margin)
+                    item(key = "search_bar", contentType = "search_bar") {
+                        KettuSearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            placeholder = KettuStrings.tf("Search %d archived", allArchived.size),
+                            surfaceColor = colors.app,
+                        )
+                    }
+
+                    // Horizontal Project & Agent filter chips (hidden in batch select mode)
+                    if (!selecting) {
+                        val showProjectChip = projectFacets.size > 1 ||
+                            projectFacets.firstOrNull()?.filter == ArchivedProjectFilter.NoProject ||
+                            projectFilter != ArchivedProjectFilter.All
+                        val showAgentChip = agentFacets.size > 1 || agentFilter != null
+                        if (showProjectChip || showAgentChip) {
+                            item(key = "filter_chips", contentType = "filter_chips") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .kettuCouiHorizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    // Project filter chip + DropdownMenu
+                                    if (showProjectChip) {
+                                        val active = projectFilter != ArchivedProjectFilter.All
+                                        val projectAnchor = rememberCouiMenuAnchor()
+                                        Box(modifier = Modifier.couiMenuAnchor(projectAnchor)) {
+                                            ArchivedFilterChip(
+                                                active = active,
+                                                label = when (val pf = projectFilter) {
+                                                    ArchivedProjectFilter.All -> KettuStrings.t("Project")
+                                                    ArchivedProjectFilter.NoProject -> KettuStrings.t("No project")
+                                                    is ArchivedProjectFilter.Project -> hostState.projectName(pf.path)
+                                                },
+                                                leading = {
+                                                    when (val pf = projectFilter) {
+                                                        ArchivedProjectFilter.All -> KettuIconView(icon = KettuIcon.Folder, size = 14.dp, tint = colors.ink2)
+                                                        ArchivedProjectFilter.NoProject -> DashedFolderMark(size = 14.dp, color = colors.primaryInk)
+                                                        is ArchivedProjectFilter.Project -> ProjectIconMark(
+                                                            icon = hostState.projectIcon(pf.path),
+                                                            size = 14.dp,
+                                                            isRepository = hostState.project(pf.path)?.isRepository == true,
+                                                        )
+                                                    }
+                                                },
+                                                onClick = { projectMenuOpen = true },
+                                                onClear = if (active) {
+                                                    { projectFilter = ArchivedProjectFilter.All }
+                                                } else null,
+                                            )
+                                            KettuCouiMoreMenu(
+                                                expanded = projectMenuOpen,
+                                                onDismissRequest = { projectMenuOpen = false },
+                                                anchor = projectAnchor,
+                                                showSelectionCheckmark = true,
+                                                items = buildList {
+                                                    add(
+                                                        KettuCouiMenuItem(
+                                                            id = "__all__",
+                                                            label = KettuStrings.tf("All projects (%d)", allArchived.size),
+                                                            selected = projectFilter == ArchivedProjectFilter.All,
+                                                            onClick = { projectFilter = ArchivedProjectFilter.All },
+                                                        ),
+                                                    )
+                                                    projectFacets.forEachIndexed { idx, facet ->
+                                                        add(
+                                                            KettuCouiMenuItem(
+                                                                id = "proj_${idx}_${facet.name}",
+                                                                label = "${facet.name} (${facet.count})",
+                                                                selected = projectFilter == facet.filter,
+                                                                dividerBefore = idx == 0,
+                                                                leadingContent = { size ->
+                                                                    when (val f = facet.filter) {
+                                                                        ArchivedProjectFilter.NoProject -> DashedFolderMark(
+                                                                            size = 15.dp.coerceAtMost(size),
+                                                                            color = colors.iconInk,
+                                                                        )
+                                                                        is ArchivedProjectFilter.Project -> ProjectIconMark(
+                                                                            icon = hostState.projectIcon(f.path),
+                                                                            size = 15.dp.coerceAtMost(size),
+                                                                            isRepository = hostState.project(f.path)?.isRepository == true,
+                                                                        )
+                                                                        ArchivedProjectFilter.All -> KettuIconView(
+                                                                            icon = KettuIcon.Folder,
+                                                                            size = 15.dp.coerceAtMost(size),
+                                                                            tint = colors.ink2,
+                                                                        )
+                                                                    }
+                                                                },
+                                                                onClick = { projectFilter = facet.filter },
+                                                            ),
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    // Agent filter chip + DropdownMenu
+                                    if (showAgentChip) {
+                                        val active = agentFilter != null
+                                        val agentAnchor = rememberCouiMenuAnchor()
+                                        Box(modifier = Modifier.couiMenuAnchor(agentAnchor)) {
+                                            ArchivedFilterChip(
+                                                active = active,
+                                                label = agentFilter?.let { hostState.agentName(it) } ?: KettuStrings.t("Agent"),
+                                                leading = {
+                                                    val af = agentFilter
+                                                    if (af != null) {
+                                                        AgentMark(agentId = af, size = 14.dp)
+                                                    } else {
+                                                        KettuIconView(icon = KettuIcon.Bot, size = 14.dp, tint = colors.ink2)
+                                                    }
+                                                },
+                                                onClick = { agentMenuOpen = true },
+                                                onClear = if (active) {
+                                                    { agentFilter = null }
+                                                } else null,
+                                            )
+                                            KettuCouiMoreMenu(
+                                                expanded = agentMenuOpen,
+                                                onDismissRequest = { agentMenuOpen = false },
+                                                anchor = agentAnchor,
+                                                showSelectionCheckmark = true,
+                                                items = buildList {
+                                                    add(
+                                                        KettuCouiMenuItem(
+                                                            id = "__all_agents__",
+                                                            label = KettuStrings.t("All agents"),
+                                                            selected = agentFilter == null,
+                                                            onClick = { agentFilter = null },
+                                                        ),
+                                                    )
+                                                    agentFacets.forEachIndexed { idx, facet ->
+                                                        add(
+                                                            KettuCouiMenuItem(
+                                                                id = facet.agentId,
+                                                                label = "${facet.name} (${facet.count})",
+                                                                selected = agentFilter == facet.agentId,
+                                                                dividerBefore = idx == 0,
+                                                                leadingContent = { size ->
+                                                                    AgentMark(agentId = facet.agentId, size = 15.dp.coerceAtMost(size))
+                                                                },
+                                                                onClick = { agentFilter = facet.agentId },
+                                                            ),
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
+                    }
 
-                        itemsIndexed(
-                            items = groupSessions,
-                            key = { _, s -> "arch_${bucket}_${s.id}" },
-                        ) { idx, summary ->
-                            val isSelected = summary.id in selectedIds
-                            ArchivedSessionRowItem(
-                                host = host,
-                                summary = summary,
-                                projectLabel = if (summary.scratch) KettuStrings.t("No project") else hostState.projectName(summary.projectPath),
-                                projectIcon = if (summary.scratch) null else hostState.projectIcon(summary.projectPath),
-                                projectIsRepository = !summary.scratch && hostState.projects.firstOrNull { it.path == summary.projectPath }?.isRepository == true,
-                                searchWords = searchWords,
-                                online = online,
-                                selecting = selecting,
-                                selected = isSelected,
-                                showTopDivider = idx > 0,
-                                openedSwipeKey = openedSwipeKey,
-                                onOpenedSwipeKeyChange = { openedSwipeKey = it },
-                                onTap = {
-                                    if (selecting) {
-                                        selectedIds = if (isSelected) selectedIds - summary.id else selectedIds + summary.id
-                                    } else {
-                                        onNavigate(AppRoute.Session(SessionRef(host.id, summary.id)))
+                    if (shown.isEmpty()) {
+                        item(key = "empty_state", contentType = "empty_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 72.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    KettuIconView(
+                                        icon = if (hasActiveFilter) KettuIcon.Search else KettuIcon.Archive,
+                                        size = 30.dp,
+                                        tint = colors.ink3,
+                                    )
+                                    Text(
+                                        text = if (hasActiveFilter) {
+                                            KettuStrings.t("No matching archived sessions")
+                                        } else {
+                                            KettuStrings.t("No archived sessions")
+                                        },
+                                        style = KettuType.rowTitle,
+                                        color = colors.ink,
+                                    )
+                                    if (hasActiveFilter) {
+                                        KettuButton(
+                                            text = KettuStrings.t("Clear filters"),
+                                            style = KettuButtonStyle.Subtle,
+                                            compact = true,
+                                            onClick = {
+                                                projectFilter = ArchivedProjectFilter.All
+                                                agentFilter = null
+                                                query = ""
+                                            },
+                                        )
                                     }
-                                },
-                                onRestore = { restoreSessions(listOf(summary.id)) },
-                                onDelete = { deletingOne = summary },
-                                onCopySessionId = SessionIdCopyActions.sessionIdToCopy(summary)?.let { sid ->
-                                    { copySessionIdToClipboard(context = context, app = app, sessionId = sid) }
-                                },
-                                onStartSelect = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    selecting = true
-                                    selectedIds = setOf(summary.id)
-                                },
-                            )
+                                }
+                            }
+                        }
+                    } else {
+                        val uniqueGroups = LazyListKeyUtils.deduplicateAcrossSections(
+                            sections = groups.map { it.bucket to it.sessions },
+                            keyOf = { it.id },
+                        )
+                        uniqueGroups.forEach { (bucket, groupSessions) ->
+                            item(key = "grp_$bucket", contentType = "section_header") {
+                                KettuSectionHeader(
+                                    title = archivedBucketTitle(bucket),
+                                    count = groupSessions.size,
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                                    trailing = if (selecting) {
+                                        {
+                                            val groupIds = groupSessions.map { it.id }.toSet()
+                                            val allInGroup = groupIds.all { it in selectedIds }
+                                            SectionAction(
+                                                text = if (allInGroup) KettuStrings.t("Deselect") else KettuStrings.t("Select"),
+                                                onClick = {
+                                                    selectedIds = if (allInGroup) {
+                                                        selectedIds - groupIds
+                                                    } else {
+                                                        selectedIds + groupIds
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+
+                            itemsIndexed(
+                                items = groupSessions,
+                                key = { _, s -> "arch_${bucket}_${s.id}" },
+                                contentType = { _, _ -> "archived_row" },
+                            ) { idx, summary ->
+                                val isSelected = summary.id in selectedIds
+                                ArchivedSessionRowItem(
+                                    host = host,
+                                    summary = summary,
+                                    projectLabel = if (summary.scratch) KettuStrings.t("No project") else hostState.projectName(summary.projectPath),
+                                    projectIcon = if (summary.scratch) null else hostState.projectIcon(summary.projectPath),
+                                    projectIsRepository = !summary.scratch && hostState.projects.firstOrNull { it.path == summary.projectPath }?.isRepository == true,
+                                    searchWords = searchWords,
+                                    online = online,
+                                    selecting = selecting,
+                                    selected = isSelected,
+                                    isFirstInGroup = idx == 0,
+                                    isLastInGroup = idx == groupSessions.lastIndex,
+                                    cardRadius = cardRadius,
+                                    openedSwipeKey = openedSwipeKey,
+                                    onOpenedSwipeKeyChange = { openedSwipeKey = it },
+                                    onTap = {
+                                        if (selecting) {
+                                            selectedIds = if (isSelected) selectedIds - summary.id else selectedIds + summary.id
+                                        } else {
+                                            onNavigate(AppRoute.Session(SessionRef(host.id, summary.id)))
+                                        }
+                                    },
+                                    onRestore = { restoreSessions(listOf(summary.id)) },
+                                    onDelete = { deletingOne = summary },
+                                    onCopySessionId = SessionIdCopyActions.sessionIdToCopy(summary)?.let { sid ->
+                                        { copySessionIdToClipboard(context = context, app = app, sessionId = sid) }
+                                    },
+                                    onStartSelect = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        selecting = true
+                                        selectedIds = setOf(summary.id)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
         }
     }
 
@@ -723,6 +776,78 @@ fun ArchivedSessionsRedesignScreen(
     }
 }
 
+/** Keeps the title centered between asymmetric glass controls (e.g. circle back button vs pill). */
+@Composable
+private fun ArchivedTitleBetween(
+    modifier: Modifier,
+    leading: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    trailing: @Composable () -> Unit,
+) = Layout(listOf(leading, title, trailing), modifier) { (lead, name, trail), constraints ->
+    val gap = 8.dp.roundToPx()
+    val width = constraints.maxWidth
+    val loose = Constraints(maxWidth = width)
+    val start = lead.first().measure(loose)
+    val end = trail.first().measure(loose)
+    val room = (width - start.width - end.width - gap * 2).coerceAtLeast(0)
+    val middle = name.first().measure(Constraints(maxWidth = room))
+    val height = maxOf(48.dp.roundToPx(), start.height, middle.height, end.height)
+    layout(width, height) {
+        val first = start.width + gap
+        val last = (width - end.width - gap - middle.width).coerceAtLeast(first)
+        start.placeRelative(0, (height - start.height) / 2)
+        middle.placeRelative(((width - middle.width) / 2).coerceIn(first, last), (height - middle.height) / 2)
+        end.placeRelative(width - end.width, (height - end.height) / 2)
+    }
+}
+
+/** Frosted COUI glass action capsule aligned to `SessionBackButton`'s `40.dp` visual height. */
+@Composable
+private fun ArchivedTopBarPill(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val pillHeight = 40.dp
+    Box(
+        modifier = modifier
+            .kettuCouiPressMotion(enabled = enabled)
+            .kettuCouiGlassCapsule(
+                shadowElevation = 4.dp,
+                cornerRadius = pillHeight / 2,
+                continuousCorners = false,
+            )
+            .heightIn(min = pillHeight)
+            .clip(CouiCapsuleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = KettuType.buttonSmall.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
+            color = if (enabled) color else color.copy(alpha = 0.45f),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+private fun groupedRowShape(radius: Dp, isFirst: Boolean, isLast: Boolean): Shape = when {
+    isFirst && isLast -> CouiShape(radius, 2.2f)
+    isFirst -> RoundedCornerShape(topStart = radius, topEnd = radius)
+    isLast -> RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
+    else -> RectangleShape
+}
+
 @Composable
 private fun ArchivedFilterChip(
     active: Boolean,
@@ -734,7 +859,7 @@ private fun ArchivedFilterChip(
     val colors = Palette.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         KettuChipTab(
             label = label,
@@ -743,15 +868,53 @@ private fun ArchivedFilterChip(
             leading = leading,
         )
         if (onClear != null) {
+            val clearLabel = KettuStrings.t("Clear")
+            if (Build.VERSION.SDK_INT >= 34) {
+                val clearBackdrop = rememberKettuCouiBackdrop(colors.app)
+                val renderer = remember(clearBackdrop) {
+                    runCatching { CouiFloatingRenderer.standalone() }.getOrNull()
+                }
+                if (renderer != null) {
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(CircleShape)
+                                .couiBackdrop(clearBackdrop)
+                                .background(colors.app),
+                        )
+                        ChipTabButton(
+                            onClick = onClear,
+                            contentDescription = clearLabel,
+                            backdrop = clearBackdrop,
+                            dark = colors.isDark,
+                            contentColor = colors.ink2,
+                            renderer = renderer,
+                        ) {
+                            KettuIconView(icon = KettuIcon.Close, size = 13.dp, tint = colors.ink2)
+                        }
+                    }
+                    return@Row
+                }
+            }
             Box(
                 modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(colors.subtle)
-                    .clickable(onClick = onClear),
+                    .size(32.dp)
+                    .kettuCouiPressMotion()
+                    .kettuRaised(raise = KettuRaise.Control, shape = CircleShape, fill = colors.card)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClear,
+                    )
+                    .semantics {
+                        contentDescription = clearLabel
+                        role = Role.Button
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                KettuIconView(icon = KettuIcon.Close, size = 12.dp, tint = colors.ink2)
+                KettuIconView(icon = KettuIcon.Close, size = 13.dp, tint = colors.ink2)
             }
         }
     }
@@ -769,7 +932,9 @@ private fun ArchivedSessionRowItem(
     online: Boolean,
     selecting: Boolean,
     selected: Boolean,
-    showTopDivider: Boolean,
+    isFirstInGroup: Boolean,
+    isLastInGroup: Boolean,
+    cardRadius: Dp,
     openedSwipeKey: String?,
     onOpenedSwipeKeyChange: (String?) -> Unit,
     onTap: () -> Unit,
@@ -780,7 +945,28 @@ private fun ArchivedSessionRowItem(
 ) {
     val colors = Palette.colors
     var menuOpen by rememberKeptOpen("menu:${summary.id}")
+    val rowMenuAnchor = rememberCouiMenuAnchor()
+    val press = remember { MutableInteractionSource() }
     val dustKey = DustKey.session(host.id, summary.id)
+    val rowShape = remember(cardRadius, isFirstInGroup, isLastInGroup) {
+        groupedRowShape(cardRadius, isFirstInGroup, isLastInGroup)
+    }
+    val restoreColors = remember(colors.subtle, colors.ink2) {
+        CouiButtonColors(
+            surface = colors.subtle,
+            content = colors.ink2,
+            disabledSurface = colors.subtle.copy(alpha = colors.subtle.alpha * 0.45f),
+            disabledContent = colors.ink2.copy(alpha = 0.45f),
+        )
+    }
+    val deleteColors = remember(colors.dangerTint, colors.dangerStrong) {
+        CouiButtonColors(
+            surface = colors.dangerTint,
+            content = colors.dangerStrong,
+            disabledSurface = colors.dangerTint.copy(alpha = colors.dangerTint.alpha * 0.45f),
+            disabledContent = colors.dangerStrong.copy(alpha = 0.45f),
+        )
+    }
 
     val trailingSwipe = if (!selecting && online) {
         listOf(
@@ -799,12 +985,18 @@ private fun ArchivedSessionRowItem(
         )
     } else emptyList()
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (showTopDivider) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(rowShape)
+            .background(colors.card),
+    ) {
+        if (!isFirstInGroup) {
             HorizontalDivider(
                 thickness = 0.5.dp,
                 color = colors.lineSubtle,
-                modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+                modifier = Modifier.padding(start = if (selecting) 90.dp else 58.dp, end = 16.dp),
             )
         }
         SwipeRevealRow(
@@ -812,16 +1004,19 @@ private fun ArchivedSessionRowItem(
             openedKey = openedSwipeKey,
             onOpenedKeyChange = onOpenedSwipeKeyChange,
             trailingActions = trailingSwipe,
-            contentBackground = colors.app,
-            idleBackground = Color.Transparent,
-            modifier = Modifier.dustAnchor(key = dustKey, part = DustPart.Primary, background = colors.app),
+            contentBackground = colors.card,
+            idleBackground = colors.card,
+            modifier = Modifier.dustAnchor(key = dustKey, part = DustPart.Primary, background = colors.card),
         ) { isRevealed, close ->
-            Box {
+            Box(modifier = Modifier.couiMenuAnchor(rowMenuAnchor)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .kettuCouiListPressFeedback(interactionSource = press)
                         .swipeRevealSemantics()
                         .combinedClickable(
+                            interactionSource = press,
+                            indication = null,
                             onClick = {
                                 if (isRevealed || openedSwipeKey != null) {
                                     close()
@@ -838,12 +1033,12 @@ private fun ArchivedSessionRowItem(
                                 }
                             },
                         )
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (selecting) {
-                        sh.kettu.android.ui.common.KettuCheckbox(
+                        KettuCheckbox(
                             checked = selected,
                             onCheckedChange = null,
                         )
@@ -897,39 +1092,62 @@ private fun ArchivedSessionRowItem(
                         }
                     }
 
-                    // Quiet Restore & Delete icon buttons when not in batch selection mode
+                    // COUI borderless circular Restore & Delete buttons when not in batch selection mode
                     if (!selecting) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(
+                        val restoreLabel = KettuStrings.t("Restore")
+                        val deleteLabel = KettuStrings.t("Delete")
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CouiButton(
+                                onClick = onRestore,
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.subtle)
-                                    .alpha(if (online) 1f else 0.45f)
-                                    .clickable(enabled = online, onClick = onRestore),
-                                contentAlignment = Alignment.Center,
+                                    .size(34.dp)
+                                    .semantics {
+                                        contentDescription = restoreLabel
+                                        role = Role.Button
+                                    },
+                                enabled = online,
+                                backdrop = null,
+                                dark = colors.isDark,
+                                style = CouiButtonStyle.Secondary,
+                                colors = restoreColors,
+                                contentPadding = PaddingValues(0.dp),
                             ) {
-                                KettuIconView(icon = KettuIcon.Undo, size = 15.dp, tint = colors.ink2)
+                                KettuIconView(
+                                    icon = KettuIcon.Undo,
+                                    size = 16.dp,
+                                    tint = if (online) colors.ink2 else colors.ink2.copy(alpha = 0.45f),
+                                )
                             }
-                            Box(
+                            CouiButton(
+                                onClick = onDelete,
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.subtle)
-                                    .alpha(if (online) 1f else 0.45f)
-                                    .clickable(enabled = online, onClick = onDelete),
-                                contentAlignment = Alignment.Center,
+                                    .size(34.dp)
+                                    .semantics {
+                                        contentDescription = deleteLabel
+                                        role = Role.Button
+                                    },
+                                enabled = online,
+                                backdrop = null,
+                                dark = colors.isDark,
+                                style = CouiButtonStyle.Secondary,
+                                colors = deleteColors,
+                                contentPadding = PaddingValues(0.dp),
                             ) {
-                                KettuIconView(icon = KettuIcon.Trash, size = 15.dp, tint = colors.danger)
+                                KettuIconView(
+                                    icon = KettuIcon.Trash,
+                                    size = 16.dp,
+                                    tint = if (online) colors.dangerStrong else colors.dangerStrong.copy(alpha = 0.45f),
+                                )
                             }
                         }
                     }
                 }
 
-                // Long-press context menu
+                // Long-press anchored COUI context menu
                 KettuCouiMoreMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
+                    anchor = rowMenuAnchor,
                     items = buildList {
                         add(
                             KettuCouiMenuItem(

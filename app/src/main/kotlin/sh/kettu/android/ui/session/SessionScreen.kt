@@ -184,6 +184,9 @@ import sh.kettu.android.ui.common.KettuTag
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.common.LinkTapDecision
 import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonColors
+import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
@@ -4945,7 +4948,7 @@ internal fun WaitingBelowChip(
 }
 
 /**
- * Read-only floating glass bottom bar shown in place of the composer for archived sessions.
+ * Read-only floating COUI glass bottom bar shown in place of the composer for archived sessions.
  */
 @Composable
 private fun ArchivedSessionBottomBar(
@@ -4954,50 +4957,61 @@ private fun ArchivedSessionBottomBar(
     onRestore: () -> Unit,
 ) {
     val colors = Palette.colors
-    val trayShape = RoundedCornerShape(30.dp)
+    val deleteLabel = KettuStrings.t("Delete")
+    val deleteSurface = colors.dangerTint
+    val deleteContent = colors.dangerStrong
+    val deleteColors = remember(deleteSurface, deleteContent) {
+        CouiButtonColors(
+            surface = deleteSurface,
+            content = deleteContent,
+            disabledSurface = deleteSurface.copy(alpha = deleteSurface.alpha * 0.45f),
+            disabledContent = deleteContent.copy(alpha = 0.45f),
+        )
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .kettuGlass(
-                shape = trayShape,
-                style = KettuGlassStyle.Tray,
+            .kettuCouiGlassCapsule(
+                cornerRadius = 30.dp,
+                continuousCorners = true,
             ),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            KettuIconView(icon = KettuIcon.Archive, size = 15.dp, tint = colors.ink3)
+            KettuIconView(icon = KettuIcon.Archive, size = 15.dp, tint = colors.ink2)
             Text(
                 text = KettuStrings.t("Archived · read-only"),
-                style = KettuType.facts,
-                color = colors.ink3,
+                style = KettuType.facts.copy(fontSize = 13.5.sp),
+                color = colors.ink2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            val trashShape = RoundedCornerShape(9.dp)
-            Box(
+            CouiButton(
+                onClick = onDelete,
                 modifier = Modifier
-                    .size(width = 34.dp, height = 32.dp)
-                    .clip(trashShape)
-                    .background(colors.dangerTint)
-                    .border(0.5.dp, colors.dangerBorder, trashShape)
-                    .clickable(enabled = connected, onClick = onDelete)
+                    .size(44.dp)
                     .semantics {
-                        contentDescription = KettuStrings.t("Delete")
+                        contentDescription = deleteLabel
                         role = Role.Button
                     },
-                contentAlignment = Alignment.Center,
+                enabled = connected,
+                backdrop = null,
+                dark = colors.isDark,
+                style = CouiButtonStyle.Secondary,
+                colors = deleteColors,
+                contentPadding = PaddingValues(0.dp),
             ) {
                 KettuIconView(
                     icon = KettuIcon.Trash,
-                    size = 15.dp,
-                    tint = if (connected) colors.danger else colors.danger.copy(alpha = 0.45f),
+                    size = 18.dp,
+                    tint = if (connected) deleteContent else deleteContent.copy(alpha = 0.45f),
                 )
             }
             KettuButton(
