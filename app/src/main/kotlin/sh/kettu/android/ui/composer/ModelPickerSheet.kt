@@ -111,8 +111,11 @@ import sh.kettu.android.app.KettuStrings
 import sh.kettu.android.app.ModelPickerProviderSelection
 import sh.kettu.android.app.SessionModel
 import sh.kettu.android.app.ends
+import sh.kettu.android.app.formatModelChoiceLabel
 import sh.kettu.android.app.modelLine
 import sh.kettu.android.app.trouble
+import sh.kettu.kit.model.CommandOrigin
+import sh.kettu.kit.model.KettuRole
 import sh.kettu.android.system.AppLockController
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.KettuIcon
@@ -208,7 +211,7 @@ import sh.kettu.android.ui.common.kettuCouiVerticalScroll
 // ============================================================================
 
 @Serializable
-private enum class ModelPickerLevel { Main, More, Agents }
+private enum class ModelPickerLevel { Main, More, Agents, Roles }
 
 private val FloatingMenuCardShape = CouiMenuDefaults.shape
 private val FloatingMenuRowShape = RoundedCornerShape(12.dp)
@@ -456,6 +459,11 @@ fun ModelPickerSheet(
     baseProvider: SessionProviderView? = null,
     hasTurns: Boolean = false,
     onPickProvider: ((ModelPickerProviderSelection) -> Unit)? = null,
+    roles: List<KettuRole> = emptyList(),
+    activeRoleRef: String? = null,
+    onSelectRole: ((KettuRole?) -> Unit)? = null,
+    onManageAgents: (() -> Unit)? = null,
+    showAgentHeader: Boolean = false,
 ) {
     val colors = Palette.colors
     val haptics = rememberKettuHaptics()
@@ -816,12 +824,14 @@ fun ModelPickerSheet(
                         } else {
                             shownModels.isNotEmpty()
                         }
+                        val hasRolesEntry = roles.isNotEmpty() && onSelectRole != null
                         val hasControls = hasMainModels ||
                             noModelSources ||
                             effortStops.isNotEmpty() ||
                             effectiveModelConfigSelects.isNotEmpty() ||
                             effectiveSwitchOptions.isNotEmpty() ||
-                            onSwitchAgent != null
+                            onSwitchAgent != null ||
+                            hasRolesEntry
                         val litModelValue = pressedModelValue ?: if (useGroupedMenu) activeGroupedSelectionId else currentModelValue
                         val litChoice = shownModels.firstOrNull { it.value == litModelValue } ?: activeChoice
                         val litGrouped = mainGroupedEntries.firstOrNull { it.id == litModelValue }
@@ -836,7 +846,7 @@ fun ModelPickerSheet(
                                 .kettuCouiVerticalScroll(rememberScrollState())
                                 .padding(6.dp),
                         ) {
-                            if (useGroupedMenu && headerSubtitle.isNotBlank()) {
+                            if ((useGroupedMenu || showAgentHeader) && headerSubtitle.isNotBlank()) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1151,7 +1161,8 @@ fun ModelPickerSheet(
                                 effectiveModelConfigSelects.isNotEmpty() ||
                                 effectiveSwitchOptions.isNotEmpty() ||
                                 showCodexSpeedNotice ||
-                                onSwitchAgent != null
+                                onSwitchAgent != null ||
+                                hasRolesEntry
                             if ((hasMainModels || noModelSources) && hasSettingsSection) {
                                 HorizontalDivider(
                                     color = colors.lineSubtle,
@@ -1418,6 +1429,56 @@ fun ModelPickerSheet(
                                         color = colors.ink,
                                         modifier = Modifier.weight(1f),
                                     )
+                                    KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
+                                }
+                            }
+
+                            if (hasRolesEntry) {
+                                val activeRoleTitle = roles.firstOrNull { it.ref == activeRoleRef }?.title
+                                val rolesInteraction = remember { MutableInteractionSource() }
+                                val rolesPressed by rolesInteraction.collectIsPressedAsState()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 42.dp)
+                                        .clip(FloatingMenuRowShape)
+                                        .background(if (rolesPressed) colors.selected else Color.Transparent)
+                                        .clickable(
+                                            interactionSource = rolesInteraction,
+                                            indication = null,
+                                        ) {
+                                            haptics.segmentTick()
+                                            searchQuery = ""
+                                            footHint = null
+                                            pressedModelValue = null
+                                            level = ModelPickerLevel.Roles
+                                        }
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.width(20.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        KettuIconView(icon = KettuIcon.UserStar, size = 17.dp, tint = colors.iconInk)
+                                    }
+                                    Text(
+                                        text = KettuStrings.t("Roles"),
+                                        style = KettuType.body.copy(fontSize = 15.sp),
+                                        color = colors.ink,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (!activeRoleTitle.isNullOrBlank()) {
+                                        Text(
+                                            text = activeRoleTitle,
+                                            style = KettuType.facts.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                            color = colors.control,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 120.dp),
+                                        )
+                                    }
                                     KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
                                 }
                             }
@@ -1773,9 +1834,151 @@ fun ModelPickerSheet(
                                     }
                                 }
                             }
-                            ModelMenuFooterLine(
-                                text = switchAgentFooterNote ?: KettuStrings.t("Takes over from your next message"),
+                            if (onManageAgents != null) {
+                                HorizontalDivider(
+                                    color = colors.lineSubtle,
+                                    thickness = 0.5.dp,
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                )
+                                val settingsInteraction = remember { MutableInteractionSource() }
+                                val settingsPressed by settingsInteraction.collectIsPressedAsState()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 42.dp)
+                                        .clip(FloatingMenuRowShape)
+                                        .background(if (settingsPressed) colors.selected else Color.Transparent)
+                                        .clickable(
+                                            interactionSource = settingsInteraction,
+                                            indication = null,
+                                        ) {
+                                            haptics.segmentTick()
+                                            dismissAnimated()
+                                            onManageAgents()
+                                        }
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.width(20.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        KettuIconView(icon = KettuIcon.Settings, size = 17.dp, tint = colors.iconInk)
+                                    }
+                                    Text(
+                                        text = KettuStrings.t("Agent settings"),
+                                        style = KettuType.body.copy(fontSize = 15.sp),
+                                        color = colors.ink,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    KettuIconView(icon = KettuIcon.ChevronRight, size = 13.dp, tint = colors.faint)
+                                }
+                            }
+                            val agentsFooter = switchAgentFooterNote ?: KettuStrings.t("Takes over from your next message")
+                            if (agentsFooter.isNotBlank()) {
+                                ModelMenuFooterLine(text = agentsFooter)
+                            }
+                        }
+                    }
+
+                    ModelPickerLevel.Roles -> {
+                        val lockedHeight = with(density) {
+                            maxOf(mainHeightPx.toDp(), 300.dp).coerceAtMost(maxCardHeight)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = lockedHeight)
+                                .padding(6.dp),
+                        ) {
+                            PickerSubLevelHeader(
+                                title = KettuStrings.t("Roles"),
+                                trailing = roles.size.toString(),
+                                onBack = { navigateBackToMain() },
                             )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .kettuCouiVerticalScroll(rememberScrollState()),
+                            ) {
+                                roles.forEach { role ->
+                                    val isSelected = role.ref == activeRoleRef
+                                    val suggestion = listOfNotNull(
+                                        role.suggests.agent?.let { aid ->
+                                            hostState.agents.firstOrNull { it.id == aid }?.name ?: aid
+                                        },
+                                        role.suggests.agent?.let { hostState.formatModelChoiceLabel(it, role.suggests.model) }
+                                            ?: role.suggests.model,
+                                        role.suggests.effort,
+                                    ).joinToString(" · ").takeIf { it.isNotEmpty() }
+                                    val originLabel = when (val orig = role.origin) {
+                                        is CommandOrigin.Plugin -> orig.title
+                                        CommandOrigin.User -> KettuStrings.t("Yours")
+                                    }
+                                    val roleInteraction = remember { MutableInteractionSource() }
+                                    val rolePressed by roleInteraction.collectIsPressedAsState()
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(FloatingMenuRowShape)
+                                            .background(if (isSelected || rolePressed) colors.selected else Color.Transparent)
+                                            .clickable(
+                                                interactionSource = roleInteraction,
+                                                indication = null,
+                                            ) {
+                                                haptics.segmentTick()
+                                                onSelectRole?.invoke(if (isSelected) null else role)
+                                                navigateBackToMain()
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.width(20.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            KettuIconView(icon = KettuIcon.User, size = 17.dp, tint = colors.iconInk)
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            Text(
+                                                text = role.title,
+                                                style = KettuType.rowTitle.copy(
+                                                    fontSize = 15.sp,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                                color = colors.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            if (suggestion != null) {
+                                                Text(
+                                                    text = suggestion,
+                                                    style = KettuType.facts.copy(fontSize = 12.5.sp),
+                                                    color = colors.ink3,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = originLabel,
+                                            style = KettuType.tag,
+                                            color = colors.faint,
+                                            maxLines = 1,
+                                        )
+                                        if (isSelected) {
+                                            KettuIconView(icon = KettuIcon.Check, size = 13.dp, tint = colors.control)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

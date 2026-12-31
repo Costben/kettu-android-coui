@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import sh.kettu.android.ui.common.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,18 +22,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.itos.coui.shape.CouiShape
 import sh.kettu.android.app.HostModel
 import sh.kettu.android.app.HostUiState
 import sh.kettu.android.app.KettuStrings
-import sh.kettu.android.system.BackgroundWords
 import sh.kettu.android.theme.AgentMark
 import sh.kettu.android.theme.HostSystemIcon
 import sh.kettu.android.theme.KettuBrandIcon
@@ -43,7 +38,7 @@ import sh.kettu.android.theme.KettuIcon
 import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
-import sh.kettu.android.ui.common.AttentionDot
+import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.BackgroundTasksMark
 import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.common.KettuButton
@@ -51,12 +46,12 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.KettuCard
 import sh.kettu.android.ui.common.LazyListKeyUtils
 import sh.kettu.android.ui.common.rememberKeptState
+import sh.kettu.android.ui.home.WaitDot
 import sh.kettu.android.ui.home.displayTitle
-import sh.kettu.android.ui.home.formatShortAgo
-import sh.kettu.android.ui.home.projectDisplayName
+import sh.kettu.android.ui.home.isLive
+import sh.kettu.android.ui.home.listText
 import sh.kettu.android.ui.main.pickerConnection
-import sh.kettu.kit.model.ArtifactKind
-import sh.kettu.kit.model.ArtifactSummary
+import sh.kettu.kit.model.PullRequestRef
 import sh.kettu.kit.model.SessionAttention
 import sh.kettu.kit.model.SessionOrigin
 import sh.kettu.kit.model.SessionStatus
@@ -66,18 +61,9 @@ import sh.kettu.kit.remote.Relay
 import sh.kettu.kit.remote.RelayRegionService
 import kotlin.random.Random
 
-/** Recent artifact item across online computers for the New Session latest artifacts row. */
-internal data class NewSessionArtifactItem(
-    val host: HostModel,
-    val hostState: HostUiState,
-    val artifact: ArtifactSummary,
-) {
-    val key: String get() = "${host.id}/${artifact.id}"
-}
-
 /**
- * Compact inline v21 hero opening: 30dp shaded fox beside the moment-aware serif greeting
- * (matches iOS `NewSessionHero.swift` & `screens/g2-new/_nx-top.html`).
+ * Write-first hero opening: 30dp shaded fox beside the moment-aware serif greeting
+ * (matches iOS `NewSessionHero.swift`).
  */
 @Composable
 internal fun NewSessionHero(
@@ -106,14 +92,18 @@ internal fun NewSessionHero(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 2.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         KettuBrandIcon(size = 30.dp, elevated = false)
         Text(
             text = greeting,
-            style = KettuType.proseGreeting.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            style = KettuType.proseGreeting.copy(
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                letterSpacing = (-0.4).sp,
+            ),
             color = colors.ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -125,16 +115,16 @@ internal fun NewSessionHero(
 }
 
 /**
- * Pick up where you left off: horizontal cards for the user's latest three sessions across ALL
+ * Pick up where you left off: vertical plain rows for the user's latest three sessions across ALL
  * paired computers (independent of the selected computer below), matching iOS `PickUpList`.
  */
 @Composable
-internal fun NewSessionPickUpRow(
+internal fun NewSessionPickUpList(
     hosts: List<HostModel>,
     hostStates: Map<String, HostUiState>,
-    nowMs: Long,
     onOpenSession: (hostId: String, sessionId: String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = Palette.colors
     val items = remember(hosts, hostStates) {
@@ -148,272 +138,130 @@ internal fun NewSessionPickUpRow(
         ) { "${it.first.id}/${it.third.id}" }.take(3)
     }
     if (items.isEmpty()) return
-    val several = hosts.size > 1
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = KettuStrings.t("Pick up where you left off"),
-            style = KettuType.section.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-            color = colors.ink3,
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
             modifier = Modifier
-                .padding(horizontal = 18.dp)
-                .semantics { heading() },
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxWidth()
+                .heightIn(min = 32.dp)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            items(items, key = { "pickup/${it.first.id}/${it.third.id}" }) { (host, st, summary) ->
-                PickUpSessionCard(
-                    hostState = st,
-                    summary = summary,
-                    several = several,
-                    nowMs = nowMs,
-                    onClick = { onOpenSession(host.id, summary.id) },
+            Text(
+                text = KettuStrings.t("Pick up where you left off"),
+                style = listText(15f, FontWeight.Medium),
+                color = colors.ink3,
+                maxLines = 1,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        items.forEach { (host, st, summary) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .clickable(enabled = enabled) { onOpenSession(host.id, summary.id) }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier.width(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AgentMark(agentId = summary.agentId, size = 18.dp)
+                }
+                Text(
+                    text = summary.displayTitle,
+                    style = listText(16f),
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                PickUpSessionEnd(hostState = st, summary = summary)
             }
         }
     }
 }
 
 @Composable
-private fun PickUpSessionCard(
+private fun PickUpSessionEnd(
     hostState: HostUiState,
     summary: SessionSummary,
-    several: Boolean,
-    nowMs: Long,
-    onClick: () -> Unit,
 ) {
     val colors = Palette.colors
-    val shape = remember { CouiShape(16.dp, 2.2f) }
-    val projectLabel = if (summary.scratch) {
-        KettuStrings.t("No project")
-    } else {
-        hostState.projectDisplayName(summary.projectPath)
-    }
-
-    Column(
-        modifier = Modifier
-            .width(224.dp)
-            .clip(shape)
-            .background(colors.card)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            AgentMark(agentId = summary.agentId, size = 16.dp)
-            Text(
-                text = summary.displayTitle,
-                style = KettuType.buttonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (several) {
-                HostSystemIcon(system = hostState.platform, size = 11.dp, tint = colors.faint)
-            }
-        }
-
         when {
             summary.status == SessionStatus.AWAITING_PERMISSION || summary.permissionCount > 0 -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    AttentionDot(size = 6.dp)
-                    Text(
-                        text = KettuStrings.tf("Waiting · %@", projectLabel),
-                        style = KettuType.tag.copy(fontSize = 12.sp),
-                        color = colors.att,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            summary.waitsForTasks -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    BackgroundTasksMark(session = summary, size = 10.dp)
-                    Text(
-                        text = BackgroundWords.of(summary).orEmpty(),
-                        style = KettuType.tag.copy(fontSize = 12.sp),
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                WaitDot(size = 8.dp)
             }
             summary.status == SessionStatus.RUNNING || summary.status == SessionStatus.STARTING -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    DotMatrix(size = 10.dp, color = colors.fox, animated = true)
-                    Text(
-                        text = KettuStrings.tf("Working · %@", projectLabel),
-                        style = KettuType.tag.copy(fontSize = 12.sp),
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                DotMatrix(size = 14.dp, color = colors.fox, animated = hostState.isLive)
+            }
+            summary.waitsForTasks -> {
+                BackgroundTasksMark(session = summary, size = 14.dp)
             }
             summary.status == SessionStatus.FAILED || summary.attention == SessionAttention.ERROR -> {
                 Text(
-                    text = KettuStrings.tf("Error · %@", projectLabel),
-                    style = KettuType.tag.copy(fontSize = 12.sp),
+                    text = KettuStrings.t("Failed"),
+                    style = listText(14f),
                     color = colors.danger,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                 )
             }
             summary.status == SessionStatus.AUTH_REQUIRED -> {
                 Text(
-                    text = KettuStrings.tf("Sign in · %@", projectLabel),
-                    style = KettuType.tag.copy(fontSize = 12.sp),
+                    text = KettuStrings.t("Sign in"),
+                    style = listText(14f),
                     color = colors.att,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                 )
             }
             else -> {
-                Text(
-                    text = "$projectLabel · ${formatShortAgo(summary.updatedAt, nowMs)}",
-                    style = KettuType.tag.copy(fontSize = 12.sp),
-                    color = colors.ink3,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Latest artifacts preview row (`screens/g2-new/_nx-arts.html`): shows recent non-deleted
- * artifacts across online computers with a trailing "View all ›" action.
- */
-@Composable
-internal fun NewSessionLatestArtifactsRow(
-    artifacts: List<NewSessionArtifactItem>,
-    nowMs: Long,
-    onOpenArtifact: (hostId: String, artifactId: String) -> Unit,
-    onViewAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (artifacts.isEmpty()) return
-    val colors = Palette.colors
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = KettuStrings.t("Latest artifacts"),
-                style = KettuType.section.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.ink3,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onViewAll)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = KettuStrings.t("View all"),
-                    style = KettuType.facts.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    color = colors.control,
-                )
-                KettuIconView(icon = KettuIcon.ChevronRight, size = 12.dp, tint = colors.control)
-            }
-        }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(artifacts, key = { it.key }) { item ->
-                val shape = remember { CouiShape(16.dp, 2.2f) }
-                val (icon, tint, bg) = when (item.artifact.kind) {
-                    ArtifactKind.CANVAS -> Triple(KettuIcon.Shapes, colors.violet, colors.violetTint)
-                    ArtifactKind.WEB -> Triple(KettuIcon.Browser, colors.control, colors.controlTint)
-                    ArtifactKind.DOCUMENT -> Triple(KettuIcon.Doc, colors.ink2, colors.subtle)
-                    ArtifactKind.SLIDES -> Triple(KettuIcon.Slides, colors.warning, colors.warningTint)
-                    ArtifactKind.SHEET -> Triple(KettuIcon.Table, colors.ok, colors.successTint)
-                    ArtifactKind.DIAGRAM -> {
-                        val pal = sh.kettu.android.ui.artifacts.artifactKindPalette(ArtifactKind.DIAGRAM)
-                        Triple(KettuIcon.Flowchart, pal.color, pal.tint)
-                    }
-                    ArtifactKind.UNKNOWN -> Triple(KettuIcon.Artifacts, colors.ink2, colors.subtle)
-                }
-                val projectLabel = if (item.artifact.scratch) {
-                    KettuStrings.t("No project")
-                } else {
-                    item.hostState.projectDisplayName(item.artifact.project)
-                }
-                Column(
-                    modifier = Modifier
-                        .width(204.dp)
-                        .clip(shape)
-                        .background(colors.card)
-                        .clickable { onOpenArtifact(item.host.id, item.artifact.id) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                summary.pr?.let { pr ->
+                    val prTint = pickUpPrColor(pr)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(bg),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            KettuIconView(icon = icon, size = 14.dp, tint = tint)
-                        }
+                        KettuIconView(
+                            icon = if (pr.state == "merged") KettuIcon.Merge else KettuIcon.Pr,
+                            size = 14.dp,
+                            tint = prTint,
+                        )
                         Text(
-                            text = item.artifact.title.ifBlank { KettuStrings.t("Untitled") },
-                            style = KettuType.buttonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                            color = colors.ink,
+                            text = pr.number.toString(),
+                            style = listText(14f).tabular,
+                            color = prTint,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            softWrap = false,
                         )
                     }
-                    Text(
-                        text = "$projectLabel · ${formatShortAgo(item.artifact.updatedAt, nowMs)}",
-                        style = KettuType.tag.copy(fontSize = 12.sp),
-                        color = colors.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                }
+                if (summary.attention == SessionAttention.UNREAD) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(colors.control, CircleShape),
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun pickUpPrColor(pr: PullRequestRef) = when (pr.state) {
+    "merged" -> Palette.colors.ghMerged
+    "closed" -> Palette.colors.dangerStrong
+    "draft" -> Palette.colors.ghDraft
+    else -> Palette.colors.ghOpen
 }
 
 /**
