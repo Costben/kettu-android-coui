@@ -45,6 +45,7 @@ internal data class HomeChild(
     val agentIdOverride: String? = null,
     val hostId: String? = null,
     val hostName: String? = null,
+    val taskStopped: Boolean = false,
 ) {
     val id: String
         get() = when {
@@ -71,10 +72,15 @@ internal data class HomeChild(
     }
 
     val waits: Boolean
-        get() = asking != null || (isLatestRound && (step?.state == StepState.NEEDS_YOU || !step?.question.isNullOrBlank()))
+        get() = asking != null || (
+            !taskStopped &&
+                isLatestRound &&
+                step?.heldByUser == null &&
+                (step?.state == StepState.NEEDS_YOU || !step?.question.isNullOrBlank())
+            )
 
     val failed: Boolean
-        get() = (isLatestRound && step?.state == StepState.ERROR) ||
+        get() = (!taskStopped && isLatestRound && step?.heldByUser == null && step?.state == StepState.ERROR) ||
             session?.lastTurn?.reason == LastTurn.Reason.FAILED ||
             session?.lastTurn?.reason == LastTurn.Reason.LIMIT
 
@@ -87,7 +93,8 @@ internal data class HomeChild(
 
     val running: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val own = when {
-            step != null -> (isLatestRound && step.state == StepState.RUNNING) || session?.isWorking == true
+            step != null -> (!taskStopped && isLatestRound && step.heldByUser == null && step.state == StepState.RUNNING) ||
+                session?.isWorking == true
             session != null -> session.isWorking
             else -> false
         }
@@ -174,7 +181,7 @@ internal data class HomeNode(
 
     private fun hasUnloadedNeedsYouStep(): Boolean {
         val currentTask = task ?: return false
-        val needsYouSteps = currentTask.steps.filter { it.state == StepState.NEEDS_YOU }
+        val needsYouSteps = currentTask.steps.filter { it.state == StepState.NEEDS_YOU && it.heldByUser == null }
         if (needsYouSteps.isEmpty()) {
             return children.none { it.step != null && it.session != null }
         }
@@ -249,7 +256,11 @@ internal data class HomeNode(
             session != null -> session.lastTurn?.reason?.takeIf {
                 it == LastTurn.Reason.LIMIT || it == LastTurn.Reason.FAILED
             }
-            task != null && task.error -> LastTurn.Reason.FAILED
+            task != null &&
+                task.status == TaskStatus.RUNNING &&
+                task.error &&
+                !(task.heldStep != null && task.steps.none { it.state == StepState.ERROR && it.heldByUser == null }) ->
+                LastTurn.Reason.FAILED
             else -> null
         }
 
@@ -292,7 +303,7 @@ internal data class HomeNode(
         get() = buildList {
             if (session != null && !isBotWork && session.isWaitingUser) add(session.agentId)
             if (task != null && task.status == TaskStatus.RUNNING) {
-                addAll(task.steps.filter { it.state == StepState.NEEDS_YOU }.mapNotNull { it.agentId })
+                addAll(task.steps.filter { it.state == StepState.NEEDS_YOU && it.heldByUser == null }.mapNotNull { it.agentId })
             }
             addAll(subagents.filter { it.isWaitingUser }.map { it.agentId })
             addAll(children.mapNotNull { it.asking?.agentId })
@@ -302,7 +313,11 @@ internal data class HomeNode(
         get() = buildList {
             if (session != null && ownRuns) add(session.agentId)
             if (task != null && task.status == TaskStatus.RUNNING) {
-                addAll(task.steps.filter { it.state == StepState.RUNNING || it.state == StepState.NEEDS_YOU }.mapNotNull { it.agentId })
+                addAll(
+                    task.steps
+                        .filter { (it.state == StepState.RUNNING || it.state == StepState.NEEDS_YOU) && it.heldByUser == null }
+                        .mapNotNull { it.agentId },
+                )
             }
             addAll(subagents.filter { it.isWorking }.map { it.agentId })
             addAll(children.filter { it.running }.mapNotNull { it.agentId })
@@ -310,7 +325,6 @@ internal data class HomeNode(
 
     val isInterrupted: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         session?.isInterrupted == true ||
-            task?.status == TaskStatus.CANCELLED ||
             children.any { it.interrupted }
     }
 
@@ -561,6 +575,7 @@ private fun computeHostHomeTree(host: HostModel, state: HostUiState): List<HomeN
             childRows.addAll(collectChildren(originSummary.id, 2, seen))
         }
         val stepRows = buildWorkflowStepRows(task)
+        val isTaskStopped = task.status == TaskStatus.CANCELLED
         for (row in stepRows) {
             val sid = row.sessionId
             val stepSession = sid?.let { byId[it] ?: state.taskSessionsById[it] }
@@ -577,6 +592,7 @@ private fun computeHostHomeTree(host: HostModel, state: HostUiState): List<HomeN
                     agentIdOverride = row.agentId,
                     hostId = row.hostId,
                     hostName = row.hostName,
+                    taskStopped = isTaskStopped,
                 ),
             )
             if (sid != null && seen.add(sid)) {

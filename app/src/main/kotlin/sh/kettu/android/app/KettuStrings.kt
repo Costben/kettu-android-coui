@@ -103,7 +103,7 @@ object KettuStrings {
     }
 
     private val enOverrides: Map<String, String> by lazy {
-        HashMap<String, String>(274).apply {
+        HashMap<String, String>(276).apply {
             this["%@ free (disk space)"] = "%@ free"
             this["%d need you (swarm)"] = "%d need you"
             this["%d needs you (swarm)"] = "%d needs you"
@@ -175,6 +175,8 @@ object KettuStrings {
             this["Onboarding step %lld of %lld"] = "%1\$lld of %2\$lld"
             this["online (overview)"] = "online"
             this["only you (listing)"] = "only you"
+            this["Finished %@ (workflow)"] = "Finished %@"
+            this["View changes (workflow)"] = "View changes"
             this["Open (pr)"] = "Open"
             this["Open (state)"] = "Open"
             this["Permission (inbox)"] = "Permission"
@@ -245,7 +247,7 @@ object KettuStrings {
     }
 
     private val zh: Map<String, String> by lazy {
-        HashMap<String, String>(27130).apply {
+        HashMap<String, String>(27150).apply {
             fillChunk0(this)
             fillChunk1(this)
             fillChunk2(this)
@@ -14032,5 +14034,26 @@ object KettuStrings {
         m["Zoom"] = "缩放"
         m["Zoom in"] = "放大"
         m["Zoom out"] = "缩小"
+        m["“%@” has stopped"] = "「%@」已停下"
+        m["“%@” is waiting for you"] = "「%@」在等你"
+        m["“%@” stops, and the steps after it are not done. The changed files and every step’s session stay."] = "正在做的「%@」会停下，后面的步骤不再做。改好的文件和每一步的会话都留着。"
+        m["Active steps stop, and the steps after them are not done. The changed files and every step’s session stay."] = "正在做的步骤会停下，后面的步骤不再做。改好的文件和每一步的会话都留着。"
+        m["Back to the conversation"] = "回到原来的对话"
+        m["Failed to stop workflow"] = "停止工作流失败"
+        m["Finished %@ (workflow)"] = "做完了%@"
+        m["Keep going"] = "接着做"
+        m["No steps finished"] = "还没有完成的步骤"
+        m["On step %1\$lld of %2\$lld: %3\$@"] = "正在做第 %1\$lld 步，共 %2\$lld 步：%3\$@"
+        m["Open step"] = "打开这一步"
+        m["Restart this step"] = "重新开始这一步"
+        m["Restarting step"] = "正在重新开始这一步"
+        m["Step %1\$lld, “%2\$@”, has stopped"] = "第 %1\$lld 步「%2\$@」已停下"
+        m["Stop the whole workflow too?"] = "整个工作流也停吗？"
+        m["Stop workflow"] = "停止工作流"
+        m["Stop workflow “%@”?"] = "停止工作流「%@」？"
+        m["Stop workflow…"] = "停止工作流…"
+        m["Stopped “%@”"] = "已停止「%@」"
+        m["View changes (workflow)"] = "看改动"
+
     }
 }

@@ -137,7 +137,9 @@ internal fun HomeActions.taskMenu(node: HomeNode): List<PopItem> {
             },
         ),
         if (task.status == TaskStatus.RUNNING) {
-            emptyList()
+            listOf(
+                row(KettuStrings.t("Stop workflow…"), KettuIcon.StopCircle, live, danger = true) { asks.stoppingTask = host to task },
+            )
         } else {
             listOf(
                 row(KettuStrings.t("Archive"), KettuIcon.Archive, live) { host.archiveTask(task.id, true) },

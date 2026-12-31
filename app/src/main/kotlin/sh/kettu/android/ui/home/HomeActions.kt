@@ -62,6 +62,7 @@ internal class HomeAsks(
     var renamingSession by mutableStateOf<Pair<HostModel, SessionSummary>?>(null)
     var deletingSession by mutableStateOf<Pair<HostModel, SessionSummary>?>(null)
     var deletingTask by mutableStateOf<Pair<HostModel, TaskSummary>?>(null)
+    var stoppingTask by mutableStateOf<Pair<HostModel, TaskSummary>?>(null)
     var editingProject by mutableStateOf<Pair<HostModel, Project>?>(null)
     var importingInto by mutableStateOf<Pair<HostModel, Project>?>(null)
     var archivingProject by mutableStateOf<Pair<HostModel, Project>?>(null)

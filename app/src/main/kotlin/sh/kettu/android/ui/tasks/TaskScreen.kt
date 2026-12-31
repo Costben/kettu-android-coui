@@ -146,10 +146,9 @@ import sh.kettu.android.ui.composer.ComposerBottomBackdrop
 import sh.kettu.android.ui.composer.ComposerSendFace
 import sh.kettu.android.ui.composer.KettuGlassComposerTray
 import sh.kettu.android.ui.composer.SendFace
+import sh.kettu.android.ui.home.toSegmentStates
 import sh.kettu.android.ui.main.SecondaryTopBar
-import sh.kettu.android.ui.session.WorkflowContinueResult
-import sh.kettu.android.ui.session.WorkflowInterruptedCard
-import sh.kettu.android.ui.session.executeWorkflowContinue
+import sh.kettu.android.ui.session.StopWorkflowConfirmDialog
 import sh.kettu.android.ui.session.scrollToEnd
 import sh.kettu.kit.client.addTaskNote
 import sh.kettu.kit.client.answerStep
@@ -161,6 +160,7 @@ import sh.kettu.kit.client.extendCircuitBreaker
 import sh.kettu.kit.client.isMethodUnavailable
 import sh.kettu.kit.client.pinStep
 import sh.kettu.kit.client.readArtifact
+import sh.kettu.kit.client.retriggerStep
 import sh.kettu.kit.client.retryStep
 import sh.kettu.kit.client.reviewRound
 import sh.kettu.kit.client.task
@@ -196,12 +196,12 @@ import sh.kettu.kit.model.TaskView
 import sh.kettu.kit.model.Workflow
 import sh.kettu.kit.model.WorkflowHostCapabilities
 import sh.kettu.kit.model.WorkflowStep
-import sh.kettu.kit.model.WorkflowTaskInterruption
 import sh.kettu.kit.model.menuAgents
-import sh.kettu.kit.model.resolveWorkflowTaskInterruption
+import sh.kettu.kit.model.resolveActiveWorkflowStepName
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -389,6 +389,12 @@ fun TaskScreen(
             unsupportedMethods = hostUi.unsupportedTaskMethods,
         )
     }
+    val canRetriggerStep = remember(hostUi.effectiveVersion, hostUi.unsupportedTaskMethods) {
+        WorkflowHostCapabilities.supportsRetriggerStep(
+            hostVersion = hostUi.effectiveVersion,
+            unsupportedMethods = hostUi.unsupportedTaskMethods,
+        )
+    }
     val onExtendCircuitBreakerAction: (Int?, Int?, Boolean, String) -> Unit = { addRounds, addDurationMinutes, unlimited, note ->
         val view = currentView
         if (view != null) {
@@ -411,54 +417,28 @@ fun TaskScreen(
             }
         }
     }
-    val localeKey = remember(langVersion) { if (KettuStrings.isChinese()) "zh-CN" else "en" }
-    var interruptedContinueError by remember(taskRef) { mutableStateOf<String?>(null) }
-    val onContinueInterruptedAction: (WorkflowTaskInterruption) -> Unit = { interruption ->
-        if (!busy) {
-            busy = true
-            interruptedContinueError = null
-            scope.launch {
-                when (
-                    val res = executeWorkflowContinue(
-                        host = host,
-                        interruption = interruption,
-                        hostVersion = hostUi.effectiveVersion,
-                        localeKey = localeKey,
-                        unsupportedMethods = hostUi.unsupportedTaskMethods,
-                    )
-                ) {
-                    is WorkflowContinueResult.Updated -> {
-                        taskView = res.view
-                        app.stoppedWorkflowBanners.onTaskChanged(host.id, res.view.summary)
-                        val refreshedSessions = runCatching { host.client.taskSessions(taskRef.taskId) }.getOrNull()
-                        if (refreshedSessions != null) sessions = refreshedSessions
-                        if (!removed && !taskDeleted) {
-                            app.taskScreenState.saveSnapshot(taskRef, res.view, sessions)
-                        }
-                        app.showToast(KettuStrings.t("Continuing workflow"))
+    val onRestartStepAction: (String) -> Unit = { stepId ->
+        val view = currentView
+        if (view != null) {
+            runTaskAction(successToast = KettuStrings.t("Retrying step")) {
+                try {
+                    val reqId = if (WorkflowHostCapabilities.supportsRetriggerRequestId(hostUi.effectiveVersion)) {
+                        UUID.randomUUID().toString()
+                    } else {
+                        null
                     }
-                    is WorkflowContinueResult.AlreadyContinued -> {
-                        val fresh = res.view
-                        if (fresh != null) {
-                            taskView = fresh
-                            app.stoppedWorkflowBanners.onTaskChanged(host.id, fresh.summary)
-                            val refreshedSessions = runCatching { host.client.taskSessions(taskRef.taskId) }.getOrNull()
-                            if (refreshedSessions != null) sessions = refreshedSessions
-                            if (!removed && !taskDeleted) {
-                                app.taskScreenState.saveSnapshot(taskRef, fresh, sessions)
-                            }
-                        }
-                        interruptedContinueError = null
-                        app.showToast(KettuStrings.t("Already continued"))
+                    host.client.retriggerStep(view.id, stepId, requestId = reqId)
+                } catch (e: HostRpcException) {
+                    if (e.isMethodUnavailable) {
+                        host.markTaskMethodUnsupported(WorkflowHostCapabilities.METHOD_RETRIGGER_STEP)
+                        throw IllegalStateException(KettuStrings.t("Kettu on that computer is too old for this."))
                     }
-                    is WorkflowContinueResult.Failed -> {
-                        interruptedContinueError = res.message
-                    }
+                    throw e
                 }
-                busy = false
             }
         }
     }
+    val localeKey = remember(langVersion) { if (KettuStrings.isChinese()) "zh-CN" else "en" }
     val taskPinSpec = remember(
         liveSummary?.pinnedAt,
         liveSummary?.pinScope,
@@ -608,24 +588,6 @@ fun TaskScreen(
                 }
 
                 if (viewMode == TaskViewMode.Timeline) {
-                    val cancelledInterruption = remember(
-                        currentView,
-                        hostUi.effectiveVersion,
-                        localeKey,
-                        hostUi.unsupportedTaskMethods,
-                    ) {
-                        if (currentView.status == TaskStatus.CANCELLED) {
-                            resolveWorkflowTaskInterruption(
-                                summary = currentView.summary,
-                                view = currentView,
-                                hostVersion = hostUi.effectiveVersion,
-                                localeKey = localeKey,
-                                unsupportedMethods = hostUi.unsupportedTaskMethods,
-                            )
-                        } else {
-                            null
-                        }
-                    }
                     TaskTimelineContent(
                         view = currentView,
                         sessions = sessions,
@@ -692,12 +654,16 @@ fun TaskScreen(
                         },
                         canExtendCircuitBreaker = canExtendCircuitBreaker,
                         onExtendCircuitBreaker = onExtendCircuitBreakerAction,
-                        cancelledInterruption = cancelledInterruption,
-                        cancelledContinueError = interruptedContinueError,
-                        canOpenStepSession = { targetHostId ->
-                            targetHostId.isNullOrBlank() || app.hostById(targetHostId) != null
+                        onStopWorkflow = if (currentView.status == TaskStatus.RUNNING) {
+                            { showCancelConfirm = true }
+                        } else {
+                            null
                         },
-                        onContinueInterrupted = onContinueInterruptedAction,
+                        onRestartStep = if (currentView.status == TaskStatus.CANCELLED && canRetriggerStep && host.isOnline) {
+                            onRestartStepAction
+                        } else {
+                            null
+                        },
                         onOpenRemoteSession = { targetHostId, sid ->
                             val resolvedHostId = targetHostId?.takeIf { it.isNotBlank() && app.hostById(it) != null } ?: host.id
                             onNavigate(AppRoute.Session(SessionRef(resolvedHostId, sid)))
@@ -731,7 +697,9 @@ fun TaskScreen(
                         modifier = Modifier.weight(1f),
                     )
                 } else {
-                    val chartNeeds = remember(currentView.status, currentView.needs) { activeTaskNeeds(currentView) }
+                    val chartNeeds = remember(currentView.status, currentView.needs, currentView.summary.steps, currentView.rounds) {
+                        activeTaskNeeds(currentView)
+                    }
                     val restoredFlowchartViewport = remember(taskRef) {
                         app.taskScreenState.stateFor(taskRef)?.flowchartViewport
                     }
@@ -787,6 +755,11 @@ fun TaskScreen(
                         },
                         canExtendCircuitBreaker = canExtendCircuitBreaker,
                         onExtendCircuitBreaker = onExtendCircuitBreakerAction,
+                        onStopWorkflow = if (currentView.status == TaskStatus.RUNNING) {
+                            { showCancelConfirm = true }
+                        } else {
+                            null
+                        },
                         onShowKept = {
                             savedViewModeRaw = TaskViewMode.Timeline.rawValue
                             app.taskScreenState.setViewMode(taskRef, TaskViewMode.Timeline)
@@ -855,6 +828,22 @@ fun TaskScreen(
                         host.client.answerStep(currentView.id, roundId, outcome, note.trim().ifEmpty { null })
                     }
                 },
+                onStopWorkflow = if (currentView.status == TaskStatus.RUNNING) {
+                    {
+                        selectedFlowStepId = null
+                        showCancelConfirm = true
+                    }
+                } else {
+                    null
+                },
+                onRestartStep = if (currentView.status == TaskStatus.CANCELLED && canRetriggerStep && host.isOnline) {
+                    {
+                        selectedFlowStepId = null
+                        onRestartStepAction(flowStep.id)
+                    }
+                } else {
+                    null
+                },
             )
         }
     }
@@ -907,26 +896,21 @@ fun TaskScreen(
         )
     }
 
-    // 取消任务确认弹窗
+    // Stop workflow confirmation dialog
     if (showCancelConfirm && currentView != null) {
-        KettuCouiDialog(
-            onDismissRequest = { showCancelConfirm = false },
-            title = KettuStrings.tf("Cancel “%@”?", currentView.title),
-            message = if (currentView.summary.branch == null) {
-                KettuStrings.t("The steps at work stop. Their sessions stay, so you can read what was done.")
-            } else {
-                KettuStrings.t("The steps at work stop. Their sessions, the task's worktree and its branch stay.")
-            },
-            confirmLabel = KettuStrings.t("Cancel task"),
-            confirmDestructive = true,
+        val activeStepName = remember(currentView, localeKey) {
+            resolveActiveWorkflowStepName(currentView.summary, currentView, localeKey)
+        }
+        StopWorkflowConfirmDialog(
+            taskTitle = currentView.title,
+            activeStepName = activeStepName,
+            onDismiss = { showCancelConfirm = false },
             onConfirm = {
                 showCancelConfirm = false
-                runTaskAction(successToast = KettuStrings.t("Task cancelled")) {
+                runTaskAction(successToast = KettuStrings.t("Workflow stopped")) {
                     host.client.cancelTask(currentView.id)
                 }
             },
-            dismissLabel = KettuStrings.t("Keep running"),
-            onDismissAction = { showCancelConfirm = false },
         )
     }
 
@@ -1498,8 +1482,8 @@ private fun TaskTopBar(
 ) {
     val colors = Palette.colors
     val summary = view?.summary
-    val ringSegments = remember(summary?.steps) {
-        summary?.steps?.map { it.state.toSegmentState() } ?: emptyList()
+    val ringSegments = remember(summary) {
+        summary?.toSegmentStates() ?: emptyList()
     }
     val workflowTitle = view?.workflow?.text(localeKey)?.first ?: summary?.workflowName.orEmpty()
     val subtitle = buildList {
@@ -1630,8 +1614,8 @@ private fun TaskTopBar(
                         if (summary.status == TaskStatus.RUNNING) {
                             add(
                                 sh.kettu.android.ui.common.KettuCouiMenuItem(
-                                    id = "cancel",
-                                    label = KettuStrings.t("Cancel task…"),
+                                    id = "stop",
+                                    label = KettuStrings.t("Stop workflow…"),
                                     icon = KettuIcon.StopCircle,
                                     iconTint = colors.dangerStrong,
                                 ) { onCancelTask() },
@@ -1703,10 +1687,8 @@ private fun TaskTimelineContent(
     onRetryStep: (stepId: String, note: String) -> Unit,
     canExtendCircuitBreaker: Boolean,
     onExtendCircuitBreaker: (addRounds: Int?, addDurationMinutes: Int?, unlimited: Boolean, note: String) -> Unit,
-    cancelledInterruption: WorkflowTaskInterruption?,
-    cancelledContinueError: String?,
-    canOpenStepSession: (hostId: String?) -> Boolean,
-    onContinueInterrupted: (WorkflowTaskInterruption) -> Unit,
+    onStopWorkflow: (() -> Unit)?,
+    onRestartStep: ((stepId: String) -> Unit)?,
     onOpenRemoteSession: (hostId: String?, sessionId: String) -> Unit,
     onReviewRound: (roundId: String, approve: Boolean, note: String) -> Unit,
     onAnswerStep: (roundId: String, outcome: String, note: String) -> Unit,
@@ -1720,7 +1702,8 @@ private fun TaskTimelineContent(
     val listBottomPadding = with(density) { bottomTrayHeightPx.toDp() } + 10.dp
     val summaryByStep = remember(view.summary.steps) { view.summary.steps.associateBy { it.id } }
     val roundsByStep = remember(view.rounds) { view.rounds.groupBy { it.stepId } }
-    val needsByStep = remember(view.needs) { view.needs.groupBy { it.stepIdOrNull } }
+    val timelineNeeds = remember(view.status, view.needs, view.summary.steps, view.rounds) { activeTaskNeeds(view) }
+    val needsByStep = remember(timelineNeeds) { timelineNeeds.groupBy { it.stepIdOrNull } }
     val sessionsById = remember(sessions) { sessions.associateBy { it.id } }
 
     var programmaticScrollActive by remember(taskRef) { mutableStateOf(false) }
@@ -1946,6 +1929,8 @@ private fun TaskTimelineContent(
                 val stepNeeds = needsByStep[step.id].orEmpty()
                 val stepPin = view.pins[step.id]
                 val state = stepSummary?.state ?: StepState.NOT_REACHED
+                val isStepHeld = view.status == TaskStatus.RUNNING &&
+                    (stepSummary?.heldByUser != null || stepRounds.lastOrNull()?.heldByUser != null)
                 val isLast = idx == view.workflow.steps.lastIndex
 
                 Row(
@@ -1958,7 +1943,7 @@ private fun TaskTimelineContent(
                         modifier = Modifier.width(24.dp),
                     ) {
                         Spacer(Modifier.height(14.dp))
-                        StepStateGlyph(state = state)
+                        StepStateGlyph(state = state, isHeld = isStepHeld, isTaskStopped = view.status == TaskStatus.CANCELLED)
                         if (!isLast) {
                             Spacer(Modifier.height(6.dp))
                             Box(
@@ -1976,11 +1961,12 @@ private fun TaskTimelineContent(
                         step = step,
                         stepName = view.workflow.stepName(step.id, localeKey),
                         state = state,
+                        isHeld = isStepHeld,
                         pin = stepPin,
                         rounds = stepRounds,
                         clockOffsetMs = clockOffsetMs,
                         nowMs = nowMs,
-                        needs = if (activeTaskNeeds(view).isNotEmpty()) emptyList() else stepNeeds,
+                        needs = if (timelineNeeds.isNotEmpty()) emptyList() else stepNeeds,
                         sessionsById = sessionsById,
                         agents = agents,
                         busy = busy,
@@ -1997,6 +1983,8 @@ private fun TaskTimelineContent(
                         onAnswer = { roundId, outcome ->
                             onAnswerStep(roundId, outcome, stepNotes[step.id].orEmpty())
                         },
+                        onStopWorkflow = onStopWorkflow,
+                        onRestartStep = onRestartStep?.let { restart -> { restart(step.id) } },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -2030,7 +2018,6 @@ private fun TaskTimelineContent(
 
         // Bottom dock overlay: iOS-style TaskReviewDock when needs await, note composer while running,
         // or TaskEndedBar once the task has finished.
-        val timelineNeeds = remember(view.status, view.needs) { activeTaskNeeds(view) }
         val timelineDockPause = remember(view.id) { AnswerPause() }
         if (timelineNeeds.isEmpty()) {
             timelineDockPause.composer(draft = noteDraft)
@@ -2066,6 +2053,7 @@ private fun TaskTimelineContent(
                         onRetryStep = onRetryStep,
                         canExtendCircuitBreaker = canExtendCircuitBreaker,
                         onExtendCircuitBreaker = onExtendCircuitBreaker,
+                        onStopWorkflow = onStopWorkflow,
                     )
                 }
                 view.status == TaskStatus.RUNNING -> {
@@ -2131,23 +2119,6 @@ private fun TaskTimelineContent(
                         }
                     }
                 }
-                cancelledInterruption != null -> {
-                    WorkflowInterruptedCard(
-                        interruption = cancelledInterruption,
-                        currentSessionId = null,
-                        isOnline = host.isOnline,
-                        busy = busy,
-                        error = cancelledContinueError,
-                        canOpenStepSession = !cancelledInterruption.stepSessionId.isNullOrBlank() &&
-                            canOpenStepSession(cancelledInterruption.stepHostId),
-                        showTaskLink = false,
-                        onContinue = { onContinueInterrupted(cancelledInterruption) },
-                        onOpenStepSession = {
-                            val sid = cancelledInterruption.stepSessionId ?: return@WorkflowInterruptedCard
-                            onOpenRemoteSession(cancelledInterruption.stepHostId, sid)
-                        },
-                    )
-                }
                 else -> {
                     TaskEndedBar(view = view)
                 }
@@ -2163,6 +2134,7 @@ private fun TaskStepCard(
     step: WorkflowStep,
     stepName: String,
     state: StepState,
+    isHeld: Boolean,
     pin: StepPick?,
     rounds: List<RoundView>,
     clockOffsetMs: Long,
@@ -2180,6 +2152,8 @@ private fun TaskStepCard(
     onRetry: () -> Unit,
     onReview: (roundId: String, approve: Boolean) -> Unit,
     onAnswer: (roundId: String, outcome: String) -> Unit,
+    onStopWorkflow: (() -> Unit)? = null,
+    onRestartStep: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
@@ -2189,11 +2163,14 @@ private fun TaskStepCard(
         agents.firstOrNull { it.id == id }?.name ?: id
     }
     var showRetryInput by remember(step.id, state) { mutableStateOf(false) }
+    var stepMenuExpanded by remember(step.id) { mutableStateOf(false) }
+    val isTaskStopped = view.status == TaskStatus.CANCELLED
 
-    val borderColor = when (state) {
-        StepState.NEEDS_YOU -> colors.att.copy(alpha = 0.45f)
-        StepState.ERROR -> colors.dangerBorder
-        StepState.RUNNING -> colors.fox.copy(alpha = 0.40f)
+    val borderColor = when {
+        isHeld || isTaskStopped -> colors.line
+        state == StepState.NEEDS_YOU -> colors.att.copy(alpha = 0.45f)
+        state == StepState.ERROR -> colors.dangerBorder
+        state == StepState.RUNNING -> colors.fox.copy(alpha = 0.40f)
         else -> colors.line
     }
 
@@ -2202,7 +2179,7 @@ private fun TaskStepCard(
         borderColor = borderColor,
         padding = PaddingValues(13.dp),
     ) {
-        // 第一行：步骤名 + 「Who」执行者按钮
+        // 第一行：步骤名 + 「Who」执行者按钮 + 已停止时的步骤菜单
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2216,9 +2193,17 @@ private fun TaskStepCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stepStateLabel(state, rounds.size),
+                    text = when {
+                        isHeld -> KettuStrings.t("Paused")
+                        isTaskStopped && state != StepState.DONE -> KettuStrings.t("Stopped")
+                        else -> stepStateLabel(state, rounds.size)
+                    },
                     style = KettuType.facts,
-                    color = stepStateColor(state, colors),
+                    color = when {
+                        isHeld -> colors.ink2
+                        isTaskStopped && state != StepState.DONE -> colors.ink3
+                        else -> stepStateColor(state, colors)
+                    },
                 )
             }
 
@@ -2258,6 +2243,35 @@ private fun TaskStepCard(
                         )
                     }
                     KettuIconView(icon = KettuIcon.ChevronDown, size = 12.dp, tint = colors.ink3)
+                }
+            }
+
+            if (onRestartStep != null) {
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .semantics {
+                                contentDescription = KettuStrings.t("More")
+                                role = Role.Button
+                            }
+                            .clickable(enabled = !busy) { stepMenuExpanded = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        KettuIconView(icon = KettuIcon.More, size = 16.dp, tint = colors.ink3)
+                    }
+                    sh.kettu.android.ui.common.KettuCouiMoreMenu(
+                        expanded = stepMenuExpanded,
+                        onDismissRequest = { stepMenuExpanded = false },
+                        items = listOf(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "restart_step",
+                                label = KettuStrings.t("Restart this step"),
+                                icon = KettuIcon.Refresh,
+                            ) { onRestartStep() },
+                        ),
+                    )
                 }
             }
         }
@@ -2395,13 +2409,16 @@ private fun TaskStepCard(
                     onAnswer = onAnswer,
                     onRetry = onRetry,
                     onPickWho = onPickWho,
+                    onStopWorkflow = onStopWorkflow,
                 )
                 Spacer(Modifier.height(6.dp))
             }
         }
 
-        // 失败步骤（即使无显式 TaskNeed）也允许带备注一键 Retry
-        val hasFailedOrStuck = state == StepState.ERROR || latestRound?.state == RoundState.STUCK
+        // 失败步骤（即使无显式 TaskNeed）也允许带备注一键 Retry，并提供停止工作流出口；被拿住或已停止不展示
+        val hasFailedOrStuck = view.status == TaskStatus.RUNNING &&
+            !isHeld &&
+            (state == StepState.ERROR || latestRound?.state == RoundState.STUCK)
         if (hasFailedOrStuck && needs.none { it is TaskNeed.Stuck }) {
             Spacer(Modifier.height(8.dp))
             AnimatedVisibility(visible = showRetryInput) {
@@ -2450,14 +2467,26 @@ private fun TaskStepCard(
                 }
             }
             if (!showRetryInput) {
-                KettuButton(
-                    text = KettuStrings.t("Retry step"),
-                    icon = KettuIcon.Refresh,
-                    style = KettuButtonStyle.Danger,
-                    compact = true,
-                    enabled = !busy,
-                    onClick = { showRetryInput = true },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KettuButton(
+                        text = KettuStrings.t("Retry step"),
+                        icon = KettuIcon.Refresh,
+                        style = KettuButtonStyle.Primary,
+                        compact = true,
+                        enabled = !busy,
+                        onClick = { showRetryInput = true },
+                    )
+                    if (onStopWorkflow != null) {
+                        KettuButton(
+                            text = KettuStrings.t("Stop workflow"),
+                            icon = KettuIcon.StopCircle,
+                            style = KettuButtonStyle.Subtle,
+                            compact = true,
+                            enabled = !busy,
+                            onClick = onStopWorkflow,
+                        )
+                    }
+                }
             }
         }
     }
@@ -2479,6 +2508,7 @@ private fun TaskNeedActionBox(
     onAnswer: (roundId: String, outcome: String) -> Unit,
     onRetry: () -> Unit,
     onPickWho: () -> Unit,
+    onStopWorkflow: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
     Column(
@@ -2622,30 +2652,73 @@ private fun TaskNeedActionBox(
                         markdown = question,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    KettuButton(
-                        text = KettuStrings.t("Open session to reply"),
-                        icon = KettuIcon.Chat,
-                        style = KettuButtonStyle.Primary,
-                        compact = true,
-                        maxLines = Int.MAX_VALUE,
-                        onClick = { onOpenRemoteSession(need.hostId, need.sessionId) },
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KettuButton(
+                            text = KettuStrings.t("Open session to reply"),
+                            icon = KettuIcon.Chat,
+                            style = KettuButtonStyle.Primary,
+                            maxLines = Int.MAX_VALUE,
+                            onClick = { onOpenRemoteSession(need.hostId, need.sessionId) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        )
+                        if (onStopWorkflow != null) {
+                            KettuButton(
+                                text = KettuStrings.t("Stop workflow"),
+                                icon = KettuIcon.StopCircle,
+                                style = KettuButtonStyle.Subtle,
+                                enabled = !busy,
+                                maxLines = Int.MAX_VALUE,
+                                onClick = onStopWorkflow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                            )
+                        }
+                    }
                 } else {
                     Text(
                         text = KettuStrings.t("This step's session is waiting for your answer."),
                         style = KettuType.facts,
                         color = colors.att,
                     )
-                    KettuButton(
-                        text = KettuStrings.t("Open session"),
-                        icon = KettuIcon.External,
-                        style = KettuButtonStyle.Primary,
-                        compact = true,
-                        onClick = { onOpenRemoteSession(need.hostId, need.sessionId) },
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KettuButton(
+                            text = KettuStrings.t("Open session"),
+                            icon = KettuIcon.External,
+                            style = KettuButtonStyle.Primary,
+                            onClick = { onOpenRemoteSession(need.hostId, need.sessionId) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        )
+                        if (onStopWorkflow != null) {
+                            KettuButton(
+                                text = KettuStrings.t("Stop workflow"),
+                                icon = KettuIcon.StopCircle,
+                                style = KettuButtonStyle.Subtle,
+                                enabled = !busy,
+                                maxLines = Int.MAX_VALUE,
+                                onClick = onStopWorkflow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                            )
+                        }
+                    }
                 }
             }
             is TaskNeed.Stuck -> {
+                val stuckRound = rounds.firstOrNull { it.id == need.roundId } ?: rounds.lastOrNull()
+                val sessionId = stuckRound?.sessionId?.takeIf { it.isNotBlank() }
+                val stackSecondary = LocalDensity.current.fontScale >= 1.5f
                 SelectionContainer {
                     Text(
                         text = stuckReasonText(need.reason, need.detail),
@@ -2676,14 +2749,80 @@ private fun TaskNeedActionBox(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                KettuButton(
-                    text = KettuStrings.t("Retry step"),
-                    icon = KettuIcon.Refresh,
-                    style = KettuButtonStyle.Primary,
-                    compact = true,
-                    enabled = !busy,
-                    onClick = onRetry,
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KettuButton(
+                        text = KettuStrings.t("Retry"),
+                        icon = KettuIcon.Refresh,
+                        style = KettuButtonStyle.Primary,
+                        enabled = !busy,
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    )
+                    when {
+                        sessionId != null && onStopWorkflow != null && !stackSecondary -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                KettuButton(
+                                    text = KettuStrings.t("Open session"),
+                                    icon = KettuIcon.External,
+                                    style = KettuButtonStyle.Subtle,
+                                    enabled = !busy,
+                                    maxLines = Int.MAX_VALUE,
+                                    onClick = { onOpenSession(sessionId) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp),
+                                )
+                                KettuButton(
+                                    text = KettuStrings.t("Stop workflow"),
+                                    icon = KettuIcon.StopCircle,
+                                    style = KettuButtonStyle.Subtle,
+                                    enabled = !busy,
+                                    maxLines = Int.MAX_VALUE,
+                                    onClick = onStopWorkflow,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp),
+                                )
+                            }
+                        }
+                        else -> {
+                            if (sessionId != null) {
+                                KettuButton(
+                                    text = KettuStrings.t("Open session"),
+                                    icon = KettuIcon.External,
+                                    style = KettuButtonStyle.Subtle,
+                                    enabled = !busy,
+                                    maxLines = Int.MAX_VALUE,
+                                    onClick = { onOpenSession(sessionId) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp),
+                                )
+                            }
+                            if (onStopWorkflow != null) {
+                                KettuButton(
+                                    text = KettuStrings.t("Stop workflow"),
+                                    icon = KettuIcon.StopCircle,
+                                    style = KettuButtonStyle.Subtle,
+                                    enabled = !busy,
+                                    maxLines = Int.MAX_VALUE,
+                                    onClick = onStopWorkflow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
             is TaskNeed.Blocked -> {
                 SelectionContainer {
@@ -2693,22 +2832,49 @@ private fun TaskNeedActionBox(
                         color = colors.att,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KettuButton(
-                        text = KettuStrings.t("Choose agent"),
-                        icon = KettuIcon.User,
-                        style = KettuButtonStyle.Primary,
-                        compact = true,
-                        onClick = onPickWho,
-                    )
-                    KettuButton(
-                        text = KettuStrings.t("Retry"),
-                        icon = KettuIcon.Refresh,
-                        style = KettuButtonStyle.Subtle,
-                        compact = true,
-                        enabled = !busy,
-                        onClick = onRetry,
-                    )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KettuButton(
+                            text = KettuStrings.t("Choose agent"),
+                            icon = KettuIcon.User,
+                            style = KettuButtonStyle.Primary,
+                            compact = true,
+                            onClick = onPickWho,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        )
+                        KettuButton(
+                            text = KettuStrings.t("Retry"),
+                            icon = KettuIcon.Refresh,
+                            style = KettuButtonStyle.Subtle,
+                            compact = true,
+                            enabled = !busy,
+                            onClick = onRetry,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        )
+                    }
+                    if (onStopWorkflow != null) {
+                        KettuButton(
+                            text = KettuStrings.t("Stop workflow"),
+                            icon = KettuIcon.StopCircle,
+                            style = KettuButtonStyle.Subtle,
+                            enabled = !busy,
+                            maxLines = Int.MAX_VALUE,
+                            onClick = onStopWorkflow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        )
+                    }
                 }
             }
             is TaskNeed.EndMerge -> {
@@ -2720,6 +2886,34 @@ private fun TaskNeedActionBox(
                 SelectionContainer {
                     Text(text = msg, style = KettuType.facts, color = colors.dangerStrong)
                 }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KettuButton(
+                        text = KettuStrings.t("Retry"),
+                        icon = KettuIcon.Refresh,
+                        style = KettuButtonStyle.Primary,
+                        enabled = !busy,
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    )
+                    if (onStopWorkflow != null) {
+                        KettuButton(
+                            text = KettuStrings.t("Stop workflow"),
+                            icon = KettuIcon.StopCircle,
+                            style = KettuButtonStyle.Subtle,
+                            enabled = !busy,
+                            maxLines = Int.MAX_VALUE,
+                            onClick = onStopWorkflow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        )
+                    }
+                }
             }
             is TaskNeed.CircuitBreaker -> {
                 val msg = when (need.reason) {
@@ -2728,6 +2922,19 @@ private fun TaskNeedActionBox(
                     CircuitBreakerKind.UNKNOWN -> KettuStrings.t("Task paused by circuit breaker")
                 }
                 Text(text = msg, style = KettuType.facts, color = colors.warning)
+                if (onStopWorkflow != null) {
+                    KettuButton(
+                        text = KettuStrings.t("Stop workflow"),
+                        icon = KettuIcon.StopCircle,
+                        style = KettuButtonStyle.Subtle,
+                        enabled = !busy,
+                        maxLines = Int.MAX_VALUE,
+                        onClick = onStopWorkflow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    )
+                }
             }
             TaskNeed.Unknown -> Unit
         }
@@ -3105,13 +3312,14 @@ private fun TaskFlowchartContent(
     onRetryStep: (stepId: String, note: String) -> Unit,
     canExtendCircuitBreaker: Boolean,
     onExtendCircuitBreaker: (addRounds: Int?, addDurationMinutes: Int?, unlimited: Boolean, note: String) -> Unit,
+    onStopWorkflow: (() -> Unit)?,
     onShowKept: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Palette.colors
     val density = LocalDensity.current
     val layout = remember(view, localeKey) { computeFlowGraphLayout(view, localeKey) }
-    val activeNeeds = remember(view.status, view.needs) { activeTaskNeeds(view) }
+    val activeNeeds = remember(view.status, view.needs, view.summary.steps, view.rounds) { activeTaskNeeds(view) }
     val firstNeed = activeNeeds.firstOrNull()
 
     var scale by remember(taskRef) { mutableFloatStateOf(initialViewport?.scale ?: 1f) }
@@ -3488,7 +3696,7 @@ private fun TaskFlowchartContent(
                             if (view.status == TaskStatus.CANCELLED) {
                                 TaskWaitPill(
                                     title = KettuStrings.t("Workflow stopped"),
-                                    dotColor = colors.warning,
+                                    dotColor = colors.ink3,
                                     onOpen = onShowKept,
                                 )
                             }
@@ -3531,6 +3739,7 @@ private fun TaskFlowchartContent(
                     onRetryStep = onRetryStep,
                     canExtendCircuitBreaker = canExtendCircuitBreaker,
                     onExtendCircuitBreaker = onExtendCircuitBreaker,
+                    onStopWorkflow = onStopWorkflow,
                 )
             }
         }
@@ -3559,13 +3768,21 @@ private fun FlowNodeDetailSheet(
     onRetry: (String) -> Unit,
     onReview: (roundId: String, approve: Boolean, note: String) -> Unit,
     onAnswer: (roundId: String, outcome: String, note: String) -> Unit,
+    onStopWorkflow: (() -> Unit)? = null,
+    onRestartStep: (() -> Unit)? = null,
 ) {
     val colors = Palette.colors
     val stepSummary = view.summary.steps.firstOrNull { it.id == step.id }
     val state = stepSummary?.state ?: StepState.NOT_REACHED
     val rounds = view.rounds.filter { it.stepId == step.id }
-    val needs = view.needs.filter { it.stepIdOrNull == step.id }
+    val isHeld = view.status == TaskStatus.RUNNING &&
+        (stepSummary?.heldByUser != null || rounds.lastOrNull()?.heldByUser != null)
+    val isTaskStopped = view.status == TaskStatus.CANCELLED
+    val needs = remember(view.status, view.needs, view.summary.steps, view.rounds, step.id) {
+        activeTaskNeeds(view).filter { it.stepIdOrNull == step.id }
+    }
     val pin = view.pins[step.id]
+    var flowStepMenuExpanded by remember(step.id) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -3576,7 +3793,7 @@ private fun FlowNodeDetailSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StepStateGlyph(state = state)
+            StepStateGlyph(state = state, isHeld = isHeld, isTaskStopped = isTaskStopped)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = view.workflow.stepName(step.id, localeKey),
@@ -3584,9 +3801,17 @@ private fun FlowNodeDetailSheet(
                     color = colors.ink,
                 )
                 Text(
-                    text = stepStateLabel(state, rounds.size),
+                    text = when {
+                        isHeld -> KettuStrings.t("Paused")
+                        isTaskStopped && state != StepState.DONE -> KettuStrings.t("Stopped")
+                        else -> stepStateLabel(state, rounds.size)
+                    },
                     style = KettuType.facts,
-                    color = stepStateColor(state, colors),
+                    color = when {
+                        isHeld -> colors.ink2
+                        isTaskStopped && state != StepState.DONE -> colors.ink3
+                        else -> stepStateColor(state, colors)
+                    },
                 )
             }
             if (step.by != StepBy.YOU) {
@@ -3598,6 +3823,34 @@ private fun FlowNodeDetailSheet(
                     compact = true,
                     onClick = onPickAgent,
                 )
+            }
+            if (onRestartStep != null) {
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .semantics {
+                                contentDescription = KettuStrings.t("More")
+                                role = Role.Button
+                            }
+                            .clickable(enabled = !busy) { flowStepMenuExpanded = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        KettuIconView(icon = KettuIcon.More, size = 18.dp, tint = colors.ink2)
+                    }
+                    sh.kettu.android.ui.common.KettuCouiMoreMenu(
+                        expanded = flowStepMenuExpanded,
+                        onDismissRequest = { flowStepMenuExpanded = false },
+                        items = listOf(
+                            sh.kettu.android.ui.common.KettuCouiMenuItem(
+                                id = "restart_step",
+                                label = KettuStrings.t("Restart this step"),
+                                icon = KettuIcon.Refresh,
+                            ) { onRestartStep() },
+                        ),
+                    )
+                }
             }
         }
 
@@ -3641,6 +3894,7 @@ private fun FlowNodeDetailSheet(
                         onAnswer = { roundId, outcome -> onAnswer(roundId, outcome, noteValue) },
                         onRetry = { onRetry(noteValue) },
                         onPickWho = onPickAgent,
+                        onStopWorkflow = onStopWorkflow,
                     )
                 }
             }
@@ -3692,15 +3946,34 @@ private fun FlowNodeDetailSheet(
             }
         }
 
-        if (state == StepState.ERROR && needs.none { it is TaskNeed.Stuck }) {
-            KettuButton(
-                text = KettuStrings.t("Retry step"),
-                icon = KettuIcon.Refresh,
-                style = KettuButtonStyle.Primary,
-                enabled = !busy,
-                onClick = { onRetry(noteValue) },
+        if (view.status == TaskStatus.RUNNING && !isHeld && state == StepState.ERROR && needs.none { it is TaskNeed.Stuck }) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KettuButton(
+                    text = KettuStrings.t("Retry step"),
+                    icon = KettuIcon.Refresh,
+                    style = KettuButtonStyle.Primary,
+                    enabled = !busy,
+                    onClick = { onRetry(noteValue) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                )
+                if (onStopWorkflow != null) {
+                    KettuButton(
+                        text = KettuStrings.t("Stop workflow"),
+                        icon = KettuIcon.StopCircle,
+                        style = KettuButtonStyle.Subtle,
+                        enabled = !busy,
+                        onClick = onStopWorkflow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -3862,12 +4135,18 @@ private fun StepPickSheet(
 // ============================================================================
 
 @Composable
-private fun StepStateGlyph(state: StepState) {
+private fun StepStateGlyph(
+    state: StepState,
+    isHeld: Boolean = false,
+    isTaskStopped: Boolean = false,
+) {
     val colors = Palette.colors
-    when (state) {
-        StepState.DONE -> KettuIconView(icon = KettuIcon.CheckCircle, size = 18.dp, tint = colors.ok)
-        StepState.RUNNING -> DotMatrix(size = 16.dp, color = colors.fox)
-        StepState.NEEDS_YOU -> Box(
+    when {
+        isHeld -> KettuIconView(icon = KettuIcon.PauseCircle, size = 18.dp, tint = colors.ink2)
+        isTaskStopped && state != StepState.DONE -> KettuIconView(icon = KettuIcon.StopCircle, size = 17.dp, tint = colors.ink3)
+        state == StepState.DONE -> KettuIconView(icon = KettuIcon.CheckCircle, size = 18.dp, tint = colors.ok)
+        state == StepState.RUNNING -> DotMatrix(size = 16.dp, color = colors.fox)
+        state == StepState.NEEDS_YOU -> Box(
             modifier = Modifier
                 .size(16.dp)
                 .clip(CircleShape)
@@ -3881,9 +4160,9 @@ private fun StepStateGlyph(state: StepState) {
                     .background(colors.attDot),
             )
         }
-        StepState.ERROR -> KettuIconView(icon = KettuIcon.AlertCircle, size = 18.dp, tint = colors.dangerStrong)
-        StepState.WAITING -> KettuIconView(icon = KettuIcon.Clock, size = 17.dp, tint = colors.ink3)
-        StepState.NOT_REACHED, StepState.UNKNOWN -> KettuIconView(icon = KettuIcon.Circle, size = 16.dp, tint = colors.faint)
+        state == StepState.ERROR -> KettuIconView(icon = KettuIcon.AlertCircle, size = 18.dp, tint = colors.dangerStrong)
+        state == StepState.WAITING -> KettuIconView(icon = KettuIcon.Clock, size = 17.dp, tint = colors.ink3)
+        else -> KettuIconView(icon = KettuIcon.Circle, size = 16.dp, tint = colors.faint)
     }
 }
 
@@ -3898,7 +4177,7 @@ private fun TaskStatusTag(status: TaskStatus, end: TaskEnd?) {
             colors.successTint,
         )
         TaskStatus.DROPPED -> Triple(KettuStrings.t("Dropped"), colors.ink2, colors.subtle)
-        TaskStatus.CANCELLED -> Triple(KettuStrings.t("Cancelled"), colors.ink2, colors.subtle)
+        TaskStatus.CANCELLED -> Triple(KettuStrings.t("Stopped"), colors.ink2, colors.subtle)
         TaskStatus.UNKNOWN -> Triple(KettuStrings.t("Task"), colors.info, colors.infoTint)
     }
     KettuTag(text = label, color = fg, background = bg)
@@ -3939,14 +4218,6 @@ private fun TaskCenteredState(
             }
         }
     }
-}
-
-private fun StepState.toSegmentState(): SegmentStepState = when (this) {
-    StepState.DONE -> SegmentStepState.Done
-    StepState.RUNNING -> SegmentStepState.Running
-    StepState.NEEDS_YOU -> SegmentStepState.Waiting
-    StepState.ERROR -> SegmentStepState.Failed
-    StepState.WAITING, StepState.NOT_REACHED, StepState.UNKNOWN -> SegmentStepState.Pending
 }
 
 private fun stepStateColor(state: StepState, colors: KettuColors): Color = when (state) {

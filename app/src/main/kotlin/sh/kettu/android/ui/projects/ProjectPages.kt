@@ -212,9 +212,11 @@ import sh.kettu.android.ui.newsession.resolveNewSessionEntryBadge
 import sh.kettu.android.ui.requests.requestHeadline
 import sh.kettu.android.ui.requests.requestIcon
 import sh.kettu.android.ui.session.SessionBackButton
+import sh.kettu.android.ui.session.StopWorkflowConfirmDialog
 import sh.kettu.android.ui.subagents.SubagentCountBadge
 import sh.kettu.android.ui.swarm.SwarmSidebarMemberRows
 import sh.kettu.android.ui.swarm.SwarmUiCoordinator
+import sh.kettu.kit.client.cancelTask
 import sh.kettu.kit.client.gitStatus
 import sh.kettu.kit.client.setWorktreeSettings
 import sh.kettu.kit.client.worktreeSettings
@@ -227,7 +229,9 @@ import sh.kettu.kit.model.PinPlace
 import sh.kettu.kit.model.PinPlaceOption
 import sh.kettu.kit.model.PinTargetKind
 import sh.kettu.kit.model.Project
+import sh.kettu.kit.model.TaskStatus
 import sh.kettu.kit.model.buildPinMenuSpec
+import sh.kettu.kit.model.resolveActiveWorkflowStepName
 import sh.kettu.kit.model.ProjectSessionGroup
 import sh.kettu.kit.model.ProjectWorktreeSettings
 import sh.kettu.kit.model.SessionSort
@@ -315,6 +319,7 @@ fun ProjectPageScreen(
     var renamingSession by rememberKeptState<String?>("renaming") { null }
     var pendingDeleteSession by rememberKeptLive<SessionSummary?>("delete-session") { null }
     var pendingDeleteTask by rememberKeptLive<TaskSummary?>("delete-task") { null }
+    var pendingStopTask by rememberKeptLive<TaskSummary?>("stop-task") { null }
 
     val online = hostState.effectiveLinkVisual() == HostLinkVisual.Online
     val project = remember(activePath, hostState.projects) {
@@ -842,6 +847,7 @@ fun ProjectPageScreen(
                                                 )
                                             },
                                             onArchiveTask = { t -> host.archiveTask(t.id, true) },
+                                            onStopTask = { t -> pendingStopTask = t },
                                             onDeleteTask = { t -> pendingDeleteTask = t },
                                         )
                                     }
@@ -1115,6 +1121,32 @@ fun ProjectPageScreen(
                 if (dustCoordinator != null) dustCoordinator.deleteTask(host, target.id, context) else host.deleteTask(target.id)
             },
             onDismiss = { pendingDeleteTask = null },
+        )
+    }
+
+    pendingStopTask?.let { target ->
+        val localeKey = if (KettuStrings.isChinese()) "zh-CN" else "en"
+        val activeStepName = remember(target, localeKey) {
+            resolveActiveWorkflowStepName(target, localeKey = localeKey)
+        }
+        StopWorkflowConfirmDialog(
+            taskTitle = target.title.ifBlank { target.workflowName },
+            activeStepName = activeStepName,
+            onDismiss = { pendingStopTask = null },
+            onConfirm = {
+                val tid = target.id
+                pendingStopTask = null
+                scope.launch {
+                    runCatching { host.client.cancelTask(tid) }
+                        .onSuccess {
+                            host.scheduleRefresh()
+                            app.showToast(KettuStrings.t("Workflow stopped"))
+                        }
+                        .onFailure { err ->
+                            app.showToast(host.words(err) ?: KettuStrings.t("Something went wrong"))
+                        }
+                }
+            },
         )
     }
 }
@@ -1669,6 +1701,7 @@ private fun ProjectTreeNodeItem(
     onOpenTaskPinPlaces: (TaskSummary) -> Unit,
     onPinTaskDirect: (TaskSummary, PinPlace?) -> Unit,
     onArchiveTask: (TaskSummary) -> Unit,
+    onStopTask: ((TaskSummary) -> Unit)? = null,
     onDeleteTask: (TaskSummary) -> Unit,
 ) {
     val colors = Palette.colors
@@ -2021,6 +2054,16 @@ private fun ProjectTreeNodeItem(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
+                                task?.status == TaskStatus.CANCELLED -> {
+                                    Text(
+                                        text = KettuStrings.t("Stopped"),
+                                        style = KettuType.facts,
+                                        color = colors.ink3,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                                 node.isInterrupted -> {
                                     KettuIconView(icon = KettuIcon.AlertCircle, size = 12.dp, tint = colors.warning)
                                     Text(
@@ -2130,6 +2173,19 @@ private fun ProjectTreeNodeItem(
                                     onClick = { onArchiveTask(task) },
                                 ),
                             )
+                            if (task.status == TaskStatus.RUNNING && onStopTask != null) {
+                                add(
+                                    KettuCouiMenuItem(
+                                        id = "stop",
+                                        label = KettuStrings.t("Stop workflow…"),
+                                        icon = KettuIcon.StopCircle,
+                                        isDestructive = true,
+                                        enabled = online,
+                                        dividerBefore = true,
+                                        onClick = { onStopTask(task) },
+                                    ),
+                                )
+                            }
                             add(
                                 KettuCouiMenuItem(
                                     id = "delete",

@@ -97,6 +97,9 @@ internal sealed class HomeRowEnd {
             if (task != null && task.status == TaskStatus.RUNNING) {
                 return if (task.error) Failed(false) else Time(task.at?.let { "$it/${task.steps.size}" }.orEmpty())
             }
+            if (task != null && task.status == TaskStatus.CANCELLED) {
+                return Time(KettuStrings.t("Stopped"))
+            }
             if (node.isInterrupted) return Interrupted
             if (node.group == HomeGroup.Running) {
                 val plan = node.session?.activeRunPlan()

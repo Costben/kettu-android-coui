@@ -83,6 +83,7 @@ import sh.kettu.android.ui.common.KettuButtonStyle
 import sh.kettu.android.ui.common.LinkConfirmationDialog
 import sh.kettu.android.ui.home.formatElapsedSince
 import sh.kettu.android.ui.home.formatShortAgo
+import sh.kettu.android.ui.session.StopWorkflowConfirmDialog
 import sh.kettu.android.ui.usage.planPoolSubject
 import sh.kettu.android.ui.usage.planUsedUpText
 import sh.kettu.kit.client.artifacts
@@ -163,7 +164,7 @@ internal fun OverviewPanoramaView(
             },
             onCancelled = { target ->
                 val label = target.title.ifBlank { KettuStrings.t("Workflow") }
-                latestOnShowToast(KettuStrings.tf("Cancelled \"%@\"", label))
+                latestOnShowToast(KettuStrings.tf("Stopped “%@”", label))
             },
             onError = { err ->
                 latestOnShowToast(err.words() ?: KettuStrings.t("Failed to cancel"))
@@ -590,35 +591,13 @@ private fun PanoramaCancelWorkflowDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val colors = Palette.colors
-    val displayTitle = pending.title.ifBlank { KettuStrings.t("Workflow") }
-
-    KettuCouiDialog(
-        onDismissRequest = onDismiss,
-        title = KettuStrings.tf("Cancel “%@”?", displayTitle),
-        confirmLabel = KettuStrings.t("Cancel task"),
-        confirmDestructive = true,
+    StopWorkflowConfirmDialog(
+        taskTitle = pending.title,
+        activeStepName = pending.activeStepName,
+        onDismiss = onDismiss,
         onConfirm = onConfirm,
-        dismissLabel = KettuStrings.t("Keep running"),
-        onDismissAction = onDismiss,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = KettuStrings.t("Cancelling permanently ends this workflow task and can't be resumed."),
-                style = KettuType.body,
-                color = colors.ink2,
-            )
-            Text(
-                text = if (pending.hasBranch) {
-                    KettuStrings.t("The steps at work stop. Their sessions, the task's worktree and its branch stay.")
-                } else {
-                    KettuStrings.t("The steps at work stop. Their sessions stay, so you can read what was done.")
-                },
-                style = KettuType.body,
-                color = colors.ink3,
-            )
-        }
-    }
+        focusKeepRunning = true,
+    )
 }
 
 // ============================================================================
@@ -1284,14 +1263,14 @@ private fun PanoramaLiveJobRow(
             PanoramaLiveJobRowAction.CancelWorkflow -> {
                 val label = job.title.ifBlank { KettuStrings.t("Workflow") }
                 KettuButton(
-                    text = KettuStrings.t("Cancel"),
-                    style = KettuButtonStyle.Danger,
+                    text = KettuStrings.t("Stop workflow"),
+                    style = KettuButtonStyle.Subtle,
                     compact = true,
                     enabled = !anyBusy || busy,
                     loading = busy,
                     onClick = onCancelWorkflow,
                     modifier = Modifier.semantics {
-                        contentDescription = KettuStrings.tf("Cancel %@", label)
+                        contentDescription = KettuStrings.tf("Stop %@", label)
                     },
                 )
             }
