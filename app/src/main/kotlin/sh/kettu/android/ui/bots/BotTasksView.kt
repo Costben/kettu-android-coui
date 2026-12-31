@@ -1825,9 +1825,9 @@ fun BotWorkRecordScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(top = 4.dp, bottom = 10.dp),
         ) {
+            // CouiSearchBar already applies 16dp horizontal margin and 6dp vertical margin.
             sh.kettu.android.ui.common.KettuSearchField(
                 query = query,
                 onQueryChange = { query = it },
@@ -1835,29 +1835,36 @@ fun BotWorkRecordScreen(
                 surfaceColor = colors.app,
             )
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .kettuCouiHorizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                BotFilterChip(KettuStrings.t("All"), statusFilter == "all") { statusFilter = "all" }
-                BotFilterChip(KettuStrings.t("Active (tasks)"), statusFilter == "active") { statusFilter = "active" }
-                BotFilterChip(KettuStrings.t("Done"), statusFilter == "done") { statusFilter = "done" }
-                BotFilterChip(KettuStrings.t("Not done"), statusFilter == "failed") { statusFilter = "failed" }
-            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .kettuCouiHorizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    BotFilterChip(KettuStrings.t("All"), statusFilter == "all") { statusFilter = "all" }
+                    BotFilterChip(KettuStrings.t("Active (tasks)"), statusFilter == "active") { statusFilter = "active" }
+                    BotFilterChip(KettuStrings.t("Done"), statusFilter == "done") { statusFilter = "done" }
+                    BotFilterChip(KettuStrings.t("Not done"), statusFilter == "failed") { statusFilter = "failed" }
+                }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .kettuCouiHorizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                BotFilterChip(KettuStrings.t("All sources"), sourceFilter == "all") { sourceFilter = "all" }
-                BotFilterChip(KettuStrings.t("Chat"), sourceFilter == "main") { sourceFilter = "main" }
-                BotFilterChip(KettuStrings.t("Channel"), sourceFilter == "channel") { sourceFilter = "channel" }
-                BotFilterChip(KettuStrings.t("Webhook"), sourceFilter == "webhook") { sourceFilter = "webhook" }
-                BotFilterChip(KettuStrings.t("Handoff"), sourceFilter == "handoff") { sourceFilter = "handoff" }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .kettuCouiHorizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    BotFilterChip(KettuStrings.t("All sources"), sourceFilter == "all") { sourceFilter = "all" }
+                    BotFilterChip(KettuStrings.t("Chat"), sourceFilter == "main") { sourceFilter = "main" }
+                    BotFilterChip(KettuStrings.t("Channel"), sourceFilter == "channel") { sourceFilter = "channel" }
+                    BotFilterChip(KettuStrings.t("Webhook"), sourceFilter == "webhook") { sourceFilter = "webhook" }
+                    BotFilterChip(KettuStrings.t("Handoff"), sourceFilter == "handoff") { sourceFilter = "handoff" }
+                }
             }
         }
 

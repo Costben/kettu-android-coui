@@ -120,6 +120,7 @@ import sh.kettu.android.theme.KettuIconView
 import sh.kettu.android.theme.KettuType
 import sh.kettu.android.theme.Palette
 import sh.kettu.android.ui.common.KettuSearchField
+import sh.kettu.android.ui.common.bleedHorizontal
 import sh.kettu.android.theme.tabular
 import sh.kettu.android.ui.common.ConcentricLimitRings
 import sh.kettu.android.ui.common.ContextPie
@@ -2277,11 +2278,13 @@ private fun PickerSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
 ) {
+    // Parent menu card has 6dp padding and CouiSearchBar has 16dp built-in horizontal margin;
+    // bleed 10dp so the pill keeps 12dp inset from the card edge.
     KettuSearchField(
         query = value,
         onQueryChange = onValueChange,
         placeholder = placeholder,
-        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier = Modifier.bleedHorizontal(10.dp),
         surfaceColor = Palette.colors.card,
     )
 }

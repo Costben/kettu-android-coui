@@ -602,11 +602,9 @@ fun FilesPanelScreen(
                 }
 
                 // Search bar + Changes (N) / All files segmented control inside COUI progressive blur
+                // (CouiSearchBar already applies 16dp horizontal margin and 6dp vertical margin)
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     sh.kettu.android.ui.common.KettuSearchField(
                         query = query,
@@ -623,7 +621,9 @@ fun FilesPanelScreen(
                             ),
                             selected = scopeTab,
                             onSelect = { scopeTab = it },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
                         )
                     }
                 }
