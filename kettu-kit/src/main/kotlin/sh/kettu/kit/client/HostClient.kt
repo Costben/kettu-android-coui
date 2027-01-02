@@ -21,6 +21,7 @@ import sh.kettu.kit.model.AgentOptions
 import sh.kettu.kit.model.AgentStatus
 import sh.kettu.kit.model.ConfigValue
 import sh.kettu.kit.model.DeviceAccessEntry
+import sh.kettu.kit.model.LegacyUnarchiveFallback
 import sh.kettu.kit.model.ModelJson
 import sh.kettu.kit.model.NewWorktree
 import sh.kettu.kit.model.OlderPage
@@ -274,11 +275,17 @@ class HostClient(
     }
 
     /** Sends a message. The host runs each [requestId] once, however often it comes. */
-    suspend fun prompt(sessionId: String, content: List<UserContent>, requestId: String? = null) {
+    suspend fun prompt(
+        sessionId: String,
+        content: List<UserContent>,
+        requestId: String? = null,
+        unarchive: Boolean = false,
+    ) {
         send("sessions.prompt", buildJsonObject {
             put("sessionId", sessionId)
             put("content", ModelJson.encodeToJsonElement(content))
             if (requestId != null) put("requestId", requestId)
+            if (unarchive) put("unarchive", true)
         })
     }
 
@@ -288,12 +295,14 @@ class HostClient(
         content: List<UserContent>,
         comments: QueuedComments? = null,
         requestId: String? = null,
+        unarchive: Boolean = false,
     ): String? {
         val params = buildJsonObject {
             put("sessionId", sessionId)
             put("content", ModelJson.encodeToJsonElement(content))
             if (comments != null) put("comments", ModelJson.encodeToJsonElement(comments))
             if (requestId != null) put("requestId", requestId)
+            if (unarchive) put("unarchive", true)
         }
         val result = channel.request("sessions.queue", params) as? JsonObject
         return result?.str("itemId")
@@ -503,6 +512,7 @@ class HostClient(
         summarize: Boolean = false,
         provider: SessionProviderArg? = null,
         requestId: String? = null,
+        unarchive: Boolean = false,
     ) {
         send("sessions.switchAgent", buildJsonObject {
             put("sessionId", sessionId)
@@ -512,7 +522,28 @@ class HostClient(
             if (summarize) put("summarize", true)
             if (provider != null) put("provider", provider.toJsonElement())
             if (requestId != null) put("requestId", requestId)
+            if (unarchive) put("unarchive", true)
         })
+    }
+
+    /**
+     * Runs [send] with `unarchive = true` when [unarchive] is true so newer hosts restore and
+     * deliver in one atomic step. On an older host that rejects `unarchive`, calls `sessions.unarchive`
+     * first and retries [send] with `unarchive = false`.
+     */
+    suspend fun <T> restoringArchived(
+        sessionId: String,
+        unarchive: Boolean,
+        send: suspend (Boolean) -> T,
+    ): T {
+        if (!unarchive) return send(false)
+        return try {
+            send(true)
+        } catch (t: Throwable) {
+            if (!LegacyUnarchiveFallback.shouldFallback(t)) throw t
+            unarchive(sessionId)
+            send(false)
+        }
     }
 
     suspend fun answerDeviceAccess(

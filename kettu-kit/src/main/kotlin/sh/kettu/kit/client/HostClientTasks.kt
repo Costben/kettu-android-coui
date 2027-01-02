@@ -143,6 +143,15 @@ suspend fun HostClient.extendCircuitBreaker(
     if (note != null) put("note", note)
 })
 
+/** Extends the send-back loop limit for a stuck workflow step (`tasks.extendSendBackLimit`). */
+suspend fun HostClient.extendSendBackLimit(
+    taskId: String,
+    stepId: String,
+): TaskView = call("tasks.extendSendBackLimit", buildJsonObject {
+    put("taskId", taskId)
+    put("stepId", stepId)
+})
+
 /** Outcome of attempting to continue an interrupted/stopped workflow task. */
 sealed interface WorkflowContinueOutcome {
     /** The recovery RPC succeeded and returned the updated task view. */

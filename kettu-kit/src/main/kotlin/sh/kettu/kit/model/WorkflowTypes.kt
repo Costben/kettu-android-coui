@@ -942,6 +942,12 @@ data class TaskStepSummary(
     /** How it is done: [MODE_INPUT] for a step of the user's own; null from older hosts. */
     val mode: String? = null,
 ) {
+    val shownName: String
+        get() = displayName?.takeIf { it.isNotEmpty() } ?: name
+
+    val effectiveRoundStartedAt: Double?
+        get() = roundStartedAt ?: startedAt
+
     companion object {
         const val MODE_INPUT = "input"
     }
@@ -955,7 +961,15 @@ data class TaskSummaryEdge(
     val to: List<String> = emptyList(),
     val end: TaskEnd? = null,
     val limit: Int? = null,
-)
+    /** Optional localized label from the host; falls back to [outcome]. */
+    val label: String? = null,
+    val back: Boolean? = null,
+    val taken: Int? = null,
+) {
+    val isBack: Boolean get() = back == true
+    val takenCount: Int get() = taken ?: 0
+    val shownLabel: String get() = label?.takeIf { it.isNotEmpty() } ?: outcome
+}
 
 /** 任务来源会话。 */
 @Serializable
@@ -997,6 +1011,10 @@ data class TaskSummary(
     val result: String? = null,
     /** The arrows between its steps; empty from older hosts. */
     val edges: List<TaskSummaryEdge> = emptyList(),
+    /** Optional workflow send-back limit from newer hosts. */
+    val sendBackLimit: Int? = null,
+    /** Optional short workflow name from newer hosts. */
+    val workflowShortName: String? = null,
 ) {
     /** True while this workflow task is actively running and has not been closed or archived. */
     val isActiveWorkflowTask: Boolean

@@ -8,6 +8,7 @@ import kotlin.math.max
 /** Top-level tabs reachable from external entry points (notifications, live updates, widgets, deep links). */
 enum class ExternalNavTab {
     SESSIONS,
+    INBOX,
     ARTIFACTS,
     ROUTINES,
     USAGE,
@@ -18,6 +19,7 @@ enum class ExternalNavTab {
 sealed class ExternalShortcutDestination {
     data class NewSession(val hostId: String? = null) : ExternalShortcutDestination()
     data object Requests : ExternalShortcutDestination()
+    data object Inbox : ExternalShortcutDestination()
     data class Search(val query: String? = null) : ExternalShortcutDestination()
     data object ScanPairingCode : ExternalShortcutDestination()
     data class Usage(val hostId: String? = null) : ExternalShortcutDestination()
@@ -299,6 +301,7 @@ object ExternalNavigationPlanner {
                 hostId = params["host"] ?: params["hostId"] ?: pathSegment,
             )
             "requests", "overview", "waiting" -> ExternalShortcutDestination.Requests
+            "inbox" -> ExternalShortcutDestination.Inbox
             "search" -> ExternalShortcutDestination.Search(
                 query = params["q"] ?: params["query"],
             )
@@ -325,6 +328,10 @@ object ExternalNavigationPlanner {
         )
         ExternalShortcutDestination.Requests -> ExternalShortcutPlan(
             tab = ExternalNavTab.SESSIONS,
+            destination = destination,
+        )
+        ExternalShortcutDestination.Inbox -> ExternalShortcutPlan(
+            tab = ExternalNavTab.INBOX,
             destination = destination,
         )
         is ExternalShortcutDestination.Search -> ExternalShortcutPlan(

@@ -165,12 +165,22 @@ data class HostedAgentInboxItem(
 data class AgentInboxStoreState(
     val byKey: Map<String, HostedAgentInboxItem> = emptyMap(),
     val loadedHosts: Set<String> = emptySet(),
+    /** Muted senders per host, populated from `agentInbox.list` / `agentInbox.changed` / `agentInbox.mute`. */
+    val mutedByHost: Map<String, Set<AgentInboxSender>> = emptyMap(),
+    /** Host ids whose `agentInbox.list` or `agentInbox.changed` included `muted`, indicating sender-action support. */
+    val supportsSenderActionsHosts: Set<String> = emptySet(),
 ) {
     fun itemFor(hostId: String, itemId: String): AgentInboxItem? =
         byKey["$hostId/$itemId"]?.item
 
     fun hostItems(hostId: String): List<AgentInboxItem> =
         byKey.values.filter { it.hostId == hostId }.map { it.item }
+
+    fun supportsSenderActions(hostId: String): Boolean =
+        hostId in supportsSenderActionsHosts
+
+    fun isMuted(hostId: String, sender: AgentInboxSender): Boolean =
+        mutedByHost[hostId]?.contains(sender) == true
 }
 
 /** Replaces every item belonging to [hostId] with the fresh list returned by `agentInbox.list`. */
@@ -178,6 +188,7 @@ fun applyAgentInboxList(
     state: AgentInboxStoreState,
     hostId: String,
     items: List<AgentInboxItem>,
+    muted: List<AgentInboxSender>? = null,
 ): AgentInboxStoreState {
     val next = LinkedHashMap<String, HostedAgentInboxItem>(state.byKey.size + items.size)
     for ((key, entry) in state.byKey) {
@@ -187,9 +198,21 @@ fun applyAgentInboxList(
         val hosted = HostedAgentInboxItem(hostId = hostId, item = item)
         next[hosted.compositeKey] = hosted
     }
+    val nextMuted = if (muted != null) {
+        state.mutedByHost + (hostId to muted.toSet())
+    } else {
+        state.mutedByHost - hostId
+    }
+    val nextSupports = if (muted != null) {
+        state.supportsSenderActionsHosts + hostId
+    } else {
+        state.supportsSenderActionsHosts - hostId
+    }
     return AgentInboxStoreState(
         byKey = next,
         loadedHosts = state.loadedHosts + hostId,
+        mutedByHost = nextMuted,
+        supportsSenderActionsHosts = nextSupports,
     )
 }
 
@@ -199,10 +222,18 @@ fun applyAgentInboxEvent(
     hostId: String,
     event: AgentInboxChangedPayload,
 ): AgentInboxStoreState {
+    var cur = state
+    if (event.muted != null) {
+        cur = cur.copy(
+            mutedByHost = cur.mutedByHost + (hostId to event.muted.toSet()),
+            supportsSenderActionsHosts = cur.supportsSenderActionsHosts + hostId,
+        )
+    }
+
     if (event.allRead == true) {
         var changed = false
-        val next = LinkedHashMap<String, HostedAgentInboxItem>(state.byKey.size)
-        for ((key, entry) in state.byKey) {
+        val next = LinkedHashMap<String, HostedAgentInboxItem>(cur.byKey.size)
+        for ((key, entry) in cur.byKey) {
             if (entry.hostId == hostId && entry.item.unread) {
                 next[key] = entry.copy(item = entry.item.copy(unread = false))
                 changed = true
@@ -210,23 +241,24 @@ fun applyAgentInboxEvent(
                 next[key] = entry
             }
         }
-        return if (changed) state.copy(byKey = next) else state
+        if (changed) cur = cur.copy(byKey = next)
     }
 
     val removedId = event.removedId
     if (!removedId.isNullOrEmpty()) {
         val composite = "$hostId/$removedId"
-        if (!state.byKey.containsKey(composite)) return state
-        return state.copy(byKey = state.byKey - composite)
+        if (cur.byKey.containsKey(composite)) {
+            cur = cur.copy(byKey = cur.byKey - composite)
+        }
     }
 
     val item = event.item
     if (item != null) {
         val hosted = HostedAgentInboxItem(hostId = hostId, item = item)
-        return state.copy(byKey = state.byKey + (hosted.compositeKey to hosted))
+        cur = cur.copy(byKey = cur.byKey + (hosted.compositeKey to hosted))
     }
 
-    return state
+    return cur
 }
 
 /** Removes every item and loaded marker belonging to a removed/disconnected host. */
@@ -235,10 +267,17 @@ fun removeAgentInboxHost(
     hostId: String,
 ): AgentInboxStoreState {
     val filtered = state.byKey.filterValues { it.hostId != hostId }
-    if (filtered.size == state.byKey.size && hostId !in state.loadedHosts) return state
+    if (
+        filtered.size == state.byKey.size &&
+        hostId !in state.loadedHosts &&
+        hostId !in state.mutedByHost &&
+        hostId !in state.supportsSenderActionsHosts
+    ) return state
     return AgentInboxStoreState(
         byKey = filtered,
         loadedHosts = state.loadedHosts - hostId,
+        mutedByHost = state.mutedByHost - hostId,
+        supportsSenderActionsHosts = state.supportsSenderActionsHosts - hostId,
     )
 }
 

@@ -1117,6 +1117,13 @@ internal object SessionActivitySerializer : KSerializer<SessionActivity?> {
     }
 }
 
+/** Auto-archive metadata set when the host auto-archived a finished session after sending its summary to Inbox. */
+@Serializable
+data class SessionAutoArchived(
+    val at: Double,
+    val inboxItemId: String? = null,
+)
+
 /** 会话列表中的单条会话摘要。 */
 @Serializable
 data class SessionSummary(
@@ -1184,6 +1191,8 @@ data class SessionSummary(
     /** What runs in the background; null when the host is too old to tell. */
     @Serializable(with = StillRunningSerializer::class)
     val stillRunning: StillRunning? = null,
+    /** Set when the host auto-archived the session after sending its summary to Inbox; null otherwise. */
+    val autoArchived: SessionAutoArchived? = null,
 ) {
     /** 实际工作目录：有 Worktree 时为其目录，否则为项目目录。 */
     val folder: String get() = worktree?.path ?: projectPath
