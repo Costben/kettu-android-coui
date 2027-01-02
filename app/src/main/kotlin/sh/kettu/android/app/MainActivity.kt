@@ -256,7 +256,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (intent.getBooleanExtra(LiveUpdatesController.EXTRA_OPEN_OVERVIEW, false)) {
-            appModel.navigateTo(AppRoute.Overview)
+            appModel.openExternalShortcut(sh.kettu.kit.model.ExternalShortcutDestination.Requests)
             return
         }
         if (intent.getBooleanExtra(AppUpdateDownloadService.EXTRA_OPEN_APP_UPDATE, false)) {

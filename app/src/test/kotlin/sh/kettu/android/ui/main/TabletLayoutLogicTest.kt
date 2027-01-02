@@ -138,7 +138,7 @@ class TabletLayoutLogicTest {
             ),
         )
         // Other sections render directly in Column 2 even while the unified sidebar stays docked.
-        for (section in listOf(AppSection.Library, AppSection.Routines, AppSection.Computers)) {
+        for (section in listOf(AppSection.Overview, AppSection.Library, AppSection.Computers)) {
             assertTrue(
                 shouldShowPrimaryInDetail(
                     hasDetailRoute = false,

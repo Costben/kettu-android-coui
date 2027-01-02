@@ -173,6 +173,7 @@ import sh.kettu.android.ui.live.ComputerLiveScreen
 import sh.kettu.android.ui.live.SurfaceInitialFocus
 import sh.kettu.android.ui.live.SurfacesPanelScreen
 import sh.kettu.android.ui.newsession.NewSessionScreen
+import sh.kettu.android.ui.overview.OverviewBottomAccessory
 import sh.kettu.android.ui.overview.OverviewDetailScreen
 import sh.kettu.android.ui.overview.OverviewScreen
 import sh.kettu.android.ui.plugins.PluginPanelScreen
@@ -252,8 +253,8 @@ fun KettuAppRoot(
     LaunchedEffect(
         ui.section,
         backStacks[AppSection.Home],
+        backStacks[AppSection.Overview],
         backStacks[AppSection.Library],
-        backStacks[AppSection.Routines],
         backStacks[AppSection.Computers],
     ) {
         app.updateActiveNavigationSnapshot(backStacks.toMap())
@@ -269,7 +270,7 @@ fun KettuAppRoot(
         app = app,
         isMainPhase = ui.phase == AppPhase.Main,
         readingRequests = routeReadsRequests,
-        overviewShown = activeRoute is AppRoute.Overview,
+        overviewShown = activeRoute is AppRoute.Overview || (tabRootInFront && ui.section == AppSection.Overview),
     )
 
     // 使用 remember 稳定顶层导航回调，避免每次 AppUiState 刷新都生成新 lambda 引发子树重组
@@ -1070,7 +1071,7 @@ private fun PhoneTabRootContent(
     val colors = Palette.colors
     val useCouiBlur = Build.VERSION.SDK_INT >= 34
     val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
-    val ground = if (section == AppSection.Computers) colors.desk else colors.app
+    val ground = if (section == AppSection.Computers || section == AppSection.Library) colors.desk else colors.app
     val backdropGround by rememberUpdatedState(ground)
     val couiBackdrop = if (useCouiBlur) {
         rememberCouiBackdrop(drawSource = {
@@ -1262,7 +1263,7 @@ private fun PhoneTabRootContent(
                             ground = ground,
                             onSelect = onSelectSection,
                             onNewSession = onNewSession,
-                            onOpenOverview = { onNavigate(AppRoute.Overview) },
+                            onOpenOverview = { onSelectSection(AppSection.Overview) },
                         )
                     }
                 }
@@ -1550,7 +1551,11 @@ private fun TabletMainShell(
             onFindInSession = { sessionActionBridge.openFind?.invoke() },
             onSessionInfo = { sessionActionBridge.openSessionInfo?.invoke() },
             sidebarRequestBar = {
-                FloatingRequestBar(app = app, visible = true, onOpenOverview = { navigateFromSidebar(AppRoute.Overview) })
+                if (section == AppSection.Overview) {
+                    OverviewBottomAccessory(app = app, inline = true)
+                } else {
+                    FloatingRequestBar(app = app, visible = true, onOpenOverview = { selectSectionFromSidebar(AppSection.Overview) })
+                }
             },
             sidebarContent = {
                 if (sidebarShowsYou) {
@@ -1973,7 +1978,7 @@ private fun TabletPrimarySectionPane(
     val colors = Palette.colors
     val useCouiBlur = Build.VERSION.SDK_INT >= 34
     val hazeState = if (useCouiBlur) null else rememberKettuHazeState()
-    val paneGround = if (section == AppSection.Computers) colors.desk else colors.app
+    val paneGround = if (section == AppSection.Computers || section == AppSection.Library) colors.desk else colors.app
     val couiBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(paneGround) else null
     val searchBackdrop = if (useCouiBlur) sh.kettu.android.ui.common.rememberKettuCouiBackdrop(paneGround) else null
     val toggle = LocalTabletSidebarToggle.current
@@ -2009,7 +2014,7 @@ private fun TabletPrimarySectionPane(
     }
 
     val routinesBridge = remember { RoutinesTabBridge() }
-    val paneSurfaceColor = if (section == AppSection.Computers) colors.desk else colors.app
+    val paneSurfaceColor = if (section == AppSection.Computers || section == AppSection.Library) colors.desk else colors.app
 
     CompositionLocalProvider(
         LocalTopBarOverlayPadding provides topBarOverlayPadding,

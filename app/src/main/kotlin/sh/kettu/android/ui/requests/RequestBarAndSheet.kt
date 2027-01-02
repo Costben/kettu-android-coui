@@ -281,9 +281,8 @@ internal fun orderSheetEntries(
 }
 
 /**
- * What waits for the user, over the tabs of every tab's first page: whose requests, how many and
- * their names, which a tap answers. With nothing waiting it says what agents posted to look at,
- * which a tap opens in Overview.
+ * What waits for the user, over the tabs of Home / Library / Computers: blocking requests only
+ * (matching iOS PR #1095 — agent messages live in the Inbox tab).
  */
 @Composable
 internal fun FloatingRequestBar(
@@ -295,25 +294,20 @@ internal fun FloatingRequestBar(
     inline: Boolean = false,
 ) {
     val requestSnapshot by app.requests.state.collectAsState()
-    val inbox by app.agentInbox.state.collectAsState()
     val (entries, hostStates) = rememberGlobalWaitingEntries(app)
-    val posted = remember(inbox) {
-        selectOpenAgentInboxItems(inbox, System.currentTimeMillis()).filter { it.item.unread }.map { it.item.title }
-    }
     val hosts by app.state.collectSliceAsState { it.hosts }
     val online = hosts.filter { hostStates[it.id]?.linkVisual == HostLinkVisual.Online }
     LaunchedEffect(online.map { it.id }) { app.agentInbox.loadAll(online) }
 
-    val shown = visible && (entries.isNotEmpty() || posted.isNotEmpty())
+    val shown = visible && entries.isNotEmpty()
     val small by rememberUpdatedState(inline && requestSnapshot.barHeightDp > 0f)
     val density = LocalDensity.current
     DisposableEffect(shown) {
         if (!shown) app.requests.setBarHeightDp(0f)
         onDispose { app.requests.setBarHeightDp(0f) }
     }
-    // What it said last stays while it leaves.
-    var last by remember { mutableStateOf<Pair<List<WaitingRequestEntry>, List<String>>>(entries to posted) }
-    if (shown) last = entries to posted
+    var last by remember { mutableStateOf(entries) }
+    if (shown) last = entries
     AnimatedVisibility(
         visible = shown,
         enter = slideInVertically(Motion.snappy()) { it } + fadeIn(),
@@ -321,16 +315,14 @@ internal fun FloatingRequestBar(
         modifier = modifier,
     ) {
         RequestBarCapsule(
-            entries = last.first,
-            posted = last.second,
+            entries = last,
             hostStates = hostStates,
             snapshot = requestSnapshot,
-            onClick = { if (entries.isEmpty()) onOpenOverview() else app.requests.openSheet() },
+            onClick = { app.requests.openSheet() },
             inline = inline,
             modifier = Modifier
                 .padding(bottom = 8.dp)
                 .onSizeChanged { size ->
-                    // The page keeps the room of the whole bar, so it does not jump while scrolled.
                     if (!small) app.requests.setBarHeightDp(with(density) { size.height.toDp().value } + 8f)
                 },
         )
@@ -340,7 +332,6 @@ internal fun FloatingRequestBar(
 @Composable
 private fun RequestBarCapsule(
     entries: List<WaitingRequestEntry>,
-    posted: List<String>,
     hostStates: Map<String, HostUiState>,
     snapshot: RequestStore.Snapshot,
     onClick: () -> Unit,
@@ -349,7 +340,7 @@ private fun RequestBarCapsule(
 ) {
     val colors = Palette.colors
     val press = remember { MutableInteractionSource() }
-    val hint = KettuStrings.t(if (entries.isEmpty()) "Shows what agents posted" else "Shows the requests")
+    val hint = KettuStrings.t("Shows the requests")
     Row(
         modifier
             .fillMaxWidth()
@@ -361,40 +352,30 @@ private fun RequestBarCapsule(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (entries.isEmpty()) {
-            KettuIconView(KettuIcon.Overview, size = 17.dp, tint = colors.ink2)
-        } else {
-            // Up to three of those who ask, each once.
-            val faces = entries.map { it.needItem }
-                .distinctBy { it.bot(hostStates)?.botId ?: it.agentIds.firstOrNull() ?: it.id }
-                .take(3)
-            Row(horizontalArrangement = Arrangement.spacedBy((-7).dp)) {
-                faces.forEach { item ->
-                    Box(
-                        Modifier.size(25.dp).background(colors.card, CircleShape).border(0.5.dp, colors.line, CircleShape),
-                        Alignment.Center,
-                    ) { NeedItemMark(item = item, bot = item.bot(hostStates), size = 17.dp, bare = true) }
-                }
+        val faces = entries.map { it.needItem }
+            .distinctBy { it.bot(hostStates)?.botId ?: it.agentIds.firstOrNull() ?: it.id }
+            .take(3)
+        Row(horizontalArrangement = Arrangement.spacedBy((-7).dp)) {
+            faces.forEach { item ->
+                Box(
+                    Modifier.size(25.dp).background(colors.card, CircleShape).border(0.5.dp, colors.line, CircleShape),
+                    Alignment.Center,
+                ) { NeedItemMark(item = item, bot = item.bot(hostStates), size = 17.dp, bare = true) }
             }
         }
         Column(Modifier.weight(1f)) {
             LineText(
-                if (entries.isEmpty()) {
-                    KettuStrings.tf("%lld to look at", posted.size)
-                } else {
-                    KettuStrings.tf("%d need you", entries.size)
-                },
+                KettuStrings.tf("%d need you", entries.size),
                 listText(15f, FontWeight.SemiBold),
-                if (entries.isEmpty()) colors.ink else colors.att,
+                colors.att,
             )
-            // The largest text sizes keep the count alone.
             if (!inline && LocalDensity.current.fontScale < 1.5f) {
                 val only = entries.singleOrNull()
                 LineText(
-                    when {
-                        only != null -> "${only.needItem.name(hostStates)} · ${waitingEntrySummaryLine(only, snapshot)}"
-                        entries.isEmpty() -> posted.joinToString(", ")
-                        else -> entries.joinToString(", ") { it.needItem.name(hostStates) }
+                    if (only != null) {
+                        "${only.needItem.name(hostStates)} · ${waitingEntrySummaryLine(only, snapshot)}"
+                    } else {
+                        entries.joinToString(", ") { it.needItem.name(hostStates) }
                     },
                     listText(12f),
                     colors.ink3,
@@ -403,7 +384,7 @@ private fun RequestBarCapsule(
         }
         if (!inline) {
             KettuIconView(
-                if (entries.isEmpty()) KettuIcon.ChevronRight else KettuIcon.ChevronUp,
+                KettuIcon.ChevronUp,
                 size = 13.dp,
                 tint = colors.faint,
             )

@@ -421,7 +421,8 @@ class AppModel(val context: Context) {
     )
     val fleetUpdates = FleetUpdateController(this)
     val requests = RequestStore(scope, onAsksRead = ::dropGoneApproval)
-    val agentInbox = AgentInboxStore(scope)
+    val agentInbox = AgentInboxStore(scope).apply { bindHostLookup { id -> hostModels[id] } }
+    val overviewStore = OverviewV2Store(scope = scope, prefs = prefs)
     val pairingRequests: PairingRequestsController = PairingRequestsController(
         scope = scope,
         hostsProvider = { hostModels.values.map { HostModelPairingHandle(it) } },
@@ -2086,14 +2087,54 @@ class AppModel(val context: Context) {
         _externalNavQueue.value = ExternalNavCommand(section = AppSection.Home, stack = listOf(AppRoute.Usage(scoped)))
     }
 
-    /** Opens Routines tab (pushing a host-scoped page when the active computer filter points elsewhere). */
+    /** Opens Routines under Library (matching iOS `Library -> Routines`). */
     fun openExternalRoutines(hostId: String? = null) {
         if (_state.value.phase == AppPhase.Welcome && hostModels.isNotEmpty()) {
             finishWelcome()
         }
-        val pushScoped = ExternalNavigationPlanner.needsHostScopedPush(hostId, _state.value.hostFilter)
-        val stack = if (pushScoped && hostId != null) listOf(AppRoute.Routines(hostId)) else emptyList()
-        _externalNavQueue.value = ExternalNavCommand(section = AppSection.Routines, stack = stack)
+        _externalNavQueue.value = ExternalNavCommand(
+            section = AppSection.Library,
+            stack = listOf(AppRoute.Routines(hostId)),
+        )
+    }
+
+    /** Opens an Inbox message or sender thread on the Overview/Inbox tab (including cold start). */
+    fun openExternalInboxItem(hostId: String, itemId: String? = null, sessionId: String? = null) {
+        if (_state.value.phase == AppPhase.Welcome && hostModels.isNotEmpty()) {
+            finishWelcome()
+        }
+        overviewStore.setSide(sh.kettu.kit.model.OverviewSide.INBOX)
+        val thread = when {
+            !itemId.isNullOrEmpty() -> agentInbox.state.value.itemFor(hostId, itemId)?.let {
+                agentInbox.senderThread(hostId, it.resolvedSender)
+            }
+            !sessionId.isNullOrEmpty() -> agentInbox.senderThreadForSession(hostId, sessionId)
+            else -> null
+        }
+        val stack = if (thread != null) {
+            listOf(
+                AppRoute.InboxDetail(
+                    hostId = hostId,
+                    senderKind = thread.sender.kind.rawValue,
+                    senderId = thread.sender.id,
+                    itemId = itemId,
+                    sessionId = sessionId ?: thread.latest.sessionId,
+                ),
+            )
+        } else if (!itemId.isNullOrEmpty() || !sessionId.isNullOrEmpty()) {
+            listOf(
+                AppRoute.InboxDetail(
+                    hostId = hostId,
+                    senderKind = sh.kettu.kit.model.AgentInboxSenderKind.SESSION.rawValue,
+                    senderId = sessionId.orEmpty(),
+                    itemId = itemId,
+                    sessionId = sessionId,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        _externalNavQueue.value = ExternalNavCommand(section = AppSection.Overview, stack = stack)
     }
 
     /**
@@ -2291,9 +2332,20 @@ class AppModel(val context: Context) {
                 if (_state.value.phase == AppPhase.Welcome && hostModels.isNotEmpty()) {
                     finishWelcome()
                 }
+                overviewStore.setSide(sh.kettu.kit.model.OverviewSide.OVERVIEW)
                 _externalNavQueue.value = ExternalNavCommand(
-                    section = plan.tab.toAppSection(),
-                    stack = listOf(AppRoute.Overview),
+                    section = AppSection.Overview,
+                    stack = emptyList(),
+                )
+            }
+            ExternalShortcutDestination.Inbox -> {
+                if (_state.value.phase == AppPhase.Welcome && hostModels.isNotEmpty()) {
+                    finishWelcome()
+                }
+                overviewStore.setSide(sh.kettu.kit.model.OverviewSide.INBOX)
+                _externalNavQueue.value = ExternalNavCommand(
+                    section = AppSection.Overview,
+                    stack = emptyList(),
                 )
             }
             is ExternalShortcutDestination.Search -> {
@@ -2456,6 +2508,7 @@ class AppModel(val context: Context) {
         keepAliveGraceTimerJob?.cancel()
         keepAliveGraceTimerJob = null
         foregroundState.onActivityStarted()
+        overviewStore.onReturnForeground()
         KettuKeepAliveService.stop(context)
         syncWidgetsAndLiveNotifications()
     }
@@ -2496,6 +2549,7 @@ class AppModel(val context: Context) {
      */
     fun onActivityLeavingForeground() {
         foregroundState.onActivityLeavingForeground()
+        overviewStore.onEnterBackground()
         syncWidgetsAndLiveNotifications(allowKeepAliveStart = true)
     }
 
@@ -3724,16 +3778,16 @@ internal fun purgeHostLocalDraftsAndCache(
 
 private fun AppSection.toExternalTab(): ExternalNavTab = when (this) {
     AppSection.Home -> ExternalNavTab.SESSIONS
+    AppSection.Overview -> ExternalNavTab.INBOX
     AppSection.Library -> ExternalNavTab.ARTIFACTS
-    AppSection.Routines -> ExternalNavTab.ROUTINES
     AppSection.Computers -> ExternalNavTab.COMPUTERS
 }
 
 private fun ExternalNavTab.toAppSection(): AppSection = when (this) {
-    // Usage opens over Home.
+    // Usage opens over Home; Routines lives under Library.
     ExternalNavTab.SESSIONS, ExternalNavTab.USAGE -> AppSection.Home
-    ExternalNavTab.ARTIFACTS -> AppSection.Library
-    ExternalNavTab.ROUTINES -> AppSection.Routines
+    ExternalNavTab.INBOX -> AppSection.Overview
+    ExternalNavTab.ARTIFACTS, ExternalNavTab.ROUTINES -> AppSection.Library
     ExternalNavTab.COMPUTERS -> AppSection.Computers
 }
 

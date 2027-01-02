@@ -3613,18 +3613,6 @@ fun SessionScreen(
                                     applyBottomInsets = false,
                                 )
                             }
-                        } else if (isArchived) {
-                            ComposerBottomBackdrop(
-                                fadeHeight = 14.dp,
-                                surfaceColor = colors.app,
-                                applyBottomInsets = true,
-                            ) {
-                                ArchivedSessionBottomBar(
-                                    connected = isOnline,
-                                    onDelete = { showDeleteConfirm = true },
-                                    onRestore = { host.unarchiveSession(sessionRef.sessionId) },
-                                )
-                            }
                         } else if (isSubagent) {
                             ComposerBottomBackdrop(
                                 fadeHeight = 14.dp,
@@ -3657,22 +3645,59 @@ fun SessionScreen(
                                 )
                             }
                         } else {
-                            ComposerTray(
-                                sessionModel = sessionModel,
-                                host = host,
-                                onNavigate = onNavigate,
-                                onOpenSideChat = { quote ->
-                                    sideChatInitialQuote = quote
-                                    showSideChat = true
-                                },
-                                onOpenLink = { url -> handleMarkdownLink(url) },
-                                applyBottomInsets = true,
-                                focusRequests = composerFocusRequests,
-                                topStrip = if (deliveryDock.visible) {
-                                    {
-                                        PendingDeliveryDock(
-                                            deliveries = pendingDeliveries,
-                                            pause = deliveryPause,
+                            val owningProject = remember(hostState.projects, projectFolder) {
+                                projectFolder.takeIf { it.isNotBlank() }?.let { path ->
+                                    hostState.projects.firstOrNull { it.path == path }
+                                }
+                            }
+                            val isProjectArchived = owningProject?.archivedAt != null
+                            if (isProjectArchived) {
+                                ComposerBottomBackdrop(
+                                    fadeHeight = 14.dp,
+                                    surfaceColor = colors.app,
+                                    applyBottomInsets = true,
+                                ) {
+                                    ArchivedSessionBottomBar(
+                                        connected = isOnline,
+                                        autoArchived = false,
+                                        customMessage = KettuStrings.tf(
+                                            "This session's project (%@) is archived and no longer takes messages.",
+                                            owningProject!!.name,
+                                        ),
+                                        onDelete = null,
+                                        onRestore = {
+                                            host.unarchiveSession(sessionRef.sessionId)
+                                        },
+                                    )
+                                }
+                            } else {
+                                ComposerTray(
+                                    sessionModel = sessionModel,
+                                    host = host,
+                                    onNavigate = onNavigate,
+                                    onOpenSideChat = { quote ->
+                                        sideChatInitialQuote = quote
+                                        showSideChat = true
+                                    },
+                                    onOpenLink = { url -> handleMarkdownLink(url) },
+                                    applyBottomInsets = true,
+                                    focusRequests = composerFocusRequests,
+                                    topStrip = when {
+                                        isArchived -> {
+                                            {
+                                                ArchivedSessionBottomBar(
+                                                    connected = isOnline,
+                                                    autoArchived = summary?.autoArchived != null,
+                                                    onDelete = { showDeleteConfirm = true },
+                                                    onRestore = { host.unarchiveSession(sessionRef.sessionId) },
+                                                )
+                                            }
+                                        }
+                                        deliveryDock.visible -> {
+                                            {
+                                                PendingDeliveryDock(
+                                                    deliveries = pendingDeliveries,
+                                                    pause = deliveryPause,
                                             expanded = deliveryDock.expanded,
                                             activeIndex = deliveryDock.activeIndex,
                                             draft = sessionState.draft,
@@ -3684,15 +3709,16 @@ fun SessionScreen(
                                                 sessionModel.answerRequest(req, decision, payload)
                                             },
                                             failure = { req -> sessionState.answers.failure(req) },
-                                            hostState = hostState,
-                                            sessionId = sessionRef.sessionId,
-                                            host = host,
-                                        )
+                                                hostState = hostState,
+                                                sessionId = sessionRef.sessionId,
+                                                host = host,
+                                            )
+                                        }
                                     }
-                                } else {
-                                    null
+                                    else -> null
                                 },
                             )
+                            }
                         }
                     }
                     }
@@ -5494,12 +5520,15 @@ internal fun WaitingBelowChip(
 }
 
 /**
- * Read-only floating COUI glass bottom bar shown in place of the composer for archived sessions.
+ * Compact COUI glass archived-session banner shown above the composer so the user sees whether the
+ * session was auto-archived or manually archived, and can restore, delete, or reply directly below.
  */
 @Composable
 private fun ArchivedSessionBottomBar(
     connected: Boolean,
-    onDelete: () -> Unit,
+    autoArchived: Boolean = false,
+    customMessage: String? = null,
+    onDelete: (() -> Unit)?,
     onRestore: () -> Unit,
 ) {
     val colors = Palette.colors
@@ -5513,6 +5542,11 @@ private fun ArchivedSessionBottomBar(
             disabledSurface = deleteSurface.copy(alpha = deleteSurface.alpha * 0.45f),
             disabledContent = deleteContent.copy(alpha = 0.45f),
         )
+    }
+    val bannerText = customMessage ?: if (autoArchived) {
+        KettuStrings.t("Summary sent to Inbox, session archived")
+    } else {
+        KettuStrings.t("This session is archived.")
     }
     Box(
         modifier = Modifier
@@ -5532,33 +5566,35 @@ private fun ArchivedSessionBottomBar(
         ) {
             KettuIconView(icon = KettuIcon.Archive, size = 15.dp, tint = colors.ink2)
             Text(
-                text = KettuStrings.t("Archived · read-only"),
-                style = KettuType.facts.copy(fontSize = 13.5.sp),
+                text = bannerText,
+                style = KettuType.facts.copy(fontSize = 13.sp),
                 color = colors.ink2,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            CouiButton(
-                onClick = onDelete,
-                modifier = Modifier
-                    .size(44.dp)
-                    .semantics {
-                        contentDescription = deleteLabel
-                        role = Role.Button
-                    },
-                enabled = connected,
-                backdrop = null,
-                dark = colors.isDark,
-                style = CouiButtonStyle.Secondary,
-                colors = deleteColors,
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                KettuIconView(
-                    icon = KettuIcon.Trash,
-                    size = 18.dp,
-                    tint = if (connected) deleteContent else deleteContent.copy(alpha = 0.45f),
-                )
+            if (onDelete != null) {
+                CouiButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .semantics {
+                            contentDescription = deleteLabel
+                            role = Role.Button
+                        },
+                    enabled = connected,
+                    backdrop = null,
+                    dark = colors.isDark,
+                    style = CouiButtonStyle.Secondary,
+                    colors = deleteColors,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    KettuIconView(
+                        icon = KettuIcon.Trash,
+                        size = 17.dp,
+                        tint = if (connected) deleteContent else deleteContent.copy(alpha = 0.45f),
+                    )
+                }
             }
             KettuButton(
                 text = KettuStrings.t("Restore"),

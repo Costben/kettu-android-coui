@@ -1811,14 +1811,17 @@ class SessionModel(
             var succeeded = false
             try {
                 host.sendOnce.send("suggestion", ref.sessionId, listOf(text)) { requestId ->
-                    if (shouldQueue) {
-                        val queuedId = host.client.queue(ref.sessionId, content, requestId = requestId)
-                        if (steerNow && queuedId != null) {
-                            runCatching { host.client.steer(ref.sessionId, queuedId) }
-                                .onFailure { if (!again) host.reportActionError(it) }
+                    val isArchived = _state.value.summary?.archivedAt != null
+                    host.client.restoringArchived(ref.sessionId, unarchive = isArchived) { unarchive ->
+                        if (shouldQueue) {
+                            val queuedId = host.client.queue(ref.sessionId, content, requestId = requestId, unarchive = unarchive)
+                            if (steerNow && queuedId != null) {
+                                runCatching { host.client.steer(ref.sessionId, queuedId) }
+                                    .onFailure { if (!again) host.reportActionError(it) }
+                            }
+                        } else {
+                            host.client.prompt(ref.sessionId, content, requestId = requestId, unarchive = unarchive)
                         }
-                    } else {
-                        host.client.prompt(ref.sessionId, content, requestId = requestId)
                     }
                 }
                 succeeded = true
@@ -1962,27 +1965,35 @@ class SessionModel(
             var succeeded = false
             try {
                 val switchTo = message.switchAgentId
+                val isArchived = _state.value.summary?.archivedAt != null
                 if (before != null && before.scope != send.scope && hasArrived(before)) {
                     // It started this chat, before the chat had its session.
                 } else if (switchTo != null) {
-                    host.client.switchAgent(
-                        sessionId = ref.sessionId,
-                        agentId = switchTo,
-                        content = content,
-                        options = message.switchOptions,
-                        summarize = message.summarize,
-                        provider = message.resolveSwitchProviderArg(),
-                        requestId = send.requestId,
-                    )
+                    host.client.restoringArchived(ref.sessionId, unarchive = isArchived) { unarchive ->
+                        host.client.switchAgent(
+                            sessionId = ref.sessionId,
+                            agentId = switchTo,
+                            content = content,
+                            options = message.switchOptions,
+                            summarize = message.summarize,
+                            provider = message.resolveSwitchProviderArg(),
+                            requestId = send.requestId,
+                            unarchive = unarchive,
+                        )
+                    }
                 } else if (shouldQueue) {
-                    val queuedId = host.client.queue(ref.sessionId, content, requestId = send.requestId)
+                    val queuedId = host.client.restoringArchived(ref.sessionId, unarchive = isArchived) { unarchive ->
+                        host.client.queue(ref.sessionId, content, requestId = send.requestId, unarchive = unarchive)
+                    }
                     if (steerNow && cur.isRunning && queuedId != null) {
                         // 消息已排入队列，仅插话失败时留在队列中并提示错误
                         runCatching { host.client.steer(ref.sessionId, queuedId) }
                             .onFailure { if (!again) host.reportActionError(it) }
                     }
                 } else {
-                    host.client.prompt(ref.sessionId, content, requestId = send.requestId)
+                    host.client.restoringArchived(ref.sessionId, unarchive = isArchived) { unarchive ->
+                        host.client.prompt(ref.sessionId, content, requestId = send.requestId, unarchive = unarchive)
+                    }
                 }
                 succeeded = true
                 sendingNow.remove(message.id)
@@ -2396,18 +2407,25 @@ class SessionModel(
                     host.app?.showToast(KettuStrings.tf("Handed off to %@ (@%@)", targetBot.name, targetBot.handle))
                 }
             } else if (switchTo != null) {
-                host.client.switchAgent(
-                    sessionId = ref.sessionId,
-                    agentId = switchTo,
-                    content = message.content,
-                    options = message.switchOptions,
-                    summarize = message.summarize,
-                    provider = message.resolveSwitchProviderArg(),
-                    requestId = send.requestId,
-                )
+                val isArchived = _state.value.summary?.archivedAt != null
+                host.client.restoringArchived(ref.sessionId, unarchive = isArchived) { unarchive ->
+                    host.client.switchAgent(
+                        sessionId = ref.sessionId,
+                        agentId = switchTo,
+                        content = message.content,
+                        options = message.switchOptions,
+                        summarize = message.summarize,
+                        provider = message.resolveSwitchProviderArg(),
+                        requestId = send.requestId,
+                        unarchive = unarchive,
+                    )
+                }
                 editDraft { cur -> cur.copy(unsent = cur.unsent.filterNot { it.id == message.id }) }
             } else {
-                host.client.queue(ref.sessionId, message.content, requestId = send.requestId)
+                val isArchived = _state.value.summary?.archivedAt != null
+                host.client.restoringArchived(ref.sessionId, unarchive = isArchived) { unarchive ->
+                    host.client.queue(ref.sessionId, message.content, requestId = send.requestId, unarchive = unarchive)
+                }
                 editDraft { cur -> cur.copy(unsent = cur.unsent.filterNot { it.id == message.id }) }
             }
             ResendOutcome.SENT

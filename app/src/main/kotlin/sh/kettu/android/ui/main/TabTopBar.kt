@@ -215,21 +215,14 @@ internal fun RowScope.TabSectionTopBarActions(
                 enabled = enabled,
             ) { onNavigate(AppRoute.AddComputer) }
         }
-        AppSection.Routines -> {
-            val ui by app.state.collectAsState()
-            val routinesBridge = LocalRoutinesTabBridge.current
-            TopBarCircleGlassButton(
-                icon = KettuIcon.Refresh,
-                label = KettuStrings.t("Refresh"),
-                enabled = enabled && routinesBridge?.refresh != null,
-                loading = routinesBridge?.refreshing == true,
-            ) { routinesBridge?.refresh?.invoke() }
-            if (ui.hosts.isNotEmpty()) {
+        AppSection.Overview -> {
+            val overviewState by app.overviewStore.state.collectAsState()
+            if (overviewState.side == sh.kettu.kit.model.OverviewSide.OVERVIEW) {
                 TopBarCircleGlassButton(
-                    icon = KettuIcon.Plus,
-                    label = KettuStrings.t("New routine"),
+                    icon = if (overviewState.editing) KettuIcon.Check else KettuIcon.CheckCircle,
+                    label = KettuStrings.t(if (overviewState.editing) "Done" else "Select"),
                     enabled = enabled,
-                ) { onNavigate(AppRoute.NewRoutine(hostId = ui.hostFilter)) }
+                ) { app.overviewStore.setEditing(!overviewState.editing) }
             }
         }
         AppSection.Home, AppSection.Library -> Unit

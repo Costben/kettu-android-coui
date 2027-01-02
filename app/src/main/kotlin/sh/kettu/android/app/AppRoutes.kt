@@ -6,12 +6,12 @@ import sh.kettu.android.ui.bots.BotSettingsTab
 import sh.kettu.android.ui.bots.NewBotPrefill
 import sh.kettu.kit.model.PermissionScope
 
-/** The tabs, in the bar's order. */
+/** The tabs, in the bar's order (aligned with iOS: Home, Overview/Inbox, Library, Computers). */
 @Serializable
 enum class AppSection {
     Home,
+    Overview,
     Library,
-    Routines,
     Computers,
     ;
 
@@ -19,7 +19,8 @@ enum class AppSection {
         /** The tab saved under [name], which an earlier version may have called otherwise. */
         fun saved(name: String): AppSection? = when (name) {
             "Sessions" -> Home
-            "Artifacts" -> Library
+            "Inbox" -> Overview
+            "Artifacts", "Routines" -> Library
             else -> entries.firstOrNull { it.name == name }
         }
     }
@@ -160,6 +161,15 @@ sealed interface AppRoute {
     @Serializable data object Search : AppRoute
     @Serializable data object Overview : AppRoute
     @Serializable data class OverviewDetail(val hostId: String, val parentId: String) : AppRoute
+    @Serializable data class InboxDetail(
+        val hostId: String,
+        val senderKind: String,
+        val senderId: String,
+        val itemId: String? = null,
+        val sessionId: String? = null,
+    ) : AppRoute
+    @Serializable data object Artifacts : AppRoute
+    @Serializable data object WorkflowTasks : AppRoute
     @Serializable data class NewSession(val target: NewSessionTarget = NewSessionTarget()) : AppRoute
     @Serializable data class NewSubSession(val parent: SessionRef) : AppRoute
     @Serializable data class PhoneReport(val includeCrash: Boolean = false) : AppRoute

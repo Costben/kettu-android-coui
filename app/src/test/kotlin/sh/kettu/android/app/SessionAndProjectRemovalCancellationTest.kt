@@ -208,7 +208,7 @@ class SessionAndProjectRemovalCancellationTest {
         assertTrue(shouldApplyDeferredNavigation(homeListOrigin, homeListOrigin))
         assertFalse(shouldApplyDeferredNavigation(homeListOrigin, NavigationPlace(AppSection.Home, sessionRoute, epoch = 2L)))
         assertFalse(shouldApplyDeferredNavigation(homeListOrigin, NavigationPlace(AppSection.Home, AppRoute.Search, epoch = 2L)))
-        assertFalse(shouldApplyDeferredNavigation(homeListOrigin, NavigationPlace(AppSection.Routines, null, epoch = 2L)))
+        assertFalse(shouldApplyDeferredNavigation(homeListOrigin, NavigationPlace(AppSection.Overview, null, epoch = 2L)))
         assertFalse(shouldApplyDeferredNavigation(homeListOrigin, homeListOrigin.copy(epoch = 3L)))
     }
 }

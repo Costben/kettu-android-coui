@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,14 +126,16 @@ import sh.kettu.android.ui.common.kettuGlass
 import sh.kettu.android.ui.common.kettuShadow
 import sh.kettu.android.ui.common.rememberClosedBottomSafeClearanceDp
 import sh.kettu.android.ui.common.rememberKettuHaptics
+import sh.kettu.android.ui.overview.OverviewBottomAccessory
 import sh.kettu.android.ui.requests.FloatingRequestBar
 import sh.kettu.android.ui.requests.rememberGlobalWaitingEntries
+import sh.kettu.kit.model.InboxTabDot
 
 internal val AppSection.icon: KettuIcon
     get() = when (this) {
         AppSection.Home -> KettuIcon.Home
+        AppSection.Overview -> KettuIcon.Overview
         AppSection.Library -> KettuIcon.Library
-        AppSection.Routines -> KettuIcon.Routines
         AppSection.Computers -> KettuIcon.Laptop
     }
 
@@ -140,24 +143,30 @@ internal val AppSection.label: String
     get() = KettuStrings.t(
         when (this) {
             AppSection.Home -> "Home"
+            AppSection.Overview -> "Overview"
             AppSection.Library -> "Library"
-            AppSection.Routines -> "Routines"
             AppSection.Computers -> "Computers"
         },
     )
 
-/** The tabs with something in them that waits for the user: tasks in Library, runs in Routines. */
+/**
+ * Indicator dot for the Overview/Inbox tab (matching iOS `RootTabs`):
+ * - [InboxTabDot.WAITING] (orange) when an unmuted hand-off waits in Inbox,
+ * - [InboxTabDot.UNREAD] (blue) when an unmuted visible message is unread,
+ * - [InboxTabDot.NONE] otherwise. Library and Computers never show a dot.
+ */
+@Composable
+internal fun rememberOverviewTabDot(app: AppModel): InboxTabDot {
+    val inboxState by app.agentInbox.state.collectAsState()
+    return remember(inboxState) { app.agentInbox.tabDot(inboxState) }
+}
+
+/** Tabs carrying an active dot (only [AppSection.Overview], matching iOS). */
 @Composable
 internal fun rememberWaitingTabs(app: AppModel): Set<AppSection> {
-    val (entries, _) = rememberGlobalWaitingEntries(app)
-    return remember(entries) {
-        entries.mapNotNullTo(HashSet()) {
-            when (it.needItem.kind) {
-                is NeedItem.Kind.Task -> AppSection.Library
-                is NeedItem.Kind.Run -> AppSection.Routines
-                else -> null
-            }
-        }
+    val dot = rememberOverviewTabDot(app)
+    return remember(dot) {
+        if (dot != InboxTabDot.NONE) setOf(AppSection.Overview) else emptySet()
     }
 }
 
@@ -174,10 +183,13 @@ internal fun rememberTabsAtBottom(): Boolean {
 /** How much of the bottom of a tab's page the bars over it take. */
 @Composable
 internal fun rememberBottomBarRoom(app: AppModel, tabsShown: Boolean = LocalTabBarShown.current): Dp {
+    val section by app.state.collectSliceAsState { it.section }
     val request by app.requests.state.collectSliceAsState { it.barHeightDp }
+    val overviewAccessory by app.overviewStore.state.collectSliceAsState { it.accessoryHeightDp }
     val safe = rememberClosedBottomSafeClearanceDp(minBottomWhenNoNavBar = 10.dp)
     val tabs = if (tabsShown) BarSpec.TabBarHeight + 2.dp else 0.dp
-    return safe + tabs + request.dp
+    val accessory = if (section == AppSection.Overview) overviewAccessory.dp else request.dp
+    return safe + tabs + accessory
 }
 
 /**
@@ -309,13 +321,17 @@ internal fun RootTabs(
     val langVersion = LocalLanguageVersion.current
     val showTabBarLabels by app.state.collectSliceAsState { it.showTabBarLabels }
     val requestBarHeightDp by app.requests.state.collectSliceAsState { it.barHeightDp }
-    val waiting = rememberWaitingTabs(app)
+    val overviewAccessoryHeightDp by app.overviewStore.state.collectSliceAsState { it.accessoryHeightDp }
+    val activeAccessoryHeightDp = if (section == AppSection.Overview) overviewAccessoryHeightDp else requestBarHeightDp
+    val overviewDot = rememberOverviewTabDot(app)
+    val waiting = remember(overviewDot) { if (overviewDot != InboxTabDot.NONE) setOf(AppSection.Overview) else emptySet() }
+    val dotTint = if (overviewDot == InboxTabDot.UNREAD) colors.control else colors.attDot
     val small by animateFloatAsState(if (scroll.small) 1f else 0f, Motion.snappy(0.3f), label = "small bar")
     val inline by remember { derivedStateOf { small > 0.5f } }
     val showExpandedNav by remember { derivedStateOf { small < 0.5f } }
     val showSmallTab by remember { derivedStateOf { small > 0.25f } }
     val bottomSafe = rememberClosedBottomSafeClearanceDp(minBottomWhenNoNavBar = 10.dp)
-    val expandedScrimHeight = bottomSafe + 2.dp + BarSpec.TabBarHeight + requestBarHeightDp.dp + BarSpec.BottomFade
+    val expandedScrimHeight = bottomSafe + 2.dp + BarSpec.TabBarHeight + activeAccessoryHeightDp.dp + BarSpec.BottomFade
     val collapsedScrimHeight = bottomSafe + 2.dp + (BarSpec.TabBarHeight + BarSpec.SmallBar) / 2 + 24.dp
     val scrimHeight = expandedScrimHeight + (collapsedScrimHeight - expandedScrimHeight) * small
     val bottomSolidHeight = bottomSafe + 6.dp
@@ -584,7 +600,7 @@ internal fun RootTabs(
                                     waiting = waiting,
                                     showLabels = showTabBarLabels,
                                     dark = dark,
-                                    dotColor = colors.attDot,
+                                    dotColor = dotTint,
                                 )
                             } else {
                                 Box(
@@ -663,7 +679,11 @@ internal fun RootTabs(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
                 ) {
-                    FloatingRequestBar(app = app, visible = true, onOpenOverview = onOpenOverview, inline = inline)
+                    if (section == AppSection.Overview) {
+                        OverviewBottomAccessory(app = app, inline = inline)
+                    } else {
+                        FloatingRequestBar(app = app, visible = true, onOpenOverview = onOpenOverview, inline = inline)
+                    }
                 }
             }
         }

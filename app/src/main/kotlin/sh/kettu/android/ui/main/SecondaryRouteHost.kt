@@ -112,6 +112,10 @@ import sh.kettu.android.ui.routines.RoutinesTabScreen
 import sh.kettu.android.ui.settings.LanguageScreen
 import sh.kettu.android.ui.settings.PhoneReportScreen
 import sh.kettu.android.ui.settings.ThemeLibraryScreen
+import sh.kettu.android.ui.library.LibraryTabScreen
+import sh.kettu.android.ui.library.WorkflowTasksListScreen
+import sh.kettu.android.ui.overview.InboxDetailScreen
+import sh.kettu.android.ui.overview.OverviewTabRootScreen
 import sh.kettu.android.ui.settings.YouScreen
 import sh.kettu.android.ui.settings.YouSubPageScreen
 import sh.kettu.android.ui.swarm.SwarmPanelScreen
@@ -122,14 +126,14 @@ import sh.kettu.android.ui.usage.UsageTabScreen
 import sh.kettu.android.ui.workbench.SessionWorkbenchArtifactsPane
 import sh.kettu.kit.model.PluginPanelId
 
-/** The first page of a tab. */
+/** The first page of a tab (aligned with iOS: Home, Overview/Inbox, Library, Computers). */
 @Composable
 internal fun TabRootPage(app: AppModel, section: AppSection, onNavigate: (AppRoute) -> Unit) {
     LocalLanguageVersion.current
     when (section) {
         AppSection.Home -> HomeScreen(app = app, onNavigate = onNavigate)
-        AppSection.Library -> ArtifactsTabScreen(app = app, onNavigate = onNavigate, header = { LibraryHeader(app, onNavigate) })
-        AppSection.Routines -> RoutinesTabScreen(app = app, onNavigate = onNavigate)
+        AppSection.Overview -> OverviewTabRootScreen(app = app, onNavigate = onNavigate)
+        AppSection.Library -> LibraryTabScreen(app = app, onNavigate = onNavigate)
         AppSection.Computers -> HostsListScreen(app = app, onBack = null, onNavigate = onNavigate)
     }
 }
@@ -1079,6 +1083,30 @@ fun SecondaryRouteHost(
                 onNavigate(AppRoute.BotPage(hostId, botId))
             },
             onBack = onBack,
+        )
+
+        is AppRoute.InboxDetail -> InboxDetailScreen(
+            app = app,
+            route = route,
+            onBack = onBack,
+            onNavigate = onNavigate,
+        )
+
+        is AppRoute.Artifacts -> ArtifactsTabScreen(
+            app = app,
+            onNavigate = onNavigate,
+            header = {
+                SecondaryTopBar(
+                    title = KettuStrings.t("Artifacts"),
+                    onBack = onBack,
+                )
+            },
+        )
+
+        is AppRoute.WorkflowTasks -> WorkflowTasksListScreen(
+            app = app,
+            onBack = onBack,
+            onNavigate = onNavigate,
         )
 
         // 以下主路由已由 KettuAppRoot.RouteDispatcher 优先处理，此处保底返回
