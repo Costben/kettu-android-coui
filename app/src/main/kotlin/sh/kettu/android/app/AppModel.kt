@@ -228,6 +228,8 @@ data class AppUiState(
     val chosenDeviceName: String? = null,
     val planLimitDisplayMode: PlanLimitDisplayMode = PlanLimitDisplayMode.USED,
     val returnToSend: Boolean = false,
+    /** Whether a reply's pictures whose address is a risk load like any other, on this device. */
+    val showsRiskyPictures: Boolean = false,
     val runningSendMode: RunningSendMode = RunningSendMode.QUEUE,
     val toast: KettuToast? = null,
     val starDismissed: Boolean = false,
@@ -615,6 +617,7 @@ class AppModel(val context: Context) {
                 prefs.getString(PlanLimitDisplayMode.STORAGE_KEY, null),
             ),
             returnToSend = prefs.getBoolean(ComposerPreferences.RETURN_TO_SEND_KEY, false),
+            showsRiskyPictures = prefs.getBoolean(WebPictures.SHOWS_RISKY_KEY, false),
             runningSendMode = RunningSendMode.resolve(
                 prefs.getString(RunningSendMode.STORAGE_KEY, null),
             ),
@@ -1859,6 +1862,12 @@ class AppModel(val context: Context) {
     fun setReturnToSend(enabled: Boolean) {
         prefs.edit().putBoolean(ComposerPreferences.RETURN_TO_SEND_KEY, enabled).apply()
         _state.update { it.copy(returnToSend = enabled) }
+    }
+
+    /** Persists whether pictures whose address is a risk load without asking, on this device alone. */
+    fun setShowsRiskyPictures(enabled: Boolean) {
+        prefs.edit().putBoolean(WebPictures.SHOWS_RISKY_KEY, enabled).apply()
+        _state.update { it.copy(showsRiskyPictures = enabled) }
     }
 
     /** Persists device-local default action when sending while a turn is already running. */

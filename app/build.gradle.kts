@@ -18,8 +18,8 @@ android {
         applicationId = "sh.kettu.android"
         minSdk = 31
         targetSdk = 36
-        versionCode = 50
-        versionName = "0.0.50-coui"
+        versionCode = 51
+        versionName = "0.0.51-coui"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

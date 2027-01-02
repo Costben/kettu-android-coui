@@ -135,6 +135,7 @@ import sh.kettu.android.ui.files.highlightCodeBlock
 import sh.kettu.kit.highlight.CodeLanguage
 import sh.kettu.kit.model.ReplyCard
 import sh.kettu.kit.model.ThreadRefMark
+import sh.kettu.kit.model.WebPicture
 import sh.kettu.kit.model.isBareThreadRefLabel
 import sh.kettu.kit.terminal.ShellBlock
 import java.io.File
@@ -189,6 +190,14 @@ sealed interface MdBlock {
         val items: List<ReplyCard.GalleryItem>,
         val note: String?,
         val done: Boolean,
+    ) : MdBlock
+
+    /** Pictures on the web that have a line to themselves, which only [withWebPictures] makes. */
+    data class WebPictures(
+        val pictures: List<WebPicture>,
+        val quoted: Boolean = false,
+        /** How far in the item of a list they belong to is. */
+        val indentDp: Int = 0,
     ) : MdBlock
 }
 
@@ -612,6 +621,18 @@ enum class ShellCommandAction {
     PUT_IN_TERMINAL,
 }
 
+/** The bar beside what a reply quotes. */
+private fun Modifier.quoteBar(color: Color): Modifier = drawBehind {
+    val barWidth = 2.dp.toPx()
+    val radius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(0f, 2.dp.toPx()),
+        size = Size(barWidth, (size.height - 4.dp.toPx()).coerceAtLeast(12.dp.toPx())),
+        cornerRadius = radius,
+    )
+}
+
 /** 渲染 Agent 回复的 Markdown 正文（16sp 系统字体、狐狸橙行内代码、代码块高亮/命令条、Alerts、任务列表、Mermaid/KaTeX/SVG）。 */
 @Composable
 fun KettuMarkdown(
@@ -622,9 +643,13 @@ fun KettuMarkdown(
     onShellCommand: ((command: String, action: ShellCommandAction) -> Unit)? = null,
     streaming: Boolean = false,
     galleryMedia: ReplyGalleryMedia? = null,
+    /** Draws the pictures on the web that have a line to themselves; null leaves them as links. */
+    webPictures: (@Composable (List<WebPicture>) -> Unit)? = null,
 ) {
     val parser = remember { IncrementalMarkdownParser() }
-    val blocks = remember(markdown, streaming) { parser.parse(markdown, streaming = streaming) }
+    val parsed = remember(markdown, streaming) { parser.parse(markdown, streaming = streaming) }
+    val drawsPictures = webPictures != null && "![" in markdown
+    val blocks = remember(parsed, drawsPictures) { if (drawsPictures) withWebPictures(parsed) else parsed }
     val colors = Palette.colors
     // Match ReplyType: 16sp body text with 1.65x line height (26.4sp), following active reading/theme fonts.
     val proseStyle = KettuType.body.copy(fontSize = 16.sp, lineHeight = 26.4.sp)
@@ -681,16 +706,7 @@ fun KettuMarkdown(
                         }
                         val barModifier = Modifier
                             .fillMaxWidth()
-                            .drawBehind {
-                                val barWidth = 2.dp.toPx()
-                                val radius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
-                                drawRoundRect(
-                                    color = accentColor,
-                                    topLeft = Offset(0f, 2.dp.toPx()),
-                                    size = Size(barWidth, (size.height - 4.dp.toPx()).coerceAtLeast(12.dp.toPx())),
-                                    cornerRadius = radius,
-                                )
-                            }
+                            .quoteBar(accentColor)
                             .padding(start = if (alertKind != null) 14.dp else 12.dp)
 
                         if (alertKind != null) {
@@ -824,6 +840,22 @@ fun KettuMarkdown(
                     }
                     is MdBlock.MathBlock -> {
                         RichRenderCard(kind = "math", source = block.latex)
+                    }
+                    is MdBlock.WebPictures -> {
+                        Box(
+                            modifier = if (block.quoted) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .quoteBar(colors.lineStrong)
+                                    .padding(start = 12.dp)
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = block.indentDp.dp)
+                            },
+                        ) {
+                            webPictures?.invoke(block.pictures)
+                        }
                     }
                     is MdBlock.CardNote -> {
                         Text(text = block.text, style = KettuType.facts, color = colors.ink3)
@@ -1347,7 +1379,7 @@ private fun InlineMarkdownText(
                                         fontSizeDp = fontSizeDp,
                                     )
                                     val shiftPx = with(density) { shiftDp.dp.toPx() }
-                                    appendInlineContent(id = id, alternateText = node.latex)
+                                    appendInlineContent(id = id, alternateText = node.latex.ifEmpty { "\uFFFD" })
                                     mutableInlineMap?.put(
                                         id,
                                         InlineTextContent(

@@ -309,6 +309,7 @@ import sh.kettu.android.ui.session.buildViewerGallery
 import sh.kettu.android.ui.session.groupSessionTimeline
 import sh.kettu.android.ui.session.loadConversationImageBytes
 import sh.kettu.android.ui.session.relativeToProject
+import sh.kettu.android.ui.session.shownIn
 import sh.kettu.kit.client.dismissFileAccessFallback
 import sh.kettu.kit.client.downloadMediaToDir
 import sh.kettu.kit.client.undoMemory
@@ -1640,6 +1641,7 @@ fun BotChatScreen(
                                 expandedTools = expandedTools,
                                 picked = picked,
                                 preloadedFullBytes = preloadedBytes,
+                                webPictures = sessionModel.webPictures::shownIn,
                                 loadBytes = { item ->
                                     loadConversationImageBytes(
                                         host = host,
