@@ -1,9 +1,9 @@
 {
-  "version": "0.0.50-coui",
-  "tag": "v0.0.50-coui",
-  "publishedAt": 1798854954897,
-  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.50-coui/Kettu-0.0.50-coui.apk",
-  "size": 74874205,
-  "sha256": "99fbdb9c071aefb5949f96d472f2d45bfb07d7076c816a9ea337f5de0cd6447c",
-  "notes": "## English\n- **COUI adaptation**: Synced upstream v0.0.50 while adapting the session title menu, workflow task menus, and step-restore confirmation dialog to COUI components and localized error copy.\n- **Workflows**: In-conversation workflow cards: Shows a running workflow as a collapsible card inside its conversation, lets you skip unneeded steps, and lets you finish early with \"Good as it is\" (#1071, #1077).\n- **Reply cards**: Keeps literal choice card options intact without splitting them at colons (#1069, #1070).\n- **Bots**: Classifies timed-out approval requests (`ApprovalTimeout`) as terminal instead of leaving them stuck as in progress (#918, #1005, thanks @chiamsun, @Yezh1i).\n\n## 简体中文\n- **COUI 适配**：同步上游 v0.0.50，会话标题栏菜单与任务页顶栏/步骤菜单统一接入 COUI 菜单组件，恢复跳过步骤确认弹窗适配 COUI 对话框，工作流卡片分割线与错误提示保持 COUI 分支规范。\n- **工作流** 对话内工作流卡片：在发起工作流的原对话中以可折叠卡片展示运行进度，支持去掉不需要的步骤以及通过「到这里就好」提前结束（#1071、#1077）。\n- **回复卡片** 保留选择卡片的字面选项文案，不再按冒号错误拆分（#1069、#1070）。\n- **Bot** 将审批超时（`ApprovalTimeout`）归类为终态，不再在 Bot 工作记录中一直显示为进行中（#918、#1005，感谢 @chiamsun、@Yezh1i）。"
+  "version": "0.0.51-coui",
+  "tag": "v0.0.51-coui",
+  "publishedAt": 1798885467128,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.51-coui/Kettu-0.0.51-coui.apk",
+  "size": 74923357,
+  "sha256": "f2866404e2c1386c3206af9cb444b71c6098c0fca88f666fc0f1ba660bb442b1",
+  "notes": "## English\n- **COUI adaptation**: Synced upstream v0.0.51 while adapting the web picture long-press menu, risky picture address bottom sheet, and \"Conversation and input\" settings entry to COUI components.\n- **Composer**: Supports picking videos from the photo library across new sessions, active sessions, and bot chats with video attachment previews.\n- **Popup menus**: Keeps anchored popup menus clear of system bars and active soft keyboards so composer menus stay above the keyboard.\n- **Sessions (New)**: Inline web pictures: Draws web pictures directly inside replies through the connected computer, holds addresses that appear to carry keys, long text, or exceed 20 images per reply, adds an \"Always show\" device switch in Settings, and scrubs risky subdomains from site icons (#1092, #1094).\n- **Sessions (Fixed)**: Prevents a main-thread crash when opening sessions containing computer mention chips by providing non-empty fallback descriptions for inline chips (#1085, thanks @Sunshow).\n\n## 简体中文\n- **COUI 适配**：同步上游 v0.0.51，回复内网页图片长按菜单与风险地址底部弹窗统一适配 COUI 视觉与动效，「对话与输入」设置入口保留 COUI 双色图标。\n- **输入栏**：新建会话、当前会话与 Bot 对话支持从系统相册直接选择视频作为附件，并展示视频附件标识。\n- **弹出菜单**：优化锚点弹出菜单定位，自动避让系统栏与弹出中的软键盘，避免输入栏菜单被键盘遮挡。\n- **会话（新功能）** 回复内联网页图片：通过已连接电脑直接拉取并在回复中展示网页图片，对疑似携带密钥、超长文本或单条回复超过 20 张的图片先暂停待确认，在设置中新增仅限本机的「始终显示」开关，并隐藏站点图标中可疑的子域名（#1092、#1094）。\n- **会话（修复）** 为电脑引用、公式与会话引用内联标签补齐非空替代文本，修复打开含电脑引用标签的会话时主线程闪退的问题（#1085，感谢 @Sunshow）。"
 }
