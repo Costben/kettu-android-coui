@@ -205,9 +205,11 @@ import sh.kettu.kit.model.SessionUsage
 import sh.kettu.kit.model.QueuePresentationState
 import sh.kettu.kit.model.ReplyAnnotation
 import sh.kettu.kit.model.SlashCommand
+import sh.kettu.kit.model.TaskStatus
 import sh.kettu.kit.model.ThreadEntry
 import sh.kettu.kit.model.UnsentMessage
 import sh.kettu.kit.model.UserContent
+import sh.kettu.kit.model.WorkflowHostCapabilities
 import sh.kettu.kit.model.activeSpeed
 import sh.kettu.kit.model.filterMentionBots
 import sh.kettu.kit.model.lengthMs
@@ -413,6 +415,8 @@ fun ComposerTray(
     onOpenLink: (String) -> Unit = {},
     applyBottomInsets: Boolean = true,
     topStrip: (@Composable () -> Unit)? = null,
+    /** Grows each time something above asks the user to write here. */
+    focusRequests: Int = 0,
 ) {
     val colors = Palette.colors
     val context = LocalContext.current
@@ -577,6 +581,21 @@ fun ComposerTray(
     // Maintain TextFieldValue (selection + IME composing) explicitly and reconcile external draft updates without reading StateFlow.value in composition.
     val rawDraft = sessionState.draft
     val editorFocusRequester = remember { FocusRequester() }
+    val focusRequestsAtFirst = remember { focusRequests }
+    LaunchedEffect(focusRequests) {
+        if (focusRequests != focusRequestsAtFirst) runCatching { editorFocusRequester.requestFocus() }
+    }
+    // The agent of a conversation can change a workflow it started, on a computer that can.
+    val runsWorkflow = remember(
+        hostState.tasks,
+        sessionState.ref.sessionId,
+        hostState.effectiveVersion,
+        hostState.unsupportedTaskMethods,
+    ) {
+        hostState.tasks.any {
+            it.status == TaskStatus.RUNNING && it.archivedAt == null && it.from?.sessionId == sessionState.ref.sessionId
+        } && WorkflowHostCapabilities.supportsSkipStep(hostState.effectiveVersion, hostState.unsupportedTaskMethods)
+    }
     var textFieldValue by remember(sessionState.ref.sessionId) {
         mutableStateOf(programmaticDraftValue(rawDraft))
     }
@@ -1268,8 +1287,10 @@ fun ComposerTray(
             }
 
             // 7.2 Multi-line auto-sizing input box with Plan B1 inline next-message suggestion (`→|`)
+            // While a workflow runs, the hint about it stands here instead.
+            val nextMessage = sessionState.activeSuggestion.takeIf { !runsWorkflow }
             val visibleSuggestion = remember(
-                sessionState.activeSuggestion,
+                nextMessage,
                 draft,
                 hasSecondaryChips,
                 sessionState.attachments.size,
@@ -1285,7 +1306,7 @@ fun ComposerTray(
                 effectiveTextFieldValue.composition,
             ) {
                 val input = PromptSuggestion.VisibilityInput(
-                    suggestion = sessionState.activeSuggestion,
+                    suggestion = nextMessage,
                     draftText = draft,
                     hasAttachments = sessionState.attachments.isNotEmpty() || hasSecondaryChips,
                     isRunning = isRunning,
@@ -1297,7 +1318,7 @@ fun ComposerTray(
                     isInFlightSend = sessionState.suggestionHoldingSend,
                     isComposingMarkedText = effectiveTextFieldValue.composition != null,
                 )
-                if (PromptSuggestion.canDisplay(input)) sessionState.activeSuggestion else null
+                if (PromptSuggestion.canDisplay(input)) nextMessage else null
             }
 
             fun acceptVisibleSuggestion() {
@@ -1433,13 +1454,14 @@ fun ComposerTray(
                         switchTargetId != null -> KettuStrings.t("Message for new agent…")
                         isRunning && steersByDefault -> KettuStrings.t("Send into this turn…")
                         isRunning -> KettuStrings.t("Queue a follow-up…")
+                        runsWorkflow -> KettuStrings.t("Ask how it goes, change what you need, or say stop")
                         else -> KettuStrings.t("Message…")
                     }
                     Text(
                         text = hint,
                         style = KettuType.body,
                         color = colors.faint,
-                        maxLines = 1,
+                        maxLines = if (runsWorkflow) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

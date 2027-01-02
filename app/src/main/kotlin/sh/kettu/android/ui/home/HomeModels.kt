@@ -43,6 +43,7 @@ import sh.kettu.kit.model.SessionSummary
 import sh.kettu.kit.model.StepState
 import sh.kettu.kit.model.TaskStatus
 import sh.kettu.kit.model.TaskSummary
+import sh.kettu.kit.model.countedSteps
 import sh.kettu.kit.model.homeProjectFoldKey
 import java.util.Locale
 import sh.kettu.kit.model.limitHomeTreeRows
@@ -639,10 +640,10 @@ internal fun greetingForNow(name: String?): String {
 }
 
 internal fun TaskSummary.toSegmentStates(): List<SegmentStepState> =
-    if (steps.isEmpty()) {
-        listOf(SegmentStepState.Pending)
+    if (countedSteps.isEmpty()) {
+        listOf(if (endedEarly) SegmentStepState.Done else SegmentStepState.Pending)
     } else {
-        steps.map { step ->
+        countedSteps.map { step ->
             when {
                 step.state == StepState.DONE -> SegmentStepState.Done
                 step.heldByUser != null || status == TaskStatus.CANCELLED -> SegmentStepState.Pending
