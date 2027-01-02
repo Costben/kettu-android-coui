@@ -22,13 +22,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -144,6 +147,9 @@ class PopAnchor {
     /** Set once the control has a place in the window. */
     internal var placed by mutableStateOf(false)
 
+    /** True when opened via [show] on this control so layout moves (e.g. IME) keep [bounds] fresh. */
+    internal var anchoredToSelf = false
+
     /** The row held for this menu, which stands over the darkened page while it is open. */
     internal var row by mutableStateOf<PopAnchor?>(null)
 
@@ -155,6 +161,7 @@ class PopAnchor {
     internal fun rect(): Rect? = coordinates?.takeIf { it.isAttached }?.let { Rect(it.positionInRoot(), it.size.toSize()) }
 
     fun show() {
+        anchoredToSelf = true
         rect()?.let { bounds = it }
         level = emptyList()
         open = true
@@ -162,6 +169,7 @@ class PopAnchor {
 
     /** Opens at [at], in the window, such as where a list too long to hang from was held. */
     fun show(at: Rect) {
+        anchoredToSelf = false
         bounds = at
         level = emptyList()
         open = true
@@ -215,6 +223,11 @@ fun rememberPopAnchor(): PopAnchor = remember { PopAnchor() }
 fun Modifier.popAnchor(anchor: PopAnchor): Modifier = onGloballyPositioned {
     anchor.coordinates = it
     anchor.placed = true
+    if (anchor.open && anchor.anchoredToSelf) {
+        anchor.rect()?.let { current ->
+            if (current != anchor.bounds) anchor.bounds = current
+        }
+    }
 }
 
 /** Lets a row stand over the darkened page, while its menu is open. */
@@ -265,6 +278,8 @@ private fun PopStage(anchor: PopAnchor, progress: () -> Float, card: @Composable
     val overlays = LocalKettuOverlays.current
     val closeLabel = KettuStrings.t("Close menu")
     val shade = if (Palette.colors.isDark) 0.44f else 0.2f
+    val imeInsets = WindowInsets.ime
+    val systemBarInsets = WindowInsets.systemBars
     // How far the held row steps aside for a menu that does not fit beside it.
     var aside by remember { mutableFloatStateOf(0f) }
     Box(
@@ -287,24 +302,51 @@ private fun PopStage(anchor: PopAnchor, progress: () -> Float, card: @Composable
         }
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val up = button.center.y > height / 2f
+        // Keep menus inside the visible area between system bars and any open IME keyboard.
+        val leftInset = (systemBarInsets.getLeft(this, layoutDirection).toFloat() - origin.x).coerceAtLeast(0f)
+        val rightInset = systemBarInsets.getRight(this, layoutDirection).toFloat().coerceAtLeast(0f)
+        val topInset = (systemBarInsets.getTop(this).toFloat() - origin.y).coerceIn(0f, height.toFloat())
+        val bottomInset = max(imeInsets.getBottom(this), systemBarInsets.getBottom(this)).toFloat()
+            .coerceIn(0f, height.toFloat())
+        val minX = (leftInset + 10.dp.toPx()).coerceAtMost(width.toFloat())
+        val maxX = (width.toFloat() - rightInset - 10.dp.toPx()).coerceAtLeast(minX)
+        val usableTop = topInset.coerceIn(0f, height.toFloat())
+        val usableBottom = (height.toFloat() - bottomInset).coerceIn(usableTop, height.toFloat())
+        val minY = (usableTop + 8.dp.toPx()).coerceAtMost(usableBottom)
+        val maxY = (usableBottom - 8.dp.toPx()).coerceAtLeast(minY)
+        val usableHeight = (maxY - minY).coerceAtLeast(0f)
+
+        val spaceAbove = (button.top - minY).coerceAtLeast(0f)
+        val spaceBelow = (maxY - button.bottom).coerceAtLeast(0f)
+        val up = spaceAbove > spaceBelow
         // A whole row's menu opens under its value, at the row's end.
         val trailing = !held && (button.center.x > width / 2f || button.width > 280.dp.toPx())
         val gap = (if (held) PopSpec.HeldGap else PopSpec.Gap).toPx()
-        val room = max(160.dp.toPx(), (if (up) button.top else height - button.bottom) - gap - 56.dp.toPx())
-        val spare = if (held) max(0f, (if (up) height - button.bottom else button.top) - PopSpec.HeldMargin.toPx()) else 0f
+        val sideClear = (if (up) button.top - minY else maxY - button.bottom) - gap
+        val room = max(min(160.dp.toPx(), usableHeight), sideClear).coerceIn(0f, usableHeight)
+        val spare = if (held) {
+            max(0f, (if (up) maxY - button.bottom else button.top - minY) - PopSpec.HeldMargin.toPx())
+        } else {
+            0f
+        }
+        val maxCardWidth = (maxX - minX).roundToInt().coerceAtLeast(0)
+        val maxCardHeight = (room + spare).coerceAtMost(usableHeight).roundToInt().coerceAtLeast(0)
         val placeable = measurables.first().measure(
-            Constraints(maxWidth = max(0, width - 20.dp.roundToPx()), maxHeight = (room + spare).roundToInt().coerceAtMost(height)),
+            Constraints(maxWidth = maxCardWidth, maxHeight = maxCardHeight),
         )
         // It stays there when the next level is shorter.
-        aside = if (up) max(aside, placeable.height - room) else min(aside, room - placeable.height)
-        val x = if (trailing) {
-            width - max(10.dp.toPx(), width - button.right - 4.dp.toPx()) - placeable.width
+        aside = if (held) {
+            if (up) max(aside, placeable.height - room) else min(aside, room - placeable.height)
         } else {
-            max(10.dp.toPx(), button.left - 8.dp.toPx())
-        }.coerceIn(10.dp.toPx(), max(10.dp.toPx(), width - placeable.width - 10.dp.toPx()))
-        val y = aside + (if (up) button.top - gap - placeable.height else button.bottom + gap)
-            .coerceIn(8.dp.toPx() - aside, max(8.dp.toPx(), height - placeable.height - 8.dp.toPx() - aside))
+            0f
+        }
+        val x = if (trailing) {
+            width - max(width - maxX, width - button.right - 4.dp.toPx()) - placeable.width
+        } else {
+            max(minX, button.left - 8.dp.toPx())
+        }.coerceIn(minX, max(minX, maxX - placeable.width))
+        val rawY = aside + if (up) button.top - gap - placeable.height else button.bottom + gap
+        val y = rawY.coerceIn(minY, max(minY, maxY - placeable.height))
         val pivot = TransformOrigin(
             pivotFractionX = (button.center.x - x) / placeable.width.coerceAtLeast(1),
             pivotFractionY = ((if (up) button.top else button.bottom) + aside - y) / placeable.height.coerceAtLeast(1),
