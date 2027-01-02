@@ -4814,7 +4814,11 @@ private fun ContentRefPreview(
                 )
             } else {
                 SmallRefChip(
-                    icon = if (att.isImageAttachment()) KettuIcon.Image else KettuIcon.Attach,
+                    icon = when {
+                        att.isImageAttachment() -> KettuIcon.Image
+                        att.isVideoAttachment() -> KettuIcon.Video
+                        else -> KettuIcon.Attach
+                    },
                     label = att.name,
                 )
             }

@@ -16,6 +16,7 @@ import sh.kettu.kit.model.Attachment
 import sh.kettu.kit.model.ContentRef
 import sh.kettu.kit.model.FilePath
 import sh.kettu.kit.model.LocalFileLink
+import sh.kettu.kit.model.MediaKind
 import sh.kettu.kit.model.MediaReferences
 import sh.kettu.kit.model.ReplyCard
 import sh.kettu.kit.model.SideChatEntry
@@ -118,6 +119,23 @@ internal fun Attachment.isImageAttachment(): Boolean {
         normalizedMime == "application/octet-stream" ||
         normalizedMime == "*/*"
     return genericMime && FilePath.isImage(name)
+}
+
+/**
+ * Returns true when this [Attachment] represents a video, whether declared via a `video/` MIME
+ * type or a recognized video file extension with a missing/generic MIME type.
+ */
+internal fun Attachment.isVideoAttachment(): Boolean {
+    val normalizedType = type.trim().lowercase(Locale.ROOT)
+    if (normalizedType == "folder" || normalizedType == "text" || normalizedType == "image") return false
+
+    val normalizedMime = mimeType?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+    if (normalizedMime != null && normalizedMime.startsWith("video/")) return true
+
+    val genericMime = normalizedMime == null ||
+        normalizedMime == "application/octet-stream" ||
+        normalizedMime == "*/*"
+    return genericMime && FilePath.mediaKind(name) == MediaKind.VIDEO
 }
 
 /**

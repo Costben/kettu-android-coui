@@ -901,7 +901,7 @@ fun NewSessionScreen(
 
     val attachmentPickers = rememberMultiAttachmentPickers(
         onImagesPicked = { uris ->
-            stagePickedUris(uris, AttachmentPickMode.IMAGE, appContext, attachmentsController, form) {
+            stagePickedUris(uris, AttachmentPickMode.MEDIA, appContext, attachmentsController, form) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
         },

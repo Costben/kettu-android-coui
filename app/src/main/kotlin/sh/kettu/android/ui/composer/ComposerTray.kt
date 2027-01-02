@@ -555,7 +555,7 @@ fun ComposerTray(
     }
 
     val attachmentPickers = rememberMultiAttachmentPickers(
-        onImagesPicked = { uris -> uploadPickedUris(uris, AttachmentPickMode.IMAGE) },
+        onImagesPicked = { uris -> uploadPickedUris(uris, AttachmentPickMode.MEDIA) },
         onFilesPicked = { uris -> uploadPickedUris(uris, AttachmentPickMode.FILE) },
         onLauncherUnavailable = { msg -> host.reportActionError(msg) },
     )
@@ -4385,7 +4385,7 @@ private fun ComposerPlusSheet(
             PlusSheetActionRow(
                 icon = KettuIcon.Image,
                 title = KettuStrings.t("Photo library"),
-                subtitle = KettuStrings.t("Attach photos from this device"),
+                subtitle = KettuStrings.t("Attach photos or videos from this device"),
                 onClick = onPickImage,
             )
             PlusSheetActionRow(

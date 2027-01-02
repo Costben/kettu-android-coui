@@ -71,6 +71,7 @@ import sh.kettu.android.ui.common.DotMatrix
 import sh.kettu.android.ui.session.computeInSampleSize
 import sh.kettu.android.ui.session.decodeImageDataUrl
 import sh.kettu.android.ui.session.isImageAttachment
+import sh.kettu.android.ui.session.isVideoAttachment
 import sh.kettu.kit.model.Attachment
 import sh.kettu.android.ui.common.readStreamAtMost
 import sh.kettu.kit.remote.MAX_UPLOAD_BYTES
@@ -161,6 +162,7 @@ internal fun estimatePromptBytes(promptText: String, attachments: List<Attachmen
 /** Source picker mode used to enforce type rules and MIME fallbacks. */
 enum class AttachmentPickMode {
     IMAGE,
+    MEDIA,
     FILE,
 }
 
@@ -260,15 +262,24 @@ internal fun validatePickedAttachmentMetadata(
             message = KettuStrings.tf("%@ is a folder and cannot be attached.", safeName),
         )
     }
-    if (mode == AttachmentPickMode.IMAGE && normalizedMime != null) {
+    if ((mode == AttachmentPickMode.IMAGE || mode == AttachmentPickMode.MEDIA) && normalizedMime != null) {
         val generic = normalizedMime == "application/octet-stream" ||
             normalizedMime == "*/*" ||
             normalizedMime.endsWith("/*")
-        if (!generic && !normalizedMime.startsWith("image/")) {
+        val allowed = when (mode) {
+            AttachmentPickMode.IMAGE -> normalizedMime.startsWith("image/")
+            AttachmentPickMode.MEDIA -> normalizedMime.startsWith("image/") || normalizedMime.startsWith("video/")
+            AttachmentPickMode.FILE -> true
+        }
+        if (!generic && !allowed) {
             throw AttachmentValidationException(
                 reason = AttachmentFailureReason.UNSUPPORTED_TYPE,
                 fileName = safeName,
-                message = KettuStrings.tf("%@ is not a supported image type.", safeName),
+                message = if (mode == AttachmentPickMode.MEDIA) {
+                    KettuStrings.tf("%@ is not a supported photo or video type.", safeName)
+                } else {
+                    KettuStrings.tf("%@ is not a supported image type.", safeName)
+                },
             )
         }
     }
@@ -320,10 +331,9 @@ internal fun preparePickedAttachmentBytes(
         )
     }
 
-    val fallbackMime = if (mode == AttachmentPickMode.IMAGE) {
-        "image/png"
-    } else {
-        "application/octet-stream"
+    val fallbackMime = when (mode) {
+        AttachmentPickMode.IMAGE -> "image/png"
+        AttachmentPickMode.MEDIA, AttachmentPickMode.FILE -> "application/octet-stream"
     }
     val resolvedMime = resolveAttachmentMimeType(
         bytes = bytes,
@@ -343,6 +353,16 @@ internal fun preparePickedAttachmentBytes(
             reason = AttachmentFailureReason.UNSUPPORTED_TYPE,
             fileName = safeName,
             message = KettuStrings.tf("%@ is not a supported image type.", safeName),
+        )
+    }
+    if (mode == AttachmentPickMode.MEDIA &&
+        !resolvedMime.startsWith("image/") &&
+        !resolvedMime.startsWith("video/")
+    ) {
+        throw AttachmentValidationException(
+            reason = AttachmentFailureReason.UNSUPPORTED_TYPE,
+            fileName = safeName,
+            message = KettuStrings.tf("%@ is not a supported photo or video type.", safeName),
         )
     }
 
@@ -646,6 +666,15 @@ internal fun resolveAttachmentMimeType(
         "bmp" -> "image/bmp"
         "avif" -> "image/avif"
         "svg" -> "image/svg+xml"
+        "mp4", "m4v" -> "video/mp4"
+        "mov" -> "video/quicktime"
+        "webm" -> "video/webm"
+        "mkv" -> "video/x-matroska"
+        "3gp" -> "video/3gpp"
+        "3g2" -> "video/3gpp2"
+        "avi" -> "video/x-msvideo"
+        "mpeg", "mpg" -> "video/mpeg"
+        "ts", "m2ts" -> "video/mp2t"
         "pdf" -> "application/pdf"
         "txt", "log" -> "text/plain"
         "md", "markdown" -> "text/markdown"
@@ -655,7 +684,41 @@ internal fun resolveAttachmentMimeType(
         "yaml", "yml" -> "application/yaml"
         else -> null
     }
-    return byExtension ?: fallbackMime
+    return byExtension ?: sniffVideoMimeType(bytes) ?: fallbackMime
+}
+
+private fun sniffVideoMimeType(bytes: ByteArray): String? {
+    // ISO BMFF: ....ftyp<brand> (only match explicit video major brands to avoid HEIC/AVIF/M4A)
+    if (bytes.size >= 12 &&
+        bytes[4] == 'f'.code.toByte() &&
+        bytes[5] == 't'.code.toByte() &&
+        bytes[6] == 'y'.code.toByte() &&
+        bytes[7] == 'p'.code.toByte()
+    ) {
+        val brand = String(bytes, 8, 4, Charsets.US_ASCII)
+        return when {
+            brand == "qt  " -> "video/quicktime"
+            brand.startsWith("3gp") -> "video/3gpp"
+            brand.startsWith("3g2") -> "video/3gpp2"
+            brand in setOf("mp41", "mp42", "isom", "iso2", "avc1", "M4V ", "m4v ", "msnv", "mp71", "f4v ") -> "video/mp4"
+            else -> null
+        }
+    }
+    // EBML container (WebM / Matroska): 1A 45 DF A3
+    if (bytes.size >= 4 &&
+        bytes[0] == 0x1A.toByte() &&
+        bytes[1] == 0x45.toByte() &&
+        bytes[2] == 0xDF.toByte() &&
+        bytes[3] == 0xA3.toByte()
+    ) {
+        val header = String(bytes, 0, min(bytes.size, 64), Charsets.ISO_8859_1).lowercase(Locale.ROOT)
+        return when {
+            "webm" in header -> "video/webm"
+            "matroska" in header -> "video/x-matroska"
+            else -> null
+        }
+    }
+    return null
 }
 
 private fun sniffImageMimeType(bytes: ByteArray): String? {
@@ -753,7 +816,7 @@ internal fun rememberMultiAttachmentPickers(
             pickImages = {
                 runCatching {
                     imagePicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
                     )
                 }.onFailure {
                     onLauncherUnavailable(
@@ -1072,7 +1135,11 @@ private fun FileAttachmentCard(
                 contentAlignment = Alignment.Center,
             ) {
                 KettuIconView(
-                    icon = if (attachment.type == "text") KettuIcon.File else KettuIcon.Attach,
+                    icon = when {
+                        attachment.isVideoAttachment() -> KettuIcon.Video
+                        attachment.type == "text" -> KettuIcon.File
+                        else -> KettuIcon.Attach
+                    },
                     size = 16.dp,
                     tint = colors.ink2,
                 )
