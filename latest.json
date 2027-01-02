@@ -1,9 +1,9 @@
 {
-  "version": "0.0.49-coui",
-  "tag": "v0.0.49-coui",
-  "publishedAt": 1798722994328,
-  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.49-coui/Kettu-0.0.49-coui.apk",
-  "size": 74743133,
-  "sha256": "9af28448629be4b42eb5de97e394b9462a95051fae666ff60bc236329095accf",
-  "notes": "## English\n- **New session**: Write-first new session screen with a COUI project sheet featuring progressive top/bottom blur, a liquid-glass \"No project\" capsule pinned to the bottom, and full-size host icons with corner status dots.\n- **COUI adaptation**: Synced upstream v0.0.49 while preserving COUI build configuration, menus, and COUI error copy.\n- **Workflows**: Supports user-held workflow steps and calm workflow stop confirmation, and clears stale stuck workflow indicators (#1038).\n- **Context**: Uses the effective auto-compaction window across composer and context sheets and fixes the reserve-based auto-compaction label (#1036).\n- **Terminal**: Preserves main-screen bottom lines and scrollback when shrinking the terminal height while an alternate-screen program is active (#886, #1004, thanks @Yezh1i, @chiamsun).\n\n## 简体中文\n- **新建会话**：改为书写优先的新建会话页，项目与电脑选择面板采用 COUI 叠加布局与上下渐进模糊，「无项目」固定为底部液态玻璃胶囊，电脑标签内系统图标完整显示并在右上角显示状态圆点。\n- **COUI 适配**：同步上游 v0.0.49，保留 COUI 构建配置与组件样式，工作流停止确认、错误提示与菜单接入 COUI 适配。\n- **工作流** 支持工作流步骤的人工接管状态与平稳停止确认，并修复滞留卡住状态未清理的问题（#1038）。\n- **上下文** 在输入框与上下文面板中统一按生效自动压缩上限计算占比，并修复按剩余量触发自动压缩的提示文案（#1036）。\n- **终端** 修复全屏备用屏幕程序运行期间缩短终端高度时，丢失主屏幕底部内容与回滚历史的问题（#886、#1004，感谢 @Yezh1i、@chiamsun）。"
+  "version": "0.0.50-coui",
+  "tag": "v0.0.50-coui",
+  "publishedAt": 1798854954897,
+  "url": "https://github.com/Costben/kettu-android-coui/releases/download/v0.0.50-coui/Kettu-0.0.50-coui.apk",
+  "size": 74874205,
+  "sha256": "99fbdb9c071aefb5949f96d472f2d45bfb07d7076c816a9ea337f5de0cd6447c",
+  "notes": "## English\n- **COUI adaptation**: Synced upstream v0.0.50 while adapting the session title menu, workflow task menus, and step-restore confirmation dialog to COUI components and localized error copy.\n- **Workflows**: In-conversation workflow cards: Shows a running workflow as a collapsible card inside its conversation, lets you skip unneeded steps, and lets you finish early with \"Good as it is\" (#1071, #1077).\n- **Reply cards**: Keeps literal choice card options intact without splitting them at colons (#1069, #1070).\n- **Bots**: Classifies timed-out approval requests (`ApprovalTimeout`) as terminal instead of leaving them stuck as in progress (#918, #1005, thanks @chiamsun, @Yezh1i).\n\n## 简体中文\n- **COUI 适配**：同步上游 v0.0.50，会话标题栏菜单与任务页顶栏/步骤菜单统一接入 COUI 菜单组件，恢复跳过步骤确认弹窗适配 COUI 对话框，工作流卡片分割线与错误提示保持 COUI 分支规范。\n- **工作流** 对话内工作流卡片：在发起工作流的原对话中以可折叠卡片展示运行进度，支持去掉不需要的步骤以及通过「到这里就好」提前结束（#1071、#1077）。\n- **回复卡片** 保留选择卡片的字面选项文案，不再按冒号错误拆分（#1069、#1070）。\n- **Bot** 将审批超时（`ApprovalTimeout`）归类为终态，不再在 Bot 工作记录中一直显示为进行中（#918、#1005，感谢 @chiamsun、@Yezh1i）。"
 }
